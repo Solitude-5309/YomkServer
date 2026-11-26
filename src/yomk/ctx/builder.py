@@ -81,13 +81,13 @@ class ContextValueBuilder:
         if v is None:
             self._default = None
             return self
-        # 裸值先过实例守卫；类型不符由期望类型单独判定
+        # 裸值先过实例守卫；类型不符交由 unpack 判定（未命中即类型不符）
         require_msg_instance(v, "with_default")
-        if v.TYPE_NAME == self._cls.TYPE_NAME:
+        hit = unpack(v, self._cls)
+        if hit:
             self._default = v
             return self
-        raise TypeError("with_default requires '" + self._cls.TYPE_NAME
-                        + "', got '" + _type_name_of(v) + "'")
+        raise TypeError("with_default: " + hit.error)
 
     def get(self):
         """Return the stored value, or the accumulated default when the read misses.

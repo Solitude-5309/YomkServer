@@ -469,7 +469,7 @@ print(val.value)
 # "set context key '<k>' failed: value is empty"（set 时 value 为 None）/ "group name is empty"（空组名）；
 # 业务未命中/冲突 Failed——
 # "context key '<k>' already exists"（create）/ "context key '<k>' does not exist"（set/destroy/回调注册）
-# "context type not match: key '<k>' expect ..., got ..." / "set context key '<k>' rejected by checker"（set）
+# "context type not match: key '<k>', msg is not ..., got ..." / "set context key '<k>' rejected by checker"（set）
 ```
 
 服务成员函数作 checker/monitor 时必须弱绑定（服务删除后 checker 自动放行、monitor 自动丢弃，不影响他人）：

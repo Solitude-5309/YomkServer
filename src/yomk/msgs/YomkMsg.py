@@ -121,6 +121,21 @@ class UnpackResult:
         return "UnpackResult(error=" + repr(self._error) + ")"
 
 
+def unpack(msg, cls):
+    """Return an UnpackResult carrying the decoded message or the failure reason.
+
+    按 TYPE_NAME 精确比对解包：命中时结果判真，``msg`` 为传入实例本身；未命中时结果
+    判假，``msg`` 为 None、``error`` 为标准文案（空包报 ``got 'null'``）。不做类型边界
+    探测，msg 可为 None 或体系外对象。cls 必须是具体消息类，否则 ``TypeError``。子类
+    因 TYPE_NAME 不同不会被当作父类实例命中，这是设计行为。
+    """
+    require_msg_subclass(cls, "unpack")
+    if isinstance(msg, YomkMsg) and type(msg).TYPE_NAME == cls.TYPE_NAME:
+        return UnpackResult(msg, "")
+    return UnpackResult(None, "msg is not " + cls.TYPE_NAME
+                        + ", got '" + _type_name_of(msg) + "'")
+
+
 def require_msg_instance(msg, who):
     """Raise TypeError unless msg is a concrete YomkMsg instance.
 
@@ -146,21 +161,6 @@ def require_msg_subclass(cls, who):
         return
     raise TypeError(who + " requires a concrete YomkMsg subclass, got '"
                     + _type_name_of(cls) + "'")
-
-
-def unpack(msg, cls):
-    """Return an UnpackResult carrying the decoded message or the failure reason.
-
-    按 TYPE_NAME 精确比对解包：命中时结果判真，``msg`` 为传入实例本身；未命中时结果
-    判假，``msg`` 为 None、``error`` 为标准文案（空包报 ``got 'null'``）。不做类型边界
-    探测，msg 可为 None 或体系外对象。cls 必须是具体消息类，否则 ``TypeError``。子类
-    因 TYPE_NAME 不同不会被当作父类实例命中，这是设计行为。
-    """
-    require_msg_subclass(cls, "unpack")
-    if isinstance(msg, YomkMsg) and type(msg).TYPE_NAME == cls.TYPE_NAME:
-        return UnpackResult(msg, "")
-    return UnpackResult(None, "msg is not " + cls.TYPE_NAME
-                        + ", got '" + _type_name_of(msg) + "'")
 
 
 def _type_name_of(msg):

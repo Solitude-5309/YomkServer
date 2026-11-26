@@ -5,11 +5,7 @@ from readerwriterlock import rwlock
 from yomk._diag import error as diag_error
 from yomk._diag import warn as diag_warn
 from yomk.msgs.ctx import CheckStatus, Context, ContextKeyInfo
-
-
-def _type_name(value):
-    # 值消息包类型名；空值为空串（内省字段口径，对齐 C++ typeName）
-    return value.TYPE_NAME if value is not None else ""
+from yomk.msgs.YomkMsg import _type_name_of, unpack
 
 
 class Monitor:
@@ -124,15 +120,12 @@ class ContextGroup:
                 return 2, detail
 
             # 类型校验同名 key 的值类型名（TYPE_NAME）必须一致（新值为 None 时
-            # 已在入口拒绝）；具体值原则：期望/实际类型名一并输出，用户一眼定位
-            # 类型错配
-            expect = _type_name(entry.value)
-            got = _type_name(value)
-            if expect != got:
-                diag_warn("context type not match: key '" + key
-                          + "' expect '" + expect + "', got '" + got + "'")
-                detail = ("context type not match: key '" + key
-                          + "' expect '" + expect + "', got '" + got + "'")
+            # 已在入口拒绝）；判据经 unpack，未命中即为类型不符
+            hit = unpack(value, type(entry.value))
+            if not hit:
+                detail = ("context type not match: key '" + key + "', "
+                          + hit.error)
+                diag_warn(detail)
                 return 3, detail
 
             if self.m_checkerEnabled and entry.checker:
@@ -262,7 +255,7 @@ class ContextGroup:
                     async_count += 1
             info = ContextKeyInfo(
                 key,
-                _type_name(entry.value),
+                _type_name_of(entry.value),
                 bool(entry.checker),
                 len(entry.monitors),
                 async_count,
@@ -283,7 +276,7 @@ class ContextGroup:
                         async_count += 1
                 infos.append(ContextKeyInfo(
                     key,
-                    _type_name(entry.value),
+                    _type_name_of(entry.value),
                     bool(entry.checker),
                     len(entry.monitors),
                     async_count,

@@ -267,8 +267,8 @@ def show_arm_update_status():
     # 强类型契约：arm.mode 是 String 消息，误用 Int 消息写入被拒
     log_action("误用类型改写运行模式", "/YomkContext/set arm.mode (Int)",
                lambda: ctx().key("arm.mode").value(Int(1)).set())
-    log_verify("误用类型改写运行模式 -> eNo(context type not match: key 'arm.mode' "
-               "expect 'yomk.msgs.String', got 'yomk.msgs.Int')：强类型防误写")
+    log_verify("误用类型改写运行模式 -> eNo(context type not match: key 'arm.mode', "
+               "msg is not yomk.msgs.String, got 'yomk.msgs.Int')：强类型防误写")
 
 # 场景 4：速度倍率安全门控（速度倍率是安全关键参数）
 def show_arm_guard_speed_ratio():

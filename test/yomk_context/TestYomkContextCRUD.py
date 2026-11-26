@@ -125,8 +125,8 @@ def main():
     # set：类型不匹配
     resp = raw_ctx("set", Context("str_key", Int(100), "main"))
     check(resp.status == ResStatus.eNo, "set 类型不匹配返回 eNo")
-    check(resp.msg == "context type not match: key 'str_key' "
-                      "expect 'yomk.msgs.String', got 'yomk.msgs.Int'",
+    check(resp.msg == "context type not match: key 'str_key', "
+                      "msg is not yomk.msgs.String, got 'yomk.msgs.Int'",
           "set 类型不匹配错误消息一致")
 
     # 类型契约：裸值写入/读类型/默认值在入口当场 TypeError
@@ -140,7 +140,7 @@ def main():
                      "with_default requires a YomkMsg instance, got 'str'",
                      "with_default 裸值 TypeError 文案一致")
     check_type_error(lambda: ctx().key("str_key").msg(String).with_default(Int(0)),
-                     "with_default requires 'yomk.msgs.String', got 'yomk.msgs.Int'",
+                     "with_default: msg is not yomk.msgs.String, got 'yomk.msgs.Int'",
                      "with_default 类型不符 TypeError 文案一致")
     check(ctx().key("str_key").msg(String).with_default(None).get().value == "world",
           "with_default(None) 合法，命中仍返回现值")
