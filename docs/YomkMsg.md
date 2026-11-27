@@ -14,20 +14,20 @@
 - 值口径与 C++ 一致：main 分支根级宏同样带 `yomk::msgs::` 前缀，全库无裸名；
 - 基类 `YomkMsg` 为**抽象类**，不可直接实例化（`YomkMsg()` 抛 `TypeError`，对齐 C++ 纯虚基类），故 `isinstance(v, YomkMsg)` 即完备的实例判据；基类 `TYPE_NAME` 为空串，不参与比对。
 
-## 载荷契约（跨边界一律消息实例）
+## 载荷契约（任意载荷，端点自守卫）
 
-框架的类型边界只有一种载荷形态：**具体 `YomkMsg` 子类实例，或 `None`（空载荷）**。裸值、`dict`/`list`、体系外自定义类均不允许（基类不可实例化，不存在基类实例载荷）：
+框架在**发送侧不设类型门槛**：`.msg()`、`request()`、`Event(...)`、`CallFunction` 的载荷可以是任意 Python 对象（含 `None`、`dict`/`list`、体系外自定义类），框架原样传递、不做实例校验。**是否需要强类型由接收端自行决定**——这是 Python 动态类型的用法，也是本库与 C++ 版的有意分歧（C++ 入参静态类型由模板/指针保证，Python 把决定权交给端点）。
 
-| 边界 | 入口 | 违例行为 |
+| 接收端 | 需要强类型时 | 不需要时 |
 |---|---|---|
-| 服务请求 | `server().url(u).msg(msg)` | `TypeError: msg() requires a YomkMsg instance, got 'str'` |
-| 服务侧调用 | `self.request(url, msg)` / `install_func` 装载端点的请求 | 同上（`request()` 入口） |
-| 函数池调用 | `fn_pool().fn_name(n).msg(msg).call()` | 同上（`msg()` 入口） |
-| 事件循环投递 | `event_loop().msg(msg)` / `Event(..., msg, ...)` | 同上 |
-| 上下文值 | `ctx().key(k).value(msg).create()/.set()` | `TypeError: value() requires a YomkMsg instance, got 'str'` |
-| 上下文兜底 | `ctx().key(k).msg(cls).with_default(msg)` | 裸值：`TypeError: with_default requires a YomkMsg instance, got 'str'`；消息但类型不符：`TypeError: with_default: msg is not <cls.TYPE_NAME>, got '<其他 TYPE_NAME>'` |
+| 服务端点 `func(msg) -> Response` | `r = unpack(msg, XxxMsg)`，判假回 `Failed/eNo` + `r.error`；或 `require_msg_instance(msg, "端点名")` 当场 `TypeError` | 直接按原生对象使用（`dict` / `str` / 自定义类） |
+| 事件处理器 `fn(event)` | `r = unpack(event.m_msg, XxxMsg)` | 直接读 `event.m_msg` |
+| 函数池被调函数 `fn(msg)` | `r = unpack(msg, XxxMsg)` 或 `require_msg_instance` | 直接使用 |
+| 上下文值 `ctx().value(v)` / `with_default(d)` | **例外**：ctx 是强类型 K-V 存储，值仍要求具体 `YomkMsg` 实例或 `None`（违例 `TypeError`） | — |
 
-分类口径：入口类型契约违例一律 `TypeError`（调用方编程错误，当场炸出并归因到行）；got 侧由 `unpack` / `require_*` 内部生成——消息报 `TYPE_NAME`、`None` 报 `"null"`、类对象报其类名（如 `"String"`）、其余对象报宿主类名（如 `"str"`）。`ResStatus` 只表运行期业务失败。跨边界收到的消息包类型不符期望时，端点返回 `Failed/eNo` + `r.error` 文案，不抛异常。
+`YomkMsg` 因此定位为**推荐的标准载荷**而非强制载体：需要跨语言 IDL、`TYPE_NAME` 内省、`unpack` 精确解包、日志可读性时使用；纯 Python 内部传递可直接用原生对象。
+
+分类口径：**发送侧不校验**（任意对象直传）；失败只在接收侧产生——端点 `require_msg_instance` 守卫 → `TypeError`（调用方编程错误，当场炸出并归因到行）；端点 `unpack` 判假 → `Failed/eNo` + `r.error`（运行期业务失败）。got 侧文案由 `unpack` / `require_*` 内部生成——消息报 `TYPE_NAME`、`None` 报 `"null"`、类对象报其类名（如 `"String"`）、其余对象报宿主类名（如 `"str"`）。
 
 ## API 速查
 
@@ -67,7 +67,7 @@ def echo(self, msg):
     ...   # 下游一律 r.msg.<field>
 ```
 
-3. **调用方构造**：载荷是消息类实例，裸值直发会被精确身份校验拒绝。
+3. **调用方构造**：载荷可任意；推荐用消息类，以获得 `TYPE_NAME` 与 `unpack` 能力。
 
 ## unpack 语义（返回 `UnpackResult`）
 
@@ -79,7 +79,7 @@ def echo(self, msg):
 
 基类为**抽象类**（`YomkMsg()` 直接 `TypeError`，对齐 C++ 纯虚基类），因此实例判据退化为语言原语 `isinstance(v, YomkMsg)`，不再需要额外的判据函数；`None`（空载荷）不是实例，其合法性由调用方自行判定。类域判据（只认具体消息子类，基类、非类与体系外类一律拒绝）内联在 `require_msg_subclass` 内部，不单独对外提供非抛判据；`unpack` 的 cls 守卫与 `ctx().key(k).msg(cls)` 均经该守卫。
 
-守卫侧成对提供：`require_msg_instance(v, who)` 守实例入口（基类抽象后 `isinstance` 即完备判据，违例 `TypeError`；`None` 不是实例，空载荷由调用方先判 `is not None` 再调用）——它对应 C++ 入口的静态类型约束，是 Python 侧的运行期补偿；`require_msg_subclass(cls, who)` 守类域（具体消息子类，违例 `TypeError`）；`unpack` 的 cls 守卫与 `ctx().key(k).msg(cls)` 均经后者。两类守卫与 `unpack` 的文案格式统一为 `"<subject>, got '<actual>'"`（各处直接拼装：守卫 subject 为 `"<who> requires <期望>"`，unpack 为 `"msg is not <cls.TYPE_NAME>"`）。
+守卫侧成对提供：`require_msg_instance(v, who)` 守实例域（基类抽象后 `isinstance` 即完备判据，违例 `TypeError`；`None` 不是实例，空载荷由调用方先判 `is not None` 再调用）——对应 C++ 入口的静态类型约束，在 Python 侧**由接收端按需调用**（发送侧不做此守卫）；`require_msg_subclass(cls, who)` 守类域（具体消息子类，违例 `TypeError`）；`unpack` 的 cls 守卫与 `ctx().key(k).msg(cls)` 均经后者。两类守卫与 `unpack` 的文案格式统一为 `"<subject>, got '<actual>'"`（各处直接拼装：守卫 subject 为 `"<who> requires <期望>"`，unpack 为 `"msg is not <cls.TYPE_NAME>"`）。
 
 `class UnpackResult`（与基类/解包/守卫同置 `yomk.msgs.YomkMsg`，`yomk.msgs` 顶层导出）：
 
@@ -129,8 +129,8 @@ rsp = unpack(res.data, RegisterResp)      # 判真取 rsp.msg、判假取 rsp.er
 ## 语言设计说明
 
 - 无需宏/工厂/指针基类流转：继承一个基类即完整接入，对象引用直传；
-- 类型不符不会静默：守约则全检，失约（忘写 unpack）在首次字段访问即以 AttributeError + 堆栈响亮炸出、归因到行——责任分明是设计目标；
-- 跨边界载荷只有一种合法形态：具体消息实例或 `None`。裸值、`dict`/`list`、体系外自定义类在入口当场 `TypeError`（见上文"载荷契约"），不存在静默降级路径；响应 `data` 侧仍可按需承载非消息结果。
+- 类型不符不会静默：端点守约则全检；失约（未写 `unpack`）在首次字段访问处以 AttributeError + 堆栈响亮炸出、归因到行——责任分明是设计目标；
+- 发送侧载荷不设门槛：任意对象直传（含 `None`、`dict`/`list`、体系外自定义类），是否强类型由端点决定（见上文"载荷契约"）；不存在发送侧静默降级，错包默认在端点字段访问处炸出或由 `unpack` 判假；响应 `data` 侧同样可承载任意结果。
 
 ## 注意事项
 

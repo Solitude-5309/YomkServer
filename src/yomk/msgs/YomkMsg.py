@@ -140,8 +140,9 @@ def require_msg_instance(msg, who):
     """Raise TypeError unless msg is a concrete YomkMsg instance.
 
     实例守卫：msg 必须是具体消息实例（基类抽象，``isinstance`` 即完备判据），
-    否则入口当场 ``TypeError``；``None`` 不是实例，空载荷由调用方先行判断后再
-    调用本函数。对齐 C++ 入口的静态类型约束，是 Python 侧的运行期补偿。
+    否则调用点当场 ``TypeError``；``None`` 不是实例，空载荷由调用方先行判断后再
+    调用本函数。发送侧（``.msg()`` / ``request()`` / ``Event`` 等）不做此守卫，
+    需要强类型的接收端自行调用；对齐 C++ 入口的静态类型约束。
     """
     if isinstance(msg, YomkMsg):
         return
@@ -153,7 +154,7 @@ def require_msg_subclass(cls, who):
     """Raise TypeError unless cls is a concrete YomkMsg subclass.
 
     类域守卫：cls 必须是具体消息子类，否则当场 ``TypeError``；基类、体系外类
-    与非类同样拒绝。与 require_msg_instance 成对，分别守类域与实例入口。
+    与非类同样拒绝。与 require_msg_instance 成对，分别守类域与实例域。
     """
     # 类域判据内联：仅具体消息子类（类对象）通过，基类、非类与体系外类一律拒绝
     if (isinstance(cls, type) and issubclass(cls, YomkMsg)

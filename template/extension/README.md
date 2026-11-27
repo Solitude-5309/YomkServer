@@ -108,4 +108,4 @@ class ExtensionRequest(YomkMsg):
    `r = unpack(msg, ExtensionRequest)` → `if not r: return Response(eNo, r.error)`
    ——失败文案由 unpack 生成（期望/实际双侧均为 TYPE_NAME），零手写；命中字段取 `r.msg.<field>`
 3. **调用方构造**：`server().url(EXTENSION_ECHO).msg(ExtensionRequest("hi")).request()`
-   ——载荷是消息类实例，裸值直发会被精确身份校验拒绝。
+   ——发送侧载荷任意（裸值也可直传），强类型由端点自行 `unpack` 守卫：传错类型时端点判假返回 `eNo` + 实际类型文案（`msg is not ...`），不再入口 `TypeError`。

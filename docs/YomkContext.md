@@ -1,6 +1,6 @@
 # YomkContext（共享上下文）
 
-跨服务强类型键值存储，内置变更前校验门控（Checker）与变更后监听（Monitor，同步/异步），支持分组隔离与运行期内省。随 `server().init()` 自动启动。全部操作经链式域入口 `ctx()`：`key/group/value` 累积定位目标，写路径终结（`create/set/destroy` 等）返回三态 `ResStatus`，类型化读终结 `get()` 返回消息实例。**值一律是具体 `YomkMsg` 子类实例（或 `None` 空载荷）**，裸值在 `value()` / `with_default()` 入口当场 `TypeError`（契约见 [YomkMsg.md](YomkMsg.md#载荷契约跨边界一律消息实例)）。
+跨服务强类型键值存储，内置变更前校验门控（Checker）与变更后监听（Monitor，同步/异步），支持分组隔离与运行期内省。随 `server().init()` 自动启动。全部操作经链式域入口 `ctx()`：`key/group/value` 累积定位目标，写路径终结（`create/set/destroy` 等）返回三态 `ResStatus`，类型化读终结 `get()` 返回消息实例。**值一律是具体 `YomkMsg` 子类实例（或 `None` 空载荷）**，裸值在 `value()` / `with_default()` 入口当场 `TypeError`（ctx 是强类型存储，属于“接收侧自行决定要强类型”的例外，总体载荷契约见 [YomkMsg.md](YomkMsg.md#载荷契约任意载荷端点自守卫)）。
 
 ## 链式语法速查
 
@@ -60,7 +60,7 @@ ctx().key("config").destroy()          # 删除键
 
 - **写路径失败契约**（终结收敛为 `ResStatus`，msg 经裸链 `server().url("/YomkContext/...").msg(msg).request()` 可查；入参非法 `Invalid`、业务未命中/冲突 `Failed`）：键名为空 `Invalid "context key is empty"`（`set` 为 `Invalid "set context key is empty"`）；`create` 时 value 为 `None`（空载荷）`Invalid "create context key '<key>' failed: value is empty"`、键已存在 `Failed "context key '<key>' already exists"`；`set` 时键不存在 `Failed "context key '<key>' does not exist"`、值类型与现值不一致（两侧 TYPE_NAME 不同）`Failed "context type not match: key '<key>', msg is not <存量 TYPE_NAME>, got '<提交>'"`、value 为 `None` `Invalid`、被 checker 拦截 `Failed "set context key '<key>' rejected by checker"`；`destroy` 空 key `Invalid "context key is empty"`、键不存在 `Failed "context key '<key>' does not exist"`。
 - **组名约定**：`.group()` 省略即缺省 `"main"`；空组名 `Invalid "group name is empty"`（WARN 诊断）。非 main 组首次寻址即惰性自动创建（组名唯一、同名寻址复用同组、**不支持销毁组**，组表只增不减），异步监控池每组自持（单线程）。
-- **诊断契约**（经 `yomk._diag` 输出，与 C++ 对齐）：空组名/空键/空值/键不存在/类型错配/checker 拒绝/监控池停止后投递丢弃走 `WARN`（文案携具体键值与期望/实际类型名）；同步 monitor 回调异常 `ERROR`；端点收错类型包不打诊断，统一返 `Failed "msg is not Context/ContextGroupKey/String/ContextChecker/ContextMonitor, got '<type>'"`（调用入口传裸值则是 `TypeError`，见 [YomkMsg.md](YomkMsg.md#载荷契约跨边界一律消息实例)）。
+- **诊断契约**（经 `yomk._diag` 输出，与 C++ 对齐）：空组名/空键/空值/键不存在/类型错配/checker 拒绝/监控池停止后投递丢弃走 `WARN`（文案携具体键值与期望/实际类型名）；同步 monitor 回调异常 `ERROR`；端点收错类型包不打诊断，统一返 `Failed "msg is not Context/ContextGroupKey/String/ContextChecker/ContextMonitor, got '<type>'"`（调用入口传裸值则是 `TypeError`，见 [YomkMsg.md](YomkMsg.md#载荷契约任意载荷端点自守卫)）。
 - **URL 常量**：ctx 域 14 个端点常量与 C++ `YomkContextUrl.h` 一一对应，从 `yomk.url.ctx` 导入（`CTX_CREATE`/`CTX_GET`/`CTX_SET`/`CTX_DESTROY`/`CTX_KEYS`/`CTX_KEY`/`CTX_GROUPS`/`CTX_ALL`/`CTX_TURN_ON_CHECKER` 等）；builder 内部即用这些常量组链，用户自定义注册亦可直接复用。
 - **读终结未初始化守卫**：`get()`/`keys()`/`info()`/`groups()`/`all()` 在 server 未初始化时记 `ERROR` 诊断，`get()` 回退兜底消息（`with_default` 的值或 `None`）、其余返回 `Invalid "YomkServer is not initialized"`；写路径未初始化由请求域收敛（`Invalid "YomkServer is not initialized"`）。
 - **读取快照勿原地修改**：`get()` 返回存储的消息实例引用（非拷贝），改字段请构造新消息再 `.set()`；原地修改与并发读竞争、可能崩溃。

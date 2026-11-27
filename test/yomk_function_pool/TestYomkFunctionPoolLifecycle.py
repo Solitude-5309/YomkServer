@@ -13,7 +13,7 @@ TestYomkFunctionPoolLifecycle.py —— FunctionPool 模块生命周期与 CRUD 
 7. 异常契约：CALL 链（request→invoke→callFunction→用户函数）无 try/catch，
    用户函数异常穿透直达调用方——测试侧捕获验证 what；随后正常 CALL 验证池存活
 8. 超长名：65536 字符函数名全生命周期（REGISTER/CALL/INFO_NAME/UNREGISTER）eOk 且完整回显
-9. 载荷契约：builder.msg() 传裸值入口 TypeError；裸链传错类型消息包统一 Failed +
+9. 载荷契约：发送侧不设门槛（裸值 / 原生对象原样透传给被调函数）；裸链传错类型消息包统一 Failed +
    "msg is not X, got '<TYPE_NAME>'"（register/call/unregister/name 四端点）
 
 语言形态说明：
@@ -274,22 +274,18 @@ check(r.data is not None and r.data.func_name == long_name,
 r = fn_pool().fn_name(long_name).uninstall()
 check(r == ResStatus.eOk, "UNREGISTER 超长函数名返回 eOk")
 
-# ============ Section 9: 载荷契约（入参 TypeError / 端点类型不符 Failed） ============
-def check_type_error(fn, text, name):
-    # 入口类型契约违例：必须当场 TypeError 且文案一致
-    try:
-        fn()
-    except TypeError as e:
-        check(str(e) == text, name)
-        return
-    check(False, name + "（未抛 TypeError）")
-
-check_type_error(lambda: fn_pool().fn_name("fp_echo").msg("bare"),
-                 "msg() requires a YomkMsg instance, got 'str'",
-                 "CALL 裸值入口 TypeError 文案一致")
-check_type_error(lambda: fn_pool().fn_name("fp_echo").msg(123),
-                 "msg() requires a YomkMsg instance, got 'int'",
-                 "CALL 非消息入口 TypeError 文案一致")
+# ============ Section 9: 载荷契约（任意载荷透传 / 端点类型不符 Failed） ============
+# 请求侧不守卫：裸值与原生对象原样进入被调函数（是否 unpack 由函数自己决定）
+r = fn_pool().fn_name("fp_echo").fn(echo_func).install()
+check(r == ResStatus.eOk, "Section 9 重注册 fp_echo")
+r = fn_pool().fn_name("fp_echo").msg("bare").call()
+check(r.status == ResStatus.eOk and r.data == "bare",
+      "CALL 裸值载荷原样透传给被调函数")
+r = fn_pool().fn_name("fp_echo").msg(123).call()
+check(r.status == ResStatus.eOk and r.data == 123,
+      "CALL 原生对象载荷原样透传")
+r = fn_pool().fn_name("fp_echo").uninstall()
+check(r == ResStatus.eOk, "Section 9 注销 fp_echo")
 
 r = raw_fn("register", String("not_a_Function"))
 check(r.status == ResStatus.eNo

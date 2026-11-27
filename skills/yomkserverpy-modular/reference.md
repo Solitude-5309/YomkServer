@@ -170,7 +170,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 |-----|------|
 | `server().async_thread(n)` | `.init()`：初始化单例并自动启动内置服务（Logger/Context/EventLoop/FunctionPool/ServerInfo），无返回值（取单例经 `instance()`）；`n` 异步线程池大小（省略 = 0 自动检测），仅首次生效；进程内幂等 + atexit 兜底 |
 | — | `.version()` → `str` 框架版本（免初始化）；`.instance()` → `YomkServer` 单例（未初始化/shutdown 后 `None`）；`.shutdown()` → 优雅关闭（免初始化空转） |
-| `server().url(u).msg(msg)` | `.request()` → `Response`（阻塞至应答）；`.status()` → 三态 `ResStatus` |
+| `server().url(u).msg(msg)` | `.request()` → `Response`（阻塞至应答）；`.status()` → 三态 `ResStatus`；`msg` 载荷任意对象（框架不校验，省略 = `None`），强类型由端点自行 `unpack` / 守卫 |
 | `server().url(u).async_(cb)` | 切入异步分面继续 `.msg(msg).request()` → `None`：投递内置线程池立即返回，结果经 `cb` 送达；**`cb` 传 `None` 仅投递不取回**；`.msg()` 可放 `.async_()` 前后任意侧 |
 | `server().srv(cls, name="")` | `.create()` → `int`：创建并注册派生服务（`name` 省略沿用构造默认名）；0 成功，-1 失败（未初始化 / `init()` 非 0 回滚注销） |
 | `server().srv_name(n).srv_ptr(s)` | `.add()` → `int`：注册已有实例；累积非空 `srv_name` 时注册前先改名；守卫拒绝时实例仍归调用方 |
@@ -240,7 +240,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 |---|---|
 | `event_loop().loop(name).handle_fn(fn).msg_name(m)` | `.start()` → `ResStatus`；`handle_fn` 循环默认处理函数、`msg_name` 期望类型名（内省元数据），均可省略；**同名 start 不重建**：复用既有实例触发启动（停止后续跑），本次累积的 `handle_fn`/`msg_name` **不生效** |
 | `event_loop().loop(name)` | `.stop()` → `ResStatus`（停线程、**保留队列事件**）；`.destroy()` → `ResStatus`（停线程 + 清空队列 + 移出循环表，不可续跑） |
-| `event_loop().msg(msg).loop(name).handle_fn(fn).tag(t)` | `.post()` → `ResStatus`（**仅入队结果，非执行结果**）；`.post_wait()` → `ResStatus`（阻塞至事件执行完成）；`msg` 必须是具体消息实例，省略 = 空载荷 `None`（裸值 `TypeError`）；`handle_fn`/`tag` 可省略 |
+| `event_loop().msg(msg).loop(name).handle_fn(fn).tag(t)` | `.post()` → `ResStatus`（**仅入队结果，非执行结果**）；`.post_wait()` → `ResStatus`（阻塞至事件执行完成）；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由处理函数自行 `unpack(event.m_msg, Xxx)` / 守卫；`handle_fn`/`tag` 可省略 |
 | `event_loop().loop(name).tag_count(n)` / — | `.get_info()` 单循环 `EventLoopInfo`（含队列头 n 条 tag 采样，n 省略 = 3）/ `.list()` 循环名清单 / `.all()` 全量，均 → `Response` |
 
 语义注记：
@@ -258,13 +258,13 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 |---|---|
 | `fn_pool().fn_name(name).fn(f).msg_name(m).description(d)` | `.install()` → `ResStatus`；`msg_name`/`description` 内省元数据可省略；**同名重复 install 即运行时热替换**（`Succeeded`，诊断 WARN 与 `Response.msg` 同串 `"function '<名>' already exists, hot-swap to current function"`） |
 | `fn_pool().fn_name(name)` | `.uninstall()` → `ResStatus`（名字不存在 `Failed`） |
-| `fn_pool().fn_name(name).msg(msg)` | `.call()` → `Response`（**阻塞至函数执行完成**；`msg` 必须是具体消息实例，省略 = 空载荷 `None`（裸值 `TypeError`）；名字不存在 `Failed`） |
+| `fn_pool().fn_name(name).msg(msg)` | `.call()` → `Response`（**阻塞至函数执行完成**；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由被调函数自行 `unpack` / 守卫；名字不存在 `Failed`） |
 | `fn_pool().fn_name(name)` / — | `.get_info()` 单函数 `FuncInfo` / `.list()` 函数名清单 / `.all()` 全量 `FuncInfo`，均 → `Response` |
 
 语义注记：
 
 - 入参非法（空名/空函数）`Invalid`，契约 `"funcName or func is empty"`；not-found 归 `Failed` 不归 `Invalid`（三态口径一致）。
-- 函数体收到的 `msg` 即调用侧 `.msg(msg)` 累积的消息实例（省略即 `None` 空载荷）；函数返回的 `Response` 整体作为 `call()` 返回值（结果在 `data`）。
+- 函数体收到的 `msg` 即调用侧 `.msg(msg)` 累积的载荷（任意对象，省略即 `None` 空载荷）；函数返回的 `Response` 整体作为 `call()` 返回值（结果在 `data`）。
 - 成员函数注册须 `self.weak_func(...)`——服务删除后 `call()` 得 `Failed` + 契约消息。
 - 注册/注销的终结动词定名为 `install/uninstall`。
 

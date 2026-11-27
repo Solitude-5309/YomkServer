@@ -3,7 +3,7 @@
 函数池域消息：注册载荷、调用载荷与内省条目。
 """
 
-from yomk.msgs.YomkMsg import YomkMsg, require_msg_instance
+from yomk.msgs.YomkMsg import YomkMsg
 
 
 class FuncInfo(YomkMsg):
@@ -38,8 +38,7 @@ class CallFunction(YomkMsg):
     """
 
     def __init__(self, name, msg):
-        if msg is not None:
-            require_msg_instance(msg, "CallFunction.msg")
+        # 调用入参任意类型；被调函数自行决定是否 unpack / 守卫
         self.name = name
         self.msg = msg
 

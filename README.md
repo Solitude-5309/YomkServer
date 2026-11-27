@@ -7,7 +7,7 @@ Python Modular Fast Development Framework (Cython)
 YomkServerPy 是 YomkServer 的 Python 版本：核心服务逻辑以 Cython 编译为 C 扩展加速，对外提供纯 Python API。遵循关注点分离、约定优于配置的设计哲学，沿用"一切皆服务，一切皆请求"的设计理念，通过标准化的通信接口和灵活的模块机制，实现系统组件的高度解耦和动态组合。
 
 - **进程内服务总线**：服务（`YomkService`）注册到服务器（`YomkServer`），通过 URL 格式 `"/服务名/功能函数名"` 进行同步或异步调用。两级模块化——`YomkService` 封装独立业务域或技术组件，`Function` 为服务内以唯一 URL 路径标识的功能单元
-- **轻量消息包**：继承 `YomkMsg` 定义消息类，实例直接作为请求负载传入、经回包 `data` 返回，属性直接访问；跨边界载荷一律消息实例或 `None`，裸值在入口当场 `TypeError`
+- **轻量消息包**：继承 `YomkMsg` 定义消息类，实例直接作为请求负载传入、经回包 `data` 返回，属性直接访问；发送侧载荷任意对象直传，需要强类型时端点自行 `unpack` / 守卫
 - **开箱即用内置能力**：`server().init()` 即自动装配共享上下文、线程隔离事件循环、动态函数池、分级日志与服务内省五个内置模块，无需额外配置
 - **链式域入口**：七个域入口——`server()` / `log()` / `log_mgr()` / `ctx()` / `event_loop()` / `fn_pool()` / `srv_info()`——以"前置累积 + 无参终结"的链式形态暴露全部能力，屏蔽底层 URL 路由；API 是壳而非墙，需要时可直接取 `server().instance()` 裸调 `request()`
 
@@ -59,7 +59,7 @@ class MyService(YomkService):
         # 功能函数名以 / 开头；第三参声明期望消息类型（一律传 TYPE_NAME）
         self.install_func("/hello", self.hello, String.TYPE_NAME)
 
-    # 功能函数统一签名：(msg) -> Response；载荷是消息实例，unpack 判真取 msg、判假取 error
+    # 功能函数统一签名：(msg) -> Response；载荷任意，需要强类型时 unpack 判真取 msg、判假取 error
     def hello(self, msg):
         r = unpack(msg, String)
         if not r:
@@ -226,7 +226,7 @@ event_loop().loop("TaskLoop").destroy()
 fn_pool().fn_name("calc").fn(func_v1).install()
 fn_pool().fn_name("greet").fn(greet).msg_name(String.TYPE_NAME).description("向指定的人问好").install()
 
-# 调用（未注册的名字返回 eNo；阻塞至函数执行完成；载荷为消息实例）
+# 调用（未注册的名字返回 eNo；阻塞至函数执行完成；载荷任意对象）
 resp = fn_pool().fn_name("calc").msg(String("data")).call()
 
 # 单函数内省：命中 msg 恒 "ok"，data 为 FuncInfo 包（func_name/msg_name/description）
