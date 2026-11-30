@@ -197,7 +197,7 @@ def main():
     check(len(markers) == k_total,
           f"S1: 唯一 marker 数 == {k_total}（实际 {len(markers)}）——并发输出不丢")
     check(count_bad_occurrence(markers) == 0,
-          "S1: 全部 marker 恰出现 1 次（无重复、无撕裂）——ConsoleLogger m_mutex 整行互斥")
+          "S1: 全部 marker 恰出现 1 次（无重复、无撕裂）——ConsoleLogger 锁整行互斥")
 
     # 行完整性：同一 logger 的每一行均满足时间戳 + 级别 + tag 前缀格式（无跨行撕裂）
     intact_lines = 0

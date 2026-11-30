@@ -16,11 +16,11 @@ class EventOpts(YomkMsg):
     def __init__(self, event_loop_name="", msg=None, func=None, tag="", on_done=None):
         # 事件数据任意类型；处理器自行决定是否 unpack / 守卫。
         # on_done 仅为异步 post 的完成回调（可空 = 丢弃结果）；与 post_wait 互斥
-        self.m_eventLoopName = event_loop_name
-        self.m_msg = msg
-        self.m_serviceFunc = func
-        self.m_tag = tag
-        self.m_onDone = on_done
+        self.event_loop_name = event_loop_name
+        self.msg = msg
+        self.service_func = func
+        self.tag = tag
+        self.on_done = on_done
 
 
 class EventLoopOpts(YomkMsg):
@@ -30,9 +30,9 @@ class EventLoopOpts(YomkMsg):
     """
 
     def __init__(self, event_loop_name="", default_service_func=None, msg_name=""):
-        self.m_eventLoopName = event_loop_name
-        self.m_defaultServiceFunc = default_service_func
-        self.m_msgName = msg_name
+        self.event_loop_name = event_loop_name
+        self.default_service_func = default_service_func
+        self.msg_name = msg_name
 
 
 class EventLoopQuery(YomkMsg):
@@ -42,8 +42,8 @@ class EventLoopQuery(YomkMsg):
     """
 
     def __init__(self, loop_name="", tag_count=3):
-        self.m_loopName = loop_name   # 字面量精确匹配
-        self.m_tagCount = tag_count   # 队头采样条数，缺省 3
+        self.loop_name = loop_name   # 字面量精确匹配
+        self.tag_count = tag_count   # 队头采样条数，缺省 3
 
 
 class EventLoopInfo(YomkMsg):

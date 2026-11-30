@@ -13,8 +13,8 @@ class LogFile(YomkMsg):
     """
 
     def __init__(self, logger="", dir=""):
-        self.m_logger = logger
-        self.m_dir = dir
+        self.logger = logger
+        self.dir = dir
 
 
 class Log(YomkMsg):
@@ -31,10 +31,10 @@ class Log(YomkMsg):
     eFatal = 5
 
     def __init__(self, level=eInfo, log_msg="", logger="", tag=""):
-        self.m_level = level
-        self.m_log = log_msg
-        self.m_logger = logger   # 日志器名：服务端按其查找或惰性创建
-        self.m_tag = tag         # 日志标签：记录显示 [tag] 段，区别于 m_logger
+        self.level = level
+        self.log = log_msg
+        self.logger = logger   # 日志器名：服务端按其查找或惰性创建
+        self.tag = tag         # 日志标签：记录显示 [tag] 段，区别于 logger
 
 
 class ConsoleLogProxy(YomkMsg):
@@ -44,7 +44,7 @@ class ConsoleLogProxy(YomkMsg):
     """
 
     def __init__(self, console_log_proxy_func=None):
-        self.m_consoleLogProxyFunc = console_log_proxy_func
+        self.console_log_proxy_func = console_log_proxy_func
 
 
 class FileLogProxy(YomkMsg):
@@ -54,7 +54,7 @@ class FileLogProxy(YomkMsg):
     """
 
     def __init__(self, file_log_proxy_func=None):
-        self.m_fileLogProxyFunc = file_log_proxy_func
+        self.file_log_proxy_func = file_log_proxy_func
 
 
 class LoggerQuery(YomkMsg):
@@ -64,8 +64,8 @@ class LoggerQuery(YomkMsg):
     """
 
     def __init__(self, logger_name="", type=""):
-        self.m_logger_name = logger_name
-        self.m_type = type  # "console" 或 "file"
+        self.logger_name = logger_name
+        self.type = type  # "console" 或 "file"
 
 
 class LoggerInfo(YomkMsg):

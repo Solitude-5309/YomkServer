@@ -83,7 +83,7 @@ ctx().key("config").destroy()          # 删除键
 
 ## 内部结构
 
-Context 功能承载在 `ContextGroup`（底层实例组，不继承 `YomkService`）上：键存储、checker/monitor 组级开关与单线程异步监控池均为每组自持，内省快照携带所属组名（`ContextKeyInfo.group`）。`YomkContext` 服务持默认组成员 `m_main`（组名 "main"，成员直取免查找）与自定义组表（dict + 读写锁），负责 14 个端点的装配与组路由：处理函数统一"解出组名 → `find_group` 定位 → 组实例委托"。`find_group` 三段式：空组名返回 `Invalid "group name is empty"`；main 成员直取；非 main 读锁快查自定义组表、未命中写锁内惰性自动创建（组不销毁、表只增不减，裸引用长期安全）。
+Context 功能承载在 `ContextGroup`（底层实例组，不继承 `YomkService`）上：键存储、checker/monitor 组级开关与单线程异步监控池均为每组自持，内省快照携带所属组名（`ContextKeyInfo.group`）。`YomkContext` 服务持默认组成员 `_main`（组名 "main"，成员直取免查找）与自定义组表（dict + 读写锁），负责 14 个端点的装配与组路由：处理函数统一"解出组名 → `find_group` 定位 → 组实例委托"。`find_group` 三段式：空组名返回 `Invalid "group name is empty"`；main 成员直取；非 main 读锁快查自定义组表、未命中写锁内惰性自动创建（组不销毁、表只增不减，裸引用长期安全）。
 
 ## 完整示例
 

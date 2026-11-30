@@ -4,7 +4,7 @@ TestYomkServerInfoLifecycle.py —— ServerInfo 模块生命周期与四端点�
 （8 节）：
 S0. server destroyed 分支（白盒直连）：测试自持 YomkServerInfo 实例（不经 add_service），
     server 释放后 4 端点 invoke 逐一返回 Failed + "server has been destroyed"
-    （m_weakServer 判活失败分支，invoke 为 YomkService public 方法可直连）
+    （弱引用判活失败分支，invoke 为 YomkService public 方法可直连）
 S1. /services：Succeeded + "ok" + 服务名列表含 4 内置服务；FmtSrv 注册后出现、删除后消失、重注册后出现
 S2. /functions：FuncInfo 结构化清单（func_name/msg_name/description 三字段，四参
     安装 msg_name 承载类型、两参为空）；空 srvName Invalid；不存在服务 Succeeded 空表；
@@ -145,7 +145,7 @@ def main():
     info = YomkServerInfo(srv)
     check(info.init() == 0, "YomkServerInfo 独立实例 init 返回 0（4 端点已装配）")
 
-    del srv           # server 销毁，m_weakServer 失效；info 由测试持有仍存活
+    del srv           # server 销毁，弱引用失效；info 由测试持有仍存活
     gc.collect()      # CPython 引用计数遇环不归零，显式触发（docstring 差异记录）
 
     r = info.invoke("/services", None)

@@ -153,15 +153,15 @@ def log_file_content(path):
 # ---------------------------------------------------------------------------
 def blackbox_proxy(msg: Log) -> bool:
     # WARN/ERROR 关键事件：预拼一行（原文 + tag）转写黑匣子，控制台不再输出
-    if msg.m_level == Log.eWarn or msg.m_level == Log.eError:
-        text = f"{msg.m_log} (tag: {msg.m_tag})"
-        if msg.m_level == Log.eWarn:
+    if msg.level == Log.eWarn or msg.level == Log.eError:
+        text = f"{msg.log} (tag: {msg.tag})"
+        if msg.level == Log.eWarn:
             log().to_sink("blackbox").warn(text)
         else:
             log().to_sink("blackbox").error(text)
         return False
     # DEBUG 噪声：直接消费丢弃
-    if msg.m_level == Log.eDebug:
+    if msg.level == Log.eDebug:
         return False
     # 其余（INFO）：放行，继续框架默认输出
     return True
@@ -172,7 +172,7 @@ def blackbox_proxy(msg: Log) -> bool:
 # ---------------------------------------------------------------------------
 def file_debug_proxy(log_msg) -> bool:
     # 仅拦 DEBUG：DEBUG 被拦不落盘，INFO/WARN/ERROR 穿透正常写缓冲
-    return log_msg.m_level != Log.eDebug
+    return log_msg.level != Log.eDebug
 
 # ---------------------------------------------------------------------------
 # 6 个场景小示例：每个函数独立小闭环，可单独阅读；main 按产线班次顺序编排。

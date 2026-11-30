@@ -3,7 +3,7 @@ TestYomkEventLoopConcurrency.py - EventLoop 多线程并发正确性测试（白
 
 覆盖内容（5 个 Section；对齐 main EventOpts/Event 拆分重设计）：
 1. 并发 post 计数守恒 + 赋号唯一：8 线程×40 事件并发投递，执行数==320 且客户端序号集合恰为 {0..319}
-   （无丢失无重复）；白盒断言赋号计数 m_event_id 精确递增 320（python 无 eventId 外泄面，
+   （无丢失无重复）；白盒断言赋号计数 _event_id 精确递增 320（python 无 eventId 外泄面，
    以客户端序号守恒 + 赋号计数白盒承载 main "执行序==eventId 严格递增" 的赋号唯一性口径；
    单 worker 队列结构性 FIFO 保序）
 2. 多 loop 并行：loopA 的 worker 被阻塞门占住期间，loopB 事件仍完成——不同 loop 独立 worker 的确定性证明

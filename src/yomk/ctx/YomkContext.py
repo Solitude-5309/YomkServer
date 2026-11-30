@@ -84,7 +84,7 @@ class YomkContext(YomkService):
         # 组路由辅助：main 组成员直取；自定义组按名惰性自动创建（不支持销毁，只增不减）；
         # 返回 (group, fail)：fail 非 None 时调用方直接返回该错误响应
         if not group_name:
-            diag_warn("group name is empty, please check Context.m_group")
+            diag_warn("group name is empty, please check Context.group")
             return None, Response(ResStatus.Invalid, "group name is empty")
         if group_name == "main":
             return self._main, None

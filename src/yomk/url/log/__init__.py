@@ -41,7 +41,7 @@ LOG_SET_CONSOLE_PROXY_DESC = """
 安装控制台输出代理：全局唯一，任意控制台日志器发射的每条记录都先过该回调。
 
 # Inputs
-ConsoleLogProxy 包：m_consoleLogProxyFunc 回调（Log → bool）；传 None 即卸载代理并恢复默认 stdout 输出。
+ConsoleLogProxy 包：console_log_proxy_func 回调（Log → bool）；传 None 即卸载代理并恢复默认 stdout 输出。
 
 # Outputs
 data 无负载，msg "success"。
@@ -57,7 +57,7 @@ LOG_SET_FILE_LOG_PROXY_DESC = """
 安装文件输出代理：全局唯一，任意 file 日志器发射的每条记录都先过该回调。
 
 # Inputs
-FileLogProxy 包：m_fileLogProxyFunc 回调（Log → bool）；传 None 即卸载代理并恢复默认落盘。
+FileLogProxy 包：file_log_proxy_func 回调（Log → bool）；传 None 即卸载代理并恢复默认落盘。
 
 # Outputs
 data 无负载，msg "success"。
@@ -73,7 +73,7 @@ LOG_CONSOLE_LOG_DESC = """
 写一条控制台日志：先过控制台代理，再经"全局主闸 × 逐器级别门控"两级 AND 决定是否输出到 stdout。
 
 # Inputs
-Log 包：m_level 级别；m_log 正文；m_tag 标签（空串回退日志器名显示）；m_logger 日志器名（空串按 "main" 处理并 WARN）。
+Log 包：level 级别；log 正文；tag 标签（空串回退日志器名显示）；logger 日志器名（空串按 "main" 处理并 WARN）。
 
 # Outputs
 data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
@@ -82,30 +82,30 @@ data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
 同步执行：代理判定 → 日志器查找（读锁未命中升写锁双检，未命中按名惰性创建控制台日志器并登记）→ 主闸级别判定 → stdout 输出（跨实例行锁保证多器行不交错）。
 
 # Notes
-未知 m_level 回退 Info 并 WARN；控制台与文件两套代理、两套门控互相独立；msg 非 Log → Failed。
+未知 level 回退 Info 并 WARN；控制台与文件两套代理、两套门控互相独立；msg 非 Log → Failed。
 """
 LOG_CREATE_FILE_LOGGER_DESC = """
 # Overview
 创建文件日志器并初始化落盘文件：注册后该名即可用于 /file_log 缓冲写入。
 
 # Inputs
-LogFile 包：m_logger 日志器名；m_dir 落盘目录（多级不存在时递归创建）。
+LogFile 包：logger 日志器名；dir 落盘目录（多级不存在时递归创建）。
 
 # Outputs
 data 无负载，msg "success"。
 
 # Behavior
-同步执行：创建目录与 <m_dir>/<m_logger>.log（truncate 语义建空文件）并登记到文件日志器表；日志先入内存缓冲，落盘由 /write_file_log 触发。
+同步执行：创建目录与 <dir>/<logger>.log（truncate 语义建空文件）并登记到文件日志器表；日志先入内存缓冲，落盘由 /write_file_log 触发。
 
 # Notes
-非幂等——重名创建必 Failed；Invalid=m_logger/m_dir 为空；Failed=重名/建目录或建文件 IO 失败；msg 非 LogFile → Failed。
+非幂等——重名创建必 Failed；Invalid=logger/dir 为空；Failed=重名/建目录或建文件 IO 失败；msg 非 LogFile → Failed。
 """
 LOG_FILE_LOG_DESC = """
 # Overview
 向指定文件日志器缓冲写入一条日志；不落盘，需 /write_file_log 触发。
 
 # Inputs
-Log 包：m_logger 日志器名（不可为空）；m_level/m_log/m_tag 语义同控制台侧，m_tag 为空串时不加前缀。
+Log 包：logger 日志器名（不可为空）；level/log/tag 语义同控制台侧，tag 为空串时不加前缀。
 
 # Outputs
 data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
@@ -114,7 +114,7 @@ data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
 同步执行：文件代理判定 → 表查找（不惰性创建）→ 主闸 × 逐器门控 → 追加到该日志器内存缓冲。
 
 # Notes
-日志器不存在或 m_logger 为空 → Failed；未知 m_level 回退 Info 并 WARN；msg 非 Log → Failed。
+日志器不存在或 logger 为空 → Failed；未知 level 回退 Info 并 WARN；msg 非 Log → Failed。
 """
 LOG_WRITE_FILE_LOG_DESC = """
 # Overview
@@ -150,13 +150,13 @@ data 无负载，msg "deleted console:<N> file:<M>"（N/M 为各表实际删除�
 """
 LOG_ON_CONSOLE_LOG_BY_LEVEL_DESC = """
 # Overview
-打开 Log 包指定级别的控制台输出门控：m_logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
+打开 Log 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
 # Inputs
-Log 包：m_level 目标级别（必填）；m_logger 日志器名（空=全局主闸路径，非空=逐器路径）；m_log/m_tag 忽略。
+Log 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
 
 # Outputs
-data 无负载，msg "success"（未知 m_level 亦返回 Succeeded，仅 WARN 留痕）。
+data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
 
 # Behavior
 同步执行：全局路径改写进程级开关；逐器路径表读锁取引用后锁外 set_level_on；幂等。
@@ -166,13 +166,13 @@ data 无负载，msg "success"（未知 m_level 亦返回 Succeeded，仅 WARN �
 """
 LOG_OFF_CONSOLE_LOG_BY_LEVEL_DESC = """
 # Overview
-关闭 Log 包指定级别的控制台输出门控：m_logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
+关闭 Log 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
 # Inputs
-Log 包：m_level 目标级别（必填）；m_logger 日志器名（空=全局主闸路径，非空=逐器路径）；m_log/m_tag 忽略。
+Log 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
 
 # Outputs
-data 无负载，msg "success"（未知 m_level 亦返回 Succeeded，仅 WARN 留痕）。
+data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
 
 # Behavior
 同步执行：全局路径改写进程级开关；逐器路径表读锁取引用后锁外 set_level_on；幂等。
@@ -182,13 +182,13 @@ data 无负载，msg "success"（未知 m_level 亦返回 Succeeded，仅 WARN �
 """
 LOG_ON_FILE_LOG_BY_LEVEL_DESC = """
 # Overview
-打开 Log 包指定级别的文件输出门控：m_logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
+打开 Log 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
 # Inputs
-Log 包：m_level 目标级别（必填）；m_logger 日志器名（空=全局主闸路径，非空=逐器路径）；m_log/m_tag 忽略。
+Log 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
 
 # Outputs
-data 无负载，msg "success"（未知 m_level 亦返回 Succeeded，仅 WARN 留痕）。
+data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
 
 # Behavior
 同步执行：全局路径改写进程级开关；逐器路径表读锁取引用后锁外 set_level_on；幂等。
@@ -198,13 +198,13 @@ data 无负载，msg "success"（未知 m_level 亦返回 Succeeded，仅 WARN �
 """
 LOG_OFF_FILE_LOG_BY_LEVEL_DESC = """
 # Overview
-关闭 Log 包指定级别的文件输出门控：m_logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
+关闭 Log 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
 # Inputs
-Log 包：m_level 目标级别（必填）；m_logger 日志器名（空=全局主闸路径，非空=逐器路径）；m_log/m_tag 忽略。
+Log 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
 
 # Outputs
-data 无负载，msg "success"（未知 m_level 亦返回 Succeeded，仅 WARN 留痕）。
+data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
 
 # Behavior
 同步执行：全局路径改写进程级开关；逐器路径表读锁取引用后锁外 set_level_on；幂等。
@@ -233,7 +233,7 @@ LOG_LOGGER_DESC = """
 按类型 + 名查询单日志器内省快照：逐器六级别门控态、proxy_on、文件日志器目录。
 
 # Inputs
-LoggerQuery 包：m_logger_name 日志器名；m_type "console" 或 "file"（两表允许同名，由 m_type 消歧）。
+LoggerQuery 包：logger_name 日志器名；type "console" 或 "file"（两表允许同名，由 type 消歧）。
 
 # Outputs
 data 为 LoggerInfo 包（logger_name/type/dir/logger_state），msg "ok"。
@@ -242,7 +242,7 @@ data 为 LoggerInfo 包（logger_name/type/dir/logger_state），msg "ok"。
 同步执行：按类型单表精确查找，锁内取引用、锁外构造快照；幂等。
 
 # Notes
-logger_state 六级别为逐器门控真值（非全局主闸），proxy_on 为该侧全局代理态且控制台/文件各自独立；m_type 未知或名未命中 → Failed；msg 非 LoggerQuery → Failed。
+logger_state 六级别为逐器门控真值（非全局主闸），proxy_on 为该侧全局代理态且控制台/文件各自独立；type 未知或名未命中 → Failed；msg 非 LoggerQuery → Failed。
 """
 LOG_ALL_DESC = """
 # Overview

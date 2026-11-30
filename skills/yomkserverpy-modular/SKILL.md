@@ -149,7 +149,7 @@ resp = server().url("/XxxService/my_func").msg(MyData("hello", 1)).request()
 
 ### 服务内省（调试）
 
-框架内置 `/YomkServerInfo` 服务（随 `server().init()` 自动启动），经服务器域内省读终结查询：服务列表、函数列表、单函数元信息、全量拓扑。功能函数安装时用 `install_func` 三参形式声明期望消息类型、四参附函数说明（均仅作内省元数据，不参与运行时校验；说明经 `fn_url(...).get_info()` 结构化包透出；两参写法兼容，内省无类型）。**全部内置 48 个端点均已预置五章节内省文本**（Overview / Inputs / Outputs / Behavior / Notes，正文中文、字段名按 Python 实际带 `m_` 前缀），常量与 URL 同置 `yomk.url.<域>` 常量池（`<URL常量名>_DESC`）；直接用 `srv_info().all()` 即可读完端点语义。自定义服务建议沿用同一格式：
+框架内置 `/YomkServerInfo` 服务（随 `server().init()` 自动启动），经服务器域内省读终结查询：服务列表、函数列表、单函数元信息、全量拓扑。功能函数安装时用 `install_func` 三参形式声明期望消息类型、四参附函数说明（均仅作内省元数据，不参与运行时校验；说明经 `fn_url(...).get_info()` 结构化包透出；两参写法兼容，内省无类型）。**全部内置 48 个端点均已预置五章节内省文本**（Overview / Inputs / Outputs / Behavior / Notes，正文中文、字段名按 Python 实际为无前缀 snake_case），常量与 URL 同置 `yomk.url.<域>` 常量池（`<URL常量名>_DESC`）；直接用 `srv_info().all()` 即可读完端点语义。自定义服务建议沿用同一格式：
 
 ```python
 MY_DESC = """

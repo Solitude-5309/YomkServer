@@ -21,7 +21,7 @@
 | 接收端 | 需要强类型时 | 不需要时 |
 |---|---|---|
 | 服务端点 `func(msg) -> Response` | `r = unpack(msg, XxxMsg)`，判假回 `Failed/Failed` + `r.error`；或 `require_msg_instance(msg, "端点名")` 当场 `TypeError` | 直接按原生对象使用（`dict` / `str` / 自定义类） |
-| 事件处理器 `fn(event)` | `r = unpack(event.m_msg, XxxMsg)` | 直接读 `event.m_msg` |
+| 事件处理器 `fn(event)` | `r = unpack(event.msg, XxxMsg)` | 直接读 `event.msg` |
 | 函数池被调函数 `fn(msg)` | `r = unpack(msg, XxxMsg)` 或 `require_msg_instance` | 直接使用 |
 | 上下文值 `ctx().value(v)` / `with_default(d)` | **例外**：ctx 是强类型 K-V 存储，值仍要求具体 `YomkMsg` 实例或 `None`（违例 `TypeError`） | — |
 
@@ -137,7 +137,7 @@ rsp = unpack(res.data, RegisterResp)      # 判真取 rsp.msg、判假取 rsp.er
 
 - **声明与内省**：`install_func` 第三参、`fn_pool().msg_name(m)`、`event_loop().msg_name(m)` 的值存入 `FuncInfo.msg_name` 供内省读取（值为全限定 TYPE_NAME），运行期不做拦截（责任模型见上）。
 - 上下文类型化读 `ctx().key(k).msg(cls).with_default(d).get()`：`cls` 必填且须为具体消息类（省略或传体系外类 → `TypeError`）；`d` 必须是同 `TYPE_NAME` 的消息实例或 `None`（违例 → `TypeError`）。`get()` 按 TYPE_NAME 比对，不符记 WARN 并回退 `d`。
-- 事件循环 `post_wait` 的执行结果经事件对象回传：链式终结收敛为 `ResStatus`；需要取回事件 `data`/处理响应时用裸链 `server().url("/YomkEventLoop/post_wait").msg(...).request()`，`data` 为该 `Event` 对象（含 `m_eventId` / `m_response`）。
+- 事件循环 `post_wait` 返回处理函数的执行结果 Response（语义同 request，无包装层）；`post()` 的执行结果经 `.on_done(cb)` 回调交付。
 - 内省端点返回 List msg（如 `/all` 返 `FuncInfoList`），链式门面读路径已解包、仍返回裸 list；裸链直调时先 `r = unpack(res.data, XxxList)`，再取 `r.msg.items`（判假取 `r.error`）。
 
 ## 完整示例

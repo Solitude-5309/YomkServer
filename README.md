@@ -186,7 +186,7 @@ ctx().key("speed_ratio").group("robot_a").value(Float(1.0)).create()
 
 组名约定：组名经 `.group(g)` 分面指定，缺省 `"main"`；键所属组随 `ContextKeyInfo.group` 一并内省返回。空组名返回 `Invalid` `"group name is empty"`；非 main 组首次寻址即自动创建，监控池每组自持（每组一个单线程池，随建组只增不减）。
 
-内部结构：Context 功能承载在 `ContextGroup`（底层实例组，不继承 `YomkService`）上——键存储、checker/monitor 门控开关与单线程异步监控池均为每组自持，内省快照携带所属组名。`YomkContext` 服务持默认组成员 `m_main`（组名 "main"，成员直取免查找）与自定义组表 `m_customGroup`（dict + 读写锁），负责 14 个端点的装配与组路由：处理函数统一"解出组名 → `find_group` 定位 → 组实例委托"。`find_group` 三段式：空组名返回 `Invalid "group name is empty"`；main 成员直取；非 main 读锁快查自定义组表、未命中写锁内惰性自动创建（组不支持销毁，只增不减，同名寻址复用同组）。
+内部结构：Context 功能承载在 `ContextGroup`（底层实例组，不继承 `YomkService`）上——键存储、checker/monitor 门控开关与单线程异步监控池均为每组自持，内省快照携带所属组名。`YomkContext` 服务持默认组成员 `_main`（组名 "main"，成员直取免查找）与自定义组表 `_custom_group`（dict + 读写锁），负责 14 个端点的装配与组路由：处理函数统一"解出组名 → `find_group` 定位 → 组实例委托"。`find_group` 三段式：空组名返回 `Invalid "group name is empty"`；main 成员直取；非 main 读锁快查自定义组表、未命中写锁内惰性自动创建（组不支持销毁，只增不减，同名寻址复用同组）。
 
 完整可运行演示见 `examples/ExampleYomkContext.py`（创建/读取/更新/销毁、checker 拒绝/接受、异步监控）。
 
@@ -204,9 +204,9 @@ event_loop().loop("TaskLoop").handle_fn(event_handle).start()
 event_loop().msg(String("task1")).loop("TaskLoop").post()
 
 # 阻塞投递：等待执行完成，链式终结返回 ResStatus；
-# 需要事件执行结果（Event 对象含 m_eventId / m_response）时用 server 域裸链
+# 需要事件执行结果时用 post_wait（返回值即处理函数结果）或 on_done 回调
 res = server().url("/YomkEventLoop/post_wait").msg(Event("TaskLoop", String("task2"))).request()
-print(res.data.m_eventId, res.data.m_eventLoopName, res.data.m_response.msg)
+print(res.msg)
 
 # 停止（保留队列事件，可再次 start 续跑）与销毁（清空队列，不可续跑）
 event_loop().loop("TaskLoop").stop()
@@ -273,7 +273,7 @@ log_mgr().file().level(Log.eDebug).disable()         # 文件主闸关 DEBUG（�
 
 # 3. 日志代理：每条控制台日志先过代理，返回 False 消费该条（不再输出）；文件代理与之相互独立
 log_mgr().console().proxy(lambda log: False).apply()               # 传 None 卸载，恢复默认输出
-log_mgr().file().proxy(lambda log: log.m_level != Log.eDebug).apply()  # 文件代理拦 DEBUG（False 不落盘）
+log_mgr().file().proxy(lambda log: log.level != Log.eDebug).apply()  # 文件代理拦 DEBUG（False 不落盘）
 
 # 4. 位置前缀三开关（进程级，控制台与文件同时生效；默认仅行号 [N]，apply() 恒 Succeeded）
 log_mgr().location().show_file(True).show_func(True).apply()

@@ -58,15 +58,15 @@ class YomkEventLoop(YomkService):
             return Response(ResStatus.Failed, r.error)
         # 空名是合法 map 键
         with self._event_loop_mutex.gen_wlock():
-            if r.msg.m_eventLoopName in self._event_loop:
+            if r.msg.event_loop_name in self._event_loop:
                 # 已存在仅重启，不重设默认函数
-                self._event_loop[r.msg.m_eventLoopName].start()
+                self._event_loop[r.msg.event_loop_name].start()
                 return Response(ResStatus.Succeeded, "event loop start success")
             event_loop = EventLoop()
             event_loop.set_default_service_func(
-                r.msg.m_defaultServiceFunc, r.msg.m_msgName)
+                r.msg.default_service_func, r.msg.msg_name)
             event_loop.start()
-            self._event_loop[r.msg.m_eventLoopName] = event_loop
+            self._event_loop[r.msg.event_loop_name] = event_loop
             return Response(ResStatus.Succeeded, "event loop start success")
 
     def stop(self, msg):
@@ -96,17 +96,17 @@ class YomkEventLoop(YomkService):
         if not r:
             return Response(ResStatus.Failed, r.error)
         with self._event_loop_mutex.gen_rlock():
-            loop = self._event_loop.get(r.msg.m_eventLoopName)
+            loop = self._event_loop.get(r.msg.event_loop_name)
             if loop is None:
-                return self._not_found(r.msg.m_eventLoopName)
+                return self._not_found(r.msg.event_loop_name)
             # 内层返回码映射：0 成功；其余（实际仅 2=循环未运行被拒，
             # 事件为空不可达）统一 Failed，文案携循环名。
-            # 仅表示入队结果；执行结果经 EventOpts.m_onDone 回调恰一次
+            # 仅表示入队结果；执行结果经 EventOpts.on_done 回调恰一次
             rc = loop.post(r.msg)
             if rc != 0:
                 return Response(
                     ResStatus.Failed,
-                    "event loop '" + r.msg.m_eventLoopName
+                    "event loop '" + r.msg.event_loop_name
                     + "' not running, post rejected")
             return Response(ResStatus.Succeeded, "event loop post success")
 
@@ -115,9 +115,9 @@ class YomkEventLoop(YomkService):
         if not r:
             return Response(ResStatus.Failed, r.error)
         with self._event_loop_mutex.gen_rlock():
-            loop = self._event_loop.get(r.msg.m_eventLoopName)
+            loop = self._event_loop.get(r.msg.event_loop_name)
             if loop is None:
-                return self._not_found(r.msg.m_eventLoopName)
+                return self._not_found(r.msg.event_loop_name)
             # 内层返回码映射：0 成功（处理函数结果已写入 response）；其余统一
             # Failed（未入队未执行，不回传），文案携循环名。
             # 处理函数的执行结果原样上送（status/msg/data 均来自 handler
@@ -126,7 +126,7 @@ class YomkEventLoop(YomkService):
             if rc != 0:
                 return Response(
                     ResStatus.Failed,
-                    "event loop '" + r.msg.m_eventLoopName
+                    "event loop '" + r.msg.event_loop_name
                     + "' not running, post wait rejected")
             return response
 
@@ -143,12 +143,12 @@ class YomkEventLoop(YomkService):
         r = unpack(msg, EventLoopQuery)
         if not r:
             return Response(ResStatus.Failed, r.error)
-        loop_name = r.msg.m_loopName
+        loop_name = r.msg.loop_name
         # 归一化采样数：非 int（含 bool）或超 2^64-1 上限回退默认 3，与全量内省缺省一致
         tag_count = 3
-        if isinstance(r.msg.m_tagCount, int) and not isinstance(r.msg.m_tagCount, bool) \
-                and 0 <= r.msg.m_tagCount <= 2 ** 64 - 1:
-            tag_count = r.msg.m_tagCount
+        if isinstance(r.msg.tag_count, int) and not isinstance(r.msg.tag_count, bool) \
+                and 0 <= r.msg.tag_count <= 2 ** 64 - 1:
+            tag_count = r.msg.tag_count
 
         with self._event_loop_mutex.gen_rlock():
             event_loop = self._event_loop.get(loop_name)

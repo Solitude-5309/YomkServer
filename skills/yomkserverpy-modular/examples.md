@@ -803,7 +803,7 @@ class PoolUserService(YomkService):
 
 ## 示例5：服务内省（调试）
 
-期望消息类型由 `install_func` 三参形式声明（**一律传 `msg.TYPE_NAME`**，内省值为全限定 TYPE_NAME）、函数说明由四参声明（均仅作内省元数据，框架不做分发校验——类型校验由端点体内 unpack 的结果承担（判真取 `r.msg`、判假取 `r.error`），见 docs/YomkMsg.md；说明经 `srv_info().fn_url(...).get_info()` 结构化包透出；两参写法兼容，内省无类型）。**全部内置 48 个端点均已预置五章节内省文本**（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，常量 `<URL>_DESC` 与 URL 同置 `yomk.url.<域>`，字段名按 Python 实际带 `m_` 前缀），`srv_info().all()` 即可读完端点语义；自定义服务建议沿用同一格式。内省查询走独立域入口 `srv_info()`（`from yomk.srv_info import srv_info`）：
+期望消息类型由 `install_func` 三参形式声明（**一律传 `msg.TYPE_NAME`**，内省值为全限定 TYPE_NAME）、函数说明由四参声明（均仅作内省元数据，框架不做分发校验——类型校验由端点体内 unpack 的结果承担（判真取 `r.msg`、判假取 `r.error`），见 docs/YomkMsg.md；说明经 `srv_info().fn_url(...).get_info()` 结构化包透出；两参写法兼容，内省无类型）。**全部内置 48 个端点均已预置五章节内省文本**（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，常量 `<URL>_DESC` 与 URL 同置 `yomk.url.<域>`，字段名按 Python 实际为无前缀 snake_case），`srv_info().all()` 即可读完端点语义；自定义服务建议沿用同一格式。内省查询走独立域入口 `srv_info()`（`from yomk.srv_info import srv_info`）：
 
 ```python
 # 五章节内省描述：常量与 URL 常量同置 yomk.url.<域> 常量池
@@ -892,16 +892,16 @@ log_mgr().file("app").remove()                        # 删除（console+file �
 log_mgr().file("app").remove()                        # Failed（两表皆未命中）
 # 注：缺省 "main" 无特殊保护，删除后下次写控制台日志会惰性重建
 
-# 控制台代理：每条先过代理，收 Log 包（m_level/m_log/m_logger/m_tag），False 消费不再输出、True 穿透；None 卸载
+# 控制台代理：每条先过代理，收 Log 包（level/log/logger/tag），False 消费不再输出、True 穿透；None 卸载
 def my_log_proxy(log: Log) -> bool:
-    print(f"[{log.m_tag}] {log.m_log}")
+    print(f"[{log.tag}] {log.log}")
     return False
 
 log_mgr().console().proxy(my_log_proxy).apply()
 log_mgr().console().proxy(None).apply()      # 卸载；status()/all() 的 proxy_on 随之回到 False
 
 # 文件代理与控制台代理相互独立：False 该条不落盘、True 穿透默认落盘
-log_mgr().file().proxy(lambda log: log.m_level != Log.eDebug).apply()   # 拦 DEBUG
+log_mgr().file().proxy(lambda log: log.level != Log.eDebug).apply()   # 拦 DEBUG
 log_mgr().file().proxy(None).apply()
 
 # 位置前缀三开关（进程级，控制台与文件同时生效；默认关/开/关 = 仅行号；apply() 恒 Succeeded）

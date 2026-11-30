@@ -54,7 +54,7 @@ class ContextGroup:
     # 返回：0 成功 / 1 key 为空 / 2 value 为空 / 3 key 已存在
     def create(self, key, value):
         if not key:
-            diag_warn("key is empty, please check Context.m_key")
+            diag_warn("key is empty, please check Context.key")
             return 1
         if value is None:
             diag_warn("context create key '" + key + "' failed: value is empty")
@@ -89,13 +89,13 @@ class ContextGroup:
     # 命中时 value 为现值，key 为空或未命中时为默认值；返回：0 命中 / 1 key 为空 / 2 key 不存在
     def get(self, key, default_value):
         if not key:
-            diag_warn("key is empty, please check Context.m_key")
+            diag_warn("key is empty, please check Context.key")
             return 1, default_value
 
         with self._contexts_mutex.gen_rlock():
             if key not in self._contexts:
                 diag_warn("YomkContext key: " + key
-                          + " does not exist, please check Context.m_key")
+                          + " does not exist, please check Context.key")
                 return 2, default_value
             return 0, self._contexts[key].value
 
@@ -105,7 +105,7 @@ class ContextGroup:
     def set(self, key, value):
         detail = "ok"
         if not key:
-            diag_warn("key is empty, please check Context.m_key")
+            diag_warn("key is empty, please check Context.key")
             detail = "set context key is empty"
             return 1, detail
         if value is None:
@@ -148,7 +148,7 @@ class ContextGroup:
 
             # 异步入队在写锁内完成：入队序 = 提交序；配合单线程 FIFO 池 ⇒
             # 异步通知恒按 set 提交序送达，并发 set 亦然。
-            # 锁序 m_contextsMutex -> 池内部锁单向安全：worker 锁外执行、stop 不持本锁调用
+            # 锁序 _contexts_mutex -> 池内部锁单向安全：worker 锁外执行、stop 不持本锁调用
             monitor_enabled = self._monitor_enabled
             if monitor_enabled:
                 for monitor in monitors_snapshot:
@@ -202,7 +202,7 @@ class ContextGroup:
     # 返回：0 成功 / 1 key 为空 / 2 check_func 为空 / 3 key 不存在
     def set_checker(self, key, check_func):
         if not key:
-            diag_warn("key is empty, please check ContextChecker.m_key")
+            diag_warn("key is empty, please check ContextChecker.key")
             return 1
         if not check_func:
             diag_warn("set checker key '" + key
@@ -213,7 +213,7 @@ class ContextGroup:
             entry = self._contexts.get(key)
             if entry is None:
                 diag_warn("YomkContext key: " + key
-                          + " does not exist, please check ContextChecker.m_key")
+                          + " does not exist, please check ContextChecker.key")
                 return 3
             entry.checker = check_func
 
@@ -222,7 +222,7 @@ class ContextGroup:
     # 返回：0 成功 / 1 key 为空 / 2 monitor_func 为空 / 3 key 不存在
     def set_monitor(self, key, monitor_func, async_monitor):
         if not key:
-            diag_warn("key is empty, please check ContextMonitor.m_key")
+            diag_warn("key is empty, please check ContextMonitor.key")
             return 1
         if not monitor_func:
             diag_warn("set monitor key '" + key
@@ -233,7 +233,7 @@ class ContextGroup:
             entry = self._contexts.get(key)
             if entry is None:
                 diag_warn("YomkContext key: " + key
-                          + " does not exist, please check ContextMonitor.m_key")
+                          + " does not exist, please check ContextMonitor.key")
                 return 3
             entry.monitors.append(Monitor(monitor_func, async_monitor))
 

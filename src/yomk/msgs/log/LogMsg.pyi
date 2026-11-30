@@ -3,8 +3,8 @@ from yomk.msgs.YomkMsg import YomkMsg
 
 
 class LogFile(YomkMsg):
-    m_logger: str
-    m_dir: str
+    logger: str
+    dir: str
 
     def __init__(self, logger: str = "", dir: str = "") -> None: ...
 
@@ -17,30 +17,30 @@ class Log(YomkMsg):
     eError: int
     eFatal: int
 
-    m_level: int
-    m_log: str
-    m_logger: str
-    m_tag: str
+    level: int
+    log: str
+    logger: str
+    tag: str
 
     def __init__(self, level: int = 2, log_msg: str = "",
                  logger: str = "", tag: str = "") -> None: ...
 
 
 class ConsoleLogProxy(YomkMsg):
-    m_consoleLogProxyFunc: Optional[Callable[[Log], bool]]
+    console_log_proxy_func: Optional[Callable[[Log], bool]]
 
     def __init__(self, console_log_proxy_func: Optional[Callable[[Log], bool]] = None) -> None: ...
 
 
 class FileLogProxy(YomkMsg):
-    m_fileLogProxyFunc: Optional[Callable[[Log], bool]]
+    file_log_proxy_func: Optional[Callable[[Log], bool]]
 
     def __init__(self, file_log_proxy_func: Optional[Callable[[Log], bool]] = None) -> None: ...
 
 
 class LoggerQuery(YomkMsg):
-    m_logger_name: str
-    m_type: str
+    logger_name: str
+    type: str
 
     def __init__(self, logger_name: str = "", type: str = "") -> None: ...
 

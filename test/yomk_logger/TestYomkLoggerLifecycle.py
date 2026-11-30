@@ -491,8 +491,8 @@ def main():
     caller_log = Log(Log.eInfo, "lg1_s7_immutable_marker", "")
     r, out2 = capture(lambda: raw_logger("/YomkLogger/console_log", caller_log))
     check(r.status == ResStatus.Succeeded, "console_log 值语义路径返回 Succeeded")
-    check(caller_log.m_logger == "",
-          "空名兜底后调用方 Log 对象 m_logger 保持原样（clone 隔离，不被改写）")
+    check(caller_log.logger == "",
+          "空名兜底后调用方 Log 对象 logger 保持原样（clone 隔离，不被改写）")
     # file_log 空 logger 名 -> Failed 分支
     r, out = capture(lambda: raw_logger(
         "/YomkLogger/file_log", Log(Log.eInfo, "x", "")))

@@ -16,7 +16,7 @@ Python 是动态类型的，框架**不在发送侧卡类型**；强类型是接
 | 位置 | 需强类型时 | 不需时 |
 |---|---|---|
 | 服务端点 `func(msg)` | `r = unpack(msg, Xxx)` → `if not r: return Response(Failed, r.error)`；或 `require_msg_instance(msg, "端点名")` 当场 `TypeError` | 按原生对象使用（`dict` / `str` / 自定义类） |
-| 事件处理器 `fn(event)` | `r = unpack(event.m_msg, Xxx)` | 直接读 `event.m_msg` |
+| 事件处理器 `fn(event)` | `r = unpack(event.msg, Xxx)` | 直接读 `event.msg` |
 | 函数池被调函数 `fn(msg)` | `r = unpack(msg, Xxx)` 或 `require_msg_instance` | 直接使用 |
 | `ctx().value(v)` / `with_default(d)` | **例外**：ctx 是强类型 K-V 存储，值恒为具体消息实例或 `None` | — |
 

@@ -26,7 +26,7 @@ TestYomkEventLoopLifecycle.py - EventLoop 三段语义（start 重启续跑 / st
 说明：白盒段直连 EventLoop 类；API 段 server_api().async_thread(1).init() 拉起内置 /YomkEventLoop，
       末尾 server_api().shutdown() 收尾（进程级幂等，shutdown 后不可再初始化）。
       停止/销毁经辅助线程调用（内部 join 等待在途事件收尾）；主线程轮询展示行（_info_line，info_snapshot 拼行）至 running:off
-      确认 m_running 已置位后才释放阻塞事件，杜绝工作线程抢跑后续排队事件的竞态（确定性断言）。
+      确认 _running 已置位后才释放阻塞事件，杜绝工作线程抢跑后续排队事件的竞态（确定性断言）。
       阻塞门用 threading.Event 实现（1ms 轮询粒度由 wait/Event.wait 内化）。
 
 风格：脚本式 main + 失败计数，退出码 0/1（零第三方依赖）
@@ -172,9 +172,9 @@ def section_1_2():
     # 辅助线程停止：stop 内部 join 等待 e1 收尾，须与主线程释放阻塞门配合
     stopper = threading.Thread(target=loop.stop)
     stopper.start()
-    # 轮询确认 m_running 已置 false：e1 收尾后工作线程必从 while 条件退出，不会抢跑 e2/e3
+    # 轮询确认 _running 已置 false：e1 收尾后工作线程必从 while 条件退出，不会抢跑 e2/e3
     stopped = wait_until(lambda: "running:off" in line_of(loop, "wb"), 2.0)
-    check(stopped, "停止过程中 info_line 观察到 running:off（m_running 已置位）")
+    check(stopped, "停止过程中 info_line 观察到 running:off（_running 已置位）")
 
     open_gate()
     stopper.join()  # stop 返回：工作线程已退出

@@ -107,7 +107,7 @@ server().shutdown()                              # 优雅关闭
 
 - **布局**：描述常量与 URL 常量**同置各域 `src/yomk/url/<域>/__init__.py`**——URL 常量集中在前、描述常量集中在后（按序一一对应），命名对称（`CTX_CREATE` / `CTX_CREATE_DESC`），类型为三引号多行 `str`（首尾带换行，等价 C++ `R"(...)"`）；`__all__` 与同名 `.pyi` 同步登记。`install_func` 第四参仅引用常量，安装表一行一端点，一眼可扫；
 - **格式**：一律多行字符串，固定五章节且顺序不变——`# Overview`（做什么、语义边界）、`# Inputs`（请求载荷字段与前置参数）、`# Outputs`（返回的 status/msg/data 与回调载荷）、`# Behavior`（同步/异步、阻塞语义、副作用、线程上下文）、`# Notes`（约束、前置条件、线程安全、生命周期陷阱、失败归因）。标题行逐字固定（`# ` 后接英文节名），正文用中文；某章节无内容时**保留标题、正文留空**，不得删除章节；
-- **字段名按 Python 实际**：消息属性带 `m_` 前缀（如 `m_logger`、`m_tag`、`m_eventLoopName`），跨语言移植描述时不得照抄 C++ 字段名；
+- **字段名按 Python 实际**：消息属性为无前缀 snake_case 名词（如 `logger`、`tag`、`event_loop_name`），跨语言移植描述时不得照抄 C++ 字段名；
 - **失败归因写在 Notes**：按框架三态归因（Invalid=入参非法，Failed=业务未命中/冲突），并写清哪种失败走哪一态。
 
 文案必须与实现相符（依据处理函数真实分支写，不确定的分支不写）。内省数据的消费入口为 `srv_info()`（`services` / `functions` / `fn_url(...).get_info()` / `all()`），`FuncInfo.description` 原样透出。

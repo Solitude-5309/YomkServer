@@ -3,11 +3,11 @@ from yomk.msgs.YomkMsg import YomkMsg
 
 
 class EventOpts(YomkMsg):
-    m_eventLoopName: str
-    m_msg: Optional[Any]
-    m_serviceFunc: Optional[Callable[[Any], Any]]
-    m_tag: str
-    m_onDone: Optional[Callable[[Any], None]]
+    event_loop_name: str
+    msg: Optional[Any]
+    service_func: Optional[Callable[[Any], Any]]
+    tag: str
+    on_done: Optional[Callable[[Any], None]]
 
     def __init__(
         self,
@@ -20,9 +20,9 @@ class EventOpts(YomkMsg):
 
 
 class EventLoopOpts(YomkMsg):
-    m_eventLoopName: str
-    m_defaultServiceFunc: Optional[Callable[[Any], Any]]
-    m_msgName: str
+    event_loop_name: str
+    default_service_func: Optional[Callable[[Any], Any]]
+    msg_name: str
 
     def __init__(
         self,
@@ -33,8 +33,8 @@ class EventLoopOpts(YomkMsg):
 
 
 class EventLoopQuery(YomkMsg):
-    m_loopName: str
-    m_tagCount: int
+    loop_name: str
+    tag_count: int
 
     def __init__(self, loop_name: str = "", tag_count: int = 3) -> None: ...
 

@@ -2,7 +2,7 @@
 TestYomkContextConcurrency.py —— YomkContext 多线程并发功能测试与 10 万级压力测试（Context 模块 MC4）
 
 覆盖内容：
-1. 并发 get/set 共享键（m_contextsMutex 读写锁竞争）
+1. 并发 get/set 共享键（读写锁竞争）
 2. 并发 create/destroy 独立键（map 结构变更）
 3. 并发 set_monitor 同键（修复验证：写 monitors 在写锁内，append 无丢失/损坏）
 4. 并发 set_checker × keyInfo 同键（修复验证：写 checker 与读 checker/monitors 的读写竞争）
@@ -331,8 +331,8 @@ def main():
     # ============ Section 8: N7 压力（8 线程混合操作）============
     print("===== 8. N7 压力（≈10 万级混合操作） =====")
     reset_globals()
-    m_keys = 64  # 预建 keyspace 大小
-    for n in range(m_keys):
+    keyspace_n = 64  # 预建 keyspace 大小
+    for n in range(keyspace_n):
         cr = ctx().key(f"stress_{n}").value(String(f"init{n}")).create()
         if cr != ResStatus.Succeeded:
             g_illegal.append(1)
@@ -352,7 +352,7 @@ def main():
 
     def stress_worker(t):
         for i in range(k_cnt):
-            key = f"stress_{i % m_keys}"
+            key = f"stress_{i % keyspace_n}"
             op = i % 8
             if op == 0:
                 v = ctx().key(key).msg(String).with_default(String("")).get()
@@ -418,7 +418,7 @@ def main():
 
     # 最终一致性：keyspace 仍存在、临时键已销毁
     keyspace_ok = (ctx().key("stress_0").info().status == ResStatus.Succeeded
-                   and ctx().key(f"stress_{m_keys - 1}").info().status == ResStatus.Succeeded)
+                   and ctx().key(f"stress_{keyspace_n - 1}").info().status == ResStatus.Succeeded)
     check(keyspace_ok, "8.4 压力后 keyspace 仍存在")
     tmp_gone = all(ctx().key(f"stress_tmp_{t}").info().status == ResStatus.Failed
                    for t in range(t_cnt))

@@ -96,10 +96,10 @@ class YomkService:
 
 ```python
 class Log:                                   # 日志代理回调收的包
-    m_level: int        # 级别：eTrace=0 / eDebug=1 / eInfo=2 / eWarn=3 / eError=4 / eFatal=5
-    m_log: str          # 日志内容（变参拼接后的文本）
-    m_logger: str       # 日志器名
-    m_tag: str          # tag
+    level: int        # 级别：eTrace=0 / eDebug=1 / eInfo=2 / eWarn=3 / eError=4 / eFatal=5
+    log: str          # 日志内容（变参拼接后的文本）
+    logger: str       # 日志器名
+    tag: str          # tag
 
 class Context:                               # monitor 回调收的键值快照
     def __init__(self, key="", value=None, group="main")
@@ -135,7 +135,7 @@ class FuncInfo:                              # 功能函数元信息（函数池
 
 class EventOpts:                             # 事件循环投递包（仅用户输入，运行时状态在内部执行单元）
     def __init__(self, event_loop_name="", msg=None, func=None, tag="", on_done=None)
-    # 属性：m_eventLoopName, m_msg, m_serviceFunc, m_tag, m_onDone
+    # 属性：event_loop_name, msg, service_func, tag, on_done
 
 class EventLoopOpts:                         # start 请求报文
     def __init__(self, event_loop_name="", default_service_func=None, msg_name="")
@@ -184,7 +184,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 - **deinit 四触发时机**：`srv_name(n).remove()`、`shutdown()`、同名被替换、进程退出 atexit 兜底。
 - **shutdown 排空序列**：拒新并排空/join 异步请求池 → 清空服务表逐个 `deinit`；排空路径**不置位注销标志、不记删除 WARN**，在途回调照常执行；幂等，假定主线程调用。**关闭后不支持二次 init**（once 标志把关，全部入口回到守卫态）；`instance()` 在 shutdown 后置空返回 `None`。
 
-拓扑内省注记：`functions()/get_info()/all()` 命中 `msg` 恒 `"ok"`；`functions()` 服务不存在返回**空清单**（非 Failed），`fn_url(...).get_info()` 未命中 `Failed`。全部内置 48 个端点的 `FuncInfo.description` 均为五章节内省文本（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，字段名按 Python 实际带 `m_` 前缀），`all()` 即可一次读全拓扑语义。
+拓扑内省注记：`functions()/get_info()/all()` 命中 `msg` 恒 `"ok"`；`functions()` 服务不存在返回**空清单**（非 Failed），`fn_url(...).get_info()` 未命中 `Failed`。全部内置 48 个端点的 `FuncInfo.description` 均为五章节内省文本（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，字段名按 Python 实际为无前缀 snake_case），`all()` 即可一次读全拓扑语义。
 
 ### log()/log_mgr() 域——发射 / 门控 / 代理 / 前缀 / 文件日志器 / 内省
 

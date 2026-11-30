@@ -31,7 +31,7 @@
 
 | 链 | 说明 |
 |---|---|
-| `log_mgr().console().proxy(fn).apply()` | 控制台代理：回调收 `Log` 包（`m_level / m_log / m_logger / m_tag` 字段），返回 `False` 消费该条不再默认输出、`True` 穿透走框架打印；传 `None` 卸载恢复默认 |
+| `log_mgr().console().proxy(fn).apply()` | 控制台代理：回调收 `Log` 包（`level / log / logger / tag` 字段），返回 `False` 消费该条不再默认输出、`True` 穿透走框架打印；传 `None` 卸载恢复默认 |
 | `log_mgr().file().proxy(fn).apply()` | 文件代理同理（`False` 该条不落盘）；与控制台代理相互独立 |
 | `log_mgr().location().show_file(on).show_line(on).show_func(on).apply()` | 位置前缀三开关（进程级，控制台与文件同时生效；一次性落定，`apply()` 恒 `Succeeded`）。前缀按 `[file:line:func]` 以 `:` 拼接，关断的段整体省略：默认仅行号 `[N]`；开文件+行号 `[main.py:N]`；三项全关无前缀 |
 
@@ -77,7 +77,7 @@ log_mgr().console("Network").level(Log.eDebug).enable()
 
 # 代理：拦截全部 Debug 不进控制台
 log_mgr().console().proxy(
-    lambda log: log.m_level != Log.eDebug                 # False 消费该条
+    lambda log: log.level != Log.eDebug                 # False 消费该条
 ).apply()
 log_mgr().console().proxy(None).apply()           # 卸载代理，恢复默认
 
