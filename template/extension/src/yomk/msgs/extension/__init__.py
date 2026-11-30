@@ -3,6 +3,6 @@
 # yomk/msgs/server、yomk/msgs/ctx 等框架子包平级共存（框架 yomk/msgs 层有
 # __init__.py——标准工具层顶层导出；扩展仓库不得创建或覆盖 yomk/__init__.py
 # 与 yomk/msgs/__init__.py）
-from .ExtensionMsg import ExtensionRequest, ExtensionResponse
+from .ExtensionMsg import ExtEchoReq, ExtEchoRsp
 
-__all__ = ["ExtensionRequest", "ExtensionResponse"]
+__all__ = ["ExtEchoReq", "ExtEchoRsp"]

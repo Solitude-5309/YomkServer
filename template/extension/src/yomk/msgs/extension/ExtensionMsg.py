@@ -5,23 +5,28 @@
 from yomk.msgs import YomkMsg
 
 
-class ExtensionRequest(YomkMsg):
-    """扩展请求包：payload 为调用方自定义数据（裸 str / 结构化对象均可）"""
+class ExtEchoReq(YomkMsg):
+    """Echo request message: text is echoed back verbatim.
 
-    def __init__(self, payload):
-        self.payload = payload
+    回显请求包：text 为调用方待回显文本（发送侧任意载荷可直传，
+    端点体内 unpack 自守卫）。同型回显只是示例逻辑，类型本身按真实业务替换。
+    """
 
-    def __repr__(self):
-        return f"ExtensionRequest(payload={self.payload!r})"
-
-
-class ExtensionResponse(YomkMsg):
-    """扩展应答包：作为 Response.data 承载强类型回包（强类型回包形态）"""
-
-    def __init__(self, status, msg, data=None):
-        self.status = status
-        self.msg = msg
-        self.data = data
+    def __init__(self, text):
+        self.text = text
 
     def __repr__(self):
-        return f"ExtensionResponse(status={self.status}, msg={self.msg!r}, data={self.data!r})"
+        return f"ExtEchoReq(text={self.text!r})"
+
+
+class ExtEchoRsp(YomkMsg):
+    """Echo response message: strong-typed payload carried at Response.data.
+
+    回显应答包：作为 Response.data 承载强类型回包（强类型回包形态）。
+    """
+
+    def __init__(self, text):
+        self.text = text
+
+    def __repr__(self):
+        return f"ExtEchoRsp(text={self.text!r})"
