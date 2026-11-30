@@ -295,7 +295,7 @@ ExtensionName/
 5. **扩展库注册系统动态库缓存**：`build_ubuntu.sh` 安装完成后必须将 `${INSTALL_DIR}/lib` 幂等注册到 `/etc/ld.so.conf.d/yomk.conf`（扩展属于 yomk，复用同一 conf 文件，`grep -qxF` 判重后追加），并执行 `sudo ldconfig` 刷新缓存。新增的 so 不会自动进入 ld.so.cache，不刷新则新开任意终端都找不到扩展 so。禁止只用会话级 `export LD_LIBRARY_PATH` 代替（新终端即失效）。写 `/etc` 与 `ldconfig` 永远需要 sudo，与 `INSTALL_DIR` 是否可写无关
 6. 测试程序经 `yomk::server().init()` 初始化后，用 `yomk::server().srv<XxxService>().create()` 注册扩展服务（或 `.srv_name(n).srv_ptr(new XxxService(...)).add()`）并验证功能
 7. **测试程序只编译不安装**：测试程序仅供扩展开发验证使用，由 `build_ubuntu.sh` 编译到扩展根下唯一构建树的 `build/test/`（不加 `--target install`、不设 `CMAKE_INSTALL_PREFIX`），不随扩展安装；`test/` 下不生成 build 目录，test/CMakeLists.txt 不添加 install 规则
-8. **模板接口最小化**：模板服务默认只包含一个 `/version` 接口（方法名为 `version`，不带 `get` 前缀），不生成任何示例业务接口（如加减乘除）；业务功能通过「继续扩展」添加
+8. **模板接口最小化**：模板服务默认只包含 `/version` 与 `/echo` 两个接口（方法名 `version`/`echo`，不带 `get` 前缀）：`/version` 演示无包只读查询，`/echo` 演示带包消息往返与 unpack 失败分支；不生成任何其他示例业务接口（如加减乘除）；业务功能通过「继续扩展」添加
 9. **数据源无关原则**：扩展只负责处理逻辑，不关心数据来源。所有外部数据（如文件内容、路径等）必须通过请求参数传入，扩展内部不硬编码任何数据源
 10. **版本号传递**：`project()` 的 `VERSION` 通过 `target_compile_definitions(${PROJECT_NAME} PRIVATE XXX_VERSION="${PROJECT_VERSION}")` 编译期注入版本宏，`/version` 接口内以字符串拼接返回（用小写扩展名），如 `"extension v" EXTENSION_VERSION`
 11. **README 使用示例完整可复制**：README 使用示例必须提供完整的 main.cpp（含 include、`yomk::server().init()`、`yomk::server().srv<XxxService>().create()` 注册扩展服务、请求与输出），用户复制后即可编译运行；不得只提供请求代码片段
@@ -303,9 +303,9 @@ ExtensionName/
     - `XxxUrl.h`：`namespace yomk::url::ext` 子命名空间 URL 常量，`inline constexpr std::string_view`；常量名一律 `k` 前缀 + PascalCase（`kVersion`），域由命名空间表达、不再自我前缀；语义描述常量同名 + `Desc`（`kVersionDesc`）
     - `XxxPayload.h`：扩展专属载荷，`namespace yomk::payload::ext`
     - `XxxMsg.h`：扩展专属消息包，`YOMK_DEFINE_MSG_NS` 声明，消息类落 `yomk::msgs::ext` 子命名空间、kTypeName 全限定
-    - `XxxApi.h`：链式域入口 `yomk::ext()` 形态，Builder 落 `yomk::detail::ext`；Api 头是模块自己的 API，只写本模块业务的终结方法，不重复封装通用请求链；可以完全不写 API 方法，但须在 Api 文件注释写清统一调用方式及 url 的功能作用（如 `yomk::server().url(yomk::url::ext::kVersion).request()`）；模板仅内置无参终结 `version()`
+    - `XxxApi.h`：链式域入口 `yomk::ext()` 形态，Builder 落 `yomk::detail::ext`；Api 头是模块自己的 API，只写本模块业务的终结方法，不重复封装通用请求链；可以完全不写 API 方法，但须在 Api 文件注释写清统一调用方式及 url 的功能作用（如 `yomk::server().url(yomk::url::ext::kVersion).request()`）；模板内置无参终结 `version()` 与带参终结 `echo(req)`（`yomk::ext().echo(req)` 形态）
     - 服务类落 `yomk::service::ext`（如 `yomk::service::ext::ExtensionService`）；不落 `yomk::ext`——其为链式入口函数，函数与命名空间不可同名，故服务域独立取名
-    - 完整形态见 `template/extension/include/extension/Extension{Url,Payload,Msg,Api}.h`；模板内置 `ExtTask` 载荷与同名消息作形态示例（新增业务时替换之）
+    - 完整形态见 `template/extension/include/extension/Extension{Url,Payload,Msg,Api}.h`；模板内置 echo 业务的 `ExtEchoReq`/`ExtEchoRsp` 载荷与同名消息，均在 `/echo` 业务中实际使用（零死代码，新增业务时按同形式追加）
     - 请求一律优先使用统一请求接口 `yomk::server().url(<url>).request()`，扩展终结方法仅是其上的薄封装，屏蔽裸 URL、不另造请求通道。**请求链一律引用 url 常量、不裸写 URL 字符串字面量**（含测试程序与使用示例；SDK 内置域常量在 `yomk::url` 根，扩展常量落 `yomk::url::ext` 子命名空间）
 
 ### 生成规则
@@ -319,7 +319,7 @@ ExtensionName/
 
 在已有扩展中添加新功能：
 
-1. **模块四件套补声明**：`XxxUrl.h` 加 URL 常量与语义描述常量（URL 集中在前、描述集中在后按序一一对应，命名对称 `<常量名>` 与 `<常量名>Desc`，如 `kVersion`/`kVersionDesc`，格式见下文内省小节；请求链一律引用常量，不裸写 URL 字符串字面量）、`XxxPayload.h`/`XxxMsg.h` 加载荷/消息包（模板内置 `ExtTask` 为形态示例，新增业务时替换）、`XxxApi.h` 加终结方法（如 `yomk::ext().task(req).submit()` 形态）；不写终结方法时，须在 Api 文件注释写清 `yomk::server().url(<url>).request()` 统一调用方式及 url 功能作用
+1. **模块四件套补声明**：`XxxUrl.h` 加 URL 常量与语义描述常量（URL 集中在前、描述集中在后按序一一对应，命名对称 `<常量名>` 与 `<常量名>Desc`，如 `kVersion`/`kVersionDesc`，格式见下文内省小节；请求链一律引用常量，不裸写 URL 字符串字面量）、`XxxPayload.h`/`XxxMsg.h` 加载荷/消息包（模板 echo 业务的 `ExtEchoReq`/`ExtEchoRsp` 即形态范例，按同形式追加）、`XxxApi.h` 加终结方法（如 `yomk::ext().task(req).submit()` 形态）；不写终结方法时，须在 Api 文件注释写清 `yomk::server().url(<url>).request()` 统一调用方式及 url 功能作用
 2. **对外接口头文件添加方法声明**（`include/XxxService.h`，类落 `yomk::service::ext`；仅内部使用的声明放 `src/` 内部头文件）
 3. **实现添加功能函数**（`src/XxxService.cpp`）：`installFunc` + 实现
 4. **测试程序添加测试用例**（`test/TestXxx.cpp`）

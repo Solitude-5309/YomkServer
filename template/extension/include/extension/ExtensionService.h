@@ -16,5 +16,6 @@ public:
 
 private:
     yomk::payload::Response version(YomkConstMsgPtr msg);
+    yomk::payload::Response echo(YomkConstMsgPtr msg);
 };
 }  // namespace yomk::service::ext

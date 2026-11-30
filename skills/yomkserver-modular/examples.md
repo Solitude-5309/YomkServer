@@ -1084,8 +1084,11 @@ ExtensionName/
 // 语义描述常量同名 + Desc（kVersionDesc）。规范见 docs/yomk命名原则.md §1.4 / §5。
 namespace yomk::url::ext
 {
-// /ExtensionService/*（语义描述与 URL 常量同置：installFunc 第四参引用 kVersionDesc）
-inline constexpr std::string_view version = "/ExtensionService/version";
+// /ExtensionService/*（语义描述与 URL 常量集中置放：URL 集中在前、Desc 集中在后，按序一一对应）
+inline constexpr std::string_view kVersion = "/ExtensionService/version";
+inline constexpr std::string_view kEcho = "/ExtensionService/echo";
+
+// 语义描述常量：与上方 URL 常量按序一一对应（installFunc 第四参引用；格式惯例见 docs/YomkServer.md「内省描述惯例」）
 inline constexpr const char* kVersionDesc = R"(
 # Overview
 返回扩展版本号，用于确认当前加载的扩展构建版本。
@@ -1102,6 +1105,24 @@ data 为 String 包（"extension v<版本号>"，版本号由编译期 EXTENSION
 # Notes
 无失败分支。
 )";
+
+inline constexpr const char* kEchoDesc = R"(
+# Overview
+原样回显请求文本，用于演示扩展的带包请求往返（自定义消息收发与解包校验）。
+
+# Inputs
+data 为 ExtEchoReq 包（d.text 为待回显文本）。
+
+# Outputs
+成功：data 为 ExtEchoRsp 包（d.text 与请求一致），msg "ok"；
+失败：data 为空，msg 为解包失败原因（"msg is not yomk::msgs::ext::ExtEchoReq, got '<实际类型>'"）。
+
+# Behavior
+同步纯读，不修改任何状态；对合法 ExtEchoReq 幂等。
+
+# Notes
+分发期不校验消息类型，错型/空包由本函数 unpack 判空兜错回 Failed。
+)";
 }  // namespace yomk::url::ext
 ```
 
@@ -1113,15 +1134,19 @@ data 为 String 包（"extension v<版本号>"，版本号由编译期 EXTENSION
 #include "yomk/server/YomkServerPayload.h"
 
 // Extension 扩展专属载荷（namespace yomk::payload::ext，扩展专属子命名空间，不占 yomk::payload 根）。
-// 模板自带示例载荷 ExtTask（当前业务未使用，仅作形态示例，新增业务时替换之）；
-// 新增业务数据结构在此定义，形态参考 yomk/fn_pool/YomkFunctionPoolPayload.h：
+// 扩展业务的数据结构在此定义，形态参考 yomk/fn_pool/YomkFunctionPoolPayload.h：
+// 模板自带 echo 业务的一对请求/应答载荷，均被 ExtensionService 实际使用；新增业务在此按同形式追加。
 //
 namespace yomk::payload::ext
 {
-struct ExtTask
+struct ExtEchoReq
 {
-    std::string taskName;
-    YomkConstMsgPtr msg;
+    std::string text;
+};
+
+struct ExtEchoRsp
+{
+    std::string text;
 };
 }  // namespace yomk::payload::ext
 ```
@@ -1135,28 +1160,32 @@ struct ExtTask
 
 // Extension 扩展专属消息包（成员名均为 d，与 SDK 各 Yomk{Module}Msg.h 同一设计）。
 // 消息经 YOMK_DEFINE_MSG_NS 声明：类落 yomk::msgs::ext 子命名空间（不占 yomk::msgs 根），
-// kTypeName 为全限定 "yomk::msgs::ext::ExtTask"，命名空间隔离与运行期类型 ID 唯一由同一机制保证。
-// 模板自带示例消息 ExtTask（与示例载荷 ExtTask 配套，仅作形态示例，新增业务时替换之），
+// kTypeName 为全限定 "yomk::msgs::ext::ExtEchoReq"，命名空间隔离与运行期类型 ID 唯一由同一机制保证。
+// 各处声明的期望消息类型名（installFunc 第三参 / unpack 期望类型）一律引用 T::kTypeName，禁止手写消息名字符串。
+// 模板自带 echo 业务的一对请求/应答消息（与同名载荷配套，installFunc/unpack/应答构造均在用），
 // 新增业务消息在此按同形式追加，参考 yomk/fn_pool/YomkFunctionPoolMsg.h：
 //
-YOMK_DEFINE_MSG_NS(ext, yomk::payload::ext::ExtTask, ExtTask, d);
+YOMK_DEFINE_MSG_NS(ext, yomk::payload::ext::ExtEchoReq, ExtEchoReq, d);
+YOMK_DEFINE_MSG_NS(ext, yomk::payload::ext::ExtEchoRsp, ExtEchoRsp, d);
 ```
 
 ### include/extension/ExtensionApi.h
 ```cpp
 #pragma once
+#include "ExtensionMsg.h"
 #include "ExtensionPayload.h"
 #include "ExtensionUrl.h"
 #include "yomk/server/YomkServerApi.h"
 
 // Extension 模块 API 头（四件套之 Api，与 SDK 各 Yomk{Module}Api.h 同一链式域入口设计）。
 // 设计约定：
-// 1. Api 头是模块自己的 API，只写本模块业务的终结方法（模板仅 version()），
+// 1. Api 头是模块自己的 API，只写本模块业务的终结方法（模板为 version() 与 echo(req)），
 //    不重复封装通用请求链（url/msg/request 归 yomk::server()）；
 // 2. 也可以完全不写 API 方法，但须在本文件注释写清统一调用方式及 url 的功能作用，
 //    如：yomk::server().url(yomk::url::ext::kVersion).request() —— version 即 /ExtensionService/version 版本查询；
-// 3. 请求一律优先使用统一请求接口 yomk::server().url(<url>).request()，
-//    扩展终结方法只是其上的薄封装（如 yomk::ext().version()），屏蔽裸 URL、不另造请求通道。
+//    yomk::server().url(yomk::url::ext::kEcho).msg(...).request() —— echo 即 /ExtensionService/echo 回显；
+// 3. 请求一律优先使用统一请求接口 yomk::server().url(<url>).msg(<msg>).request()，
+//    扩展终结方法只是其上的薄封装（如 yomk::ext().version()、yomk::ext().echo(req)），屏蔽裸 URL、不另造请求通道。
 // Builder 落 yomk::detail::ext 子命名空间，域入口 yomk::ext() 保持不变。
 namespace yomk::detail::ext
 {
@@ -1170,6 +1199,16 @@ public:
     yomk::payload::Response version()
     {
         return yomk::server().url(yomk::url::ext::kVersion).request();
+    }
+
+    /**
+     * @brief 回显终结
+     * @param req 回显请求载荷（原样回显 d.text）
+     * @return Response 应答包; 成功 data 为 ExtEchoRsp，错型/空包回 Failed; 未初始化返回 Invalid
+     */
+    yomk::payload::Response echo(const yomk::payload::ext::ExtEchoReq& req)
+    {
+        return yomk::server().url(yomk::url::ext::kEcho).msg(yomk::msgs::ext::ExtEchoReq::shared(req)).request();
     }
 };
 }  // namespace yomk::detail::ext
@@ -1207,6 +1246,7 @@ public:
 
 private:
     yomk::payload::Response version(YomkConstMsgPtr msg);
+    yomk::payload::Response echo(YomkConstMsgPtr msg);
 };
 }  // namespace yomk::service::ext
 ```
@@ -1216,6 +1256,8 @@ private:
 #include <yomk/log/YomkLoggerApi.h>
 
 #include "extension/ExtensionService.h"
+
+#include "extension/ExtensionApi.h"
 
 namespace yomk::service::ext
 {
@@ -1227,7 +1269,8 @@ ExtensionService::ExtensionService(YomkServer* server) : YomkService(server)
 int ExtensionService::init()
 {
     installFunc("/version", &ExtensionService::version, "", yomk::url::ext::kVersionDesc);
-    yomk::log().tag("ExtensionService::init").info("install func [ /version ] to", name());
+    installFunc("/echo", &ExtensionService::echo, yomk::msgs::ext::ExtEchoReq::kTypeName, yomk::url::ext::kEchoDesc);
+    yomk::log().tag("ExtensionService::init").info("install func [ /version /echo ] to", name());
     return 0;
 }
 
@@ -1235,6 +1278,18 @@ yomk::payload::Response ExtensionService::version(YomkConstMsgPtr msg)
 {
     std::string version = "extension v" EXTENSION_VERSION;
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(version));
+}
+
+yomk::payload::Response ExtensionService::echo(YomkConstMsgPtr msg)
+{
+    // 分发期不校验消息类型，错型/空包由 unpack 判空在此兜错回 Failed
+    auto req = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoReq>(msg);
+    if (!req)
+    {
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, req.error());
+    }
+    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok",
+        yomk::msgs::ext::ExtEchoRsp::shared(yomk::payload::ext::ExtEchoRsp{req->d.text}));
 }
 }  // namespace yomk::service::ext
 ```
@@ -1267,46 +1322,109 @@ target_link_libraries(TestExtensionName PRIVATE ExtensionName::ExtensionName Yom
 #include <yomk/extension/ExtensionService.h>
 #include <yomk/server/YomkServerApi.h>
 
+#include <atomic>
+#include <chrono>
 #include <iostream>
+#include <string>
+#include <thread>
 
 using namespace yomk::payload;
 
 static int g_pass = 0;
 static int g_fail = 0;
 
+static void check(bool ok, const std::string& name, const std::string& detail)
+{
+    if (ok)
+    {
+        std::cout << "[PASS] " << name << ": " << detail << std::endl;
+        g_pass++;
+    }
+    else
+    {
+        std::cout << "[FAIL] " << name << ": " << detail << std::endl;
+        g_fail++;
+    }
+}
+
 int main(int argc, char* argv[])
 {
     yomk::server().init();
 
+    // 注册 ExtensionService（扩展服务需先注册才能使用；实例所有权移交 server）
     yomk::server().srv<yomk::service::ext::ExtensionService>().create();
 
-    // 测试版本查询（url 常量见 ExtensionUrl.h，经 ExtensionApi.h 已引入）
-    yomk::payload::Response resp = yomk::server().url(yomk::url::ext::kVersion).request();
-    if (resp.status == yomk::payload::ResStatus::Succeeded)
+    // 1. 无包同步请求：裸 URL 常量 + unpack String（url 常量见 ExtensionUrl.h，经 ExtensionApi.h 已引入）
+    Response resp = yomk::server().url(yomk::url::ext::kVersion).request();
+    if (resp.status == ResStatus::Succeeded)
     {
         auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
-        std::cout << "[PASS] version: " << version->d << std::endl;
-        g_pass++;
+        check(static_cast<bool>(version), "version request", version ? version->d : "");
     }
     else
     {
-        std::cout << "[FAIL] version request failed: " << resp.msg << std::endl;
-        g_fail++;
+        check(false, "version request", resp.msg);
     }
 
-    // 测试扩展链式域入口（四件套 ExtensionApi.h 的 yomk::ext()）
-    yomk::payload::Response extResp = yomk::ext().version();
-    if (extResp.status == yomk::payload::ResStatus::Succeeded)
+    // 2. 链式域入口等价性（四件套 ExtensionApi.h 的 yomk::ext()）
+    Response extResp = yomk::ext().version();
+    check(extResp.status == ResStatus::Succeeded, "ext().version()",
+        extResp.status == ResStatus::Succeeded ? "succeeded" : extResp.msg);
+
+    // 3. 带包请求正常路径：自定义消息往返（ExtEchoReq 进 ExtEchoRsp 出）
+    Response echoResp = yomk::ext().echo({"hello"});
+    if (echoResp.status == ResStatus::Succeeded)
     {
-        auto extVersion = yomk::msgs::unpack<yomk::msgs::String>(extResp.data);
-        std::cout << "[PASS] ext().version(): " << extVersion->d << std::endl;
-        g_pass++;
+        auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(echoResp.data);
+        check(static_cast<bool>(rsp) && rsp->d.text == "hello", "echo round-trip",
+            rsp ? rsp->d.text : echoResp.msg);
     }
     else
     {
-        std::cout << "[FAIL] ext().version() request failed: " << extResp.msg << std::endl;
-        g_fail++;
+        check(false, "echo round-trip", echoResp.msg);
     }
+
+    // 4. 中文往返：顺带验证消息编解码无编码假设
+    Response utf8Resp = yomk::ext().echo({"你好，扩展"});
+    if (utf8Resp.status == ResStatus::Succeeded)
+    {
+        auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(utf8Resp.data);
+        check(static_cast<bool>(rsp) && rsp->d.text == "你好，扩展", "echo utf-8 round-trip",
+            rsp ? rsp->d.text : utf8Resp.msg);
+    }
+    else
+    {
+        check(false, "echo utf-8 round-trip", utf8Resp.msg);
+    }
+
+    // 5. 异步请求：async(func).msg(msg).request()，回调内拿到应答
+    std::atomic<bool> done{false};
+    Response asyncResp;
+    yomk::server()
+        .url(yomk::url::ext::kEcho)
+        .async([&done, &asyncResp](Response r) { asyncResp = r; done = true; })
+        .msg(yomk::msgs::ext::ExtEchoReq::shared(yomk::payload::ext::ExtEchoReq{"async"}))
+        .request();
+    for (int i = 0; !done && i < 100; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    if (done && asyncResp.status == ResStatus::Succeeded)
+    {
+        auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(asyncResp.data);
+        check(static_cast<bool>(rsp) && rsp->d.text == "async", "echo async request",
+            rsp ? rsp->d.text : asyncResp.msg);
+    }
+    else
+    {
+        check(false, "echo async request", done ? asyncResp.msg : "callback timeout");
+    }
+
+    // 6. 失败路径：对 /echo 发错型消息（String），期望 Failed 且 msg 携带 unpack 不符文案
+    Response badResp = yomk::server()
+                           .url(yomk::url::ext::kEcho)
+                           .msg(yomk::msgs::String::shared("wrong type"))
+                           .request();
+    check(badResp.status == ResStatus::Failed && badResp.msg.find("msg is not") != std::string::npos,
+        "echo wrong-type failure", badResp.msg);
 
     std::cout << "\n========== Test Summary ==========" << std::endl;
     std::cout << "PASS: " << g_pass << std::endl;
@@ -1562,7 +1680,8 @@ install(FILES
 
 | URL | 功能 | 说明 |
 |-----|------|------|
-| `/ExtensionService/version` | 版本查询 | 返回扩展版本信息 |
+| `/ExtensionService/version` | 版本查询 | 返回扩展版本信息（无请求包） |
+| `/ExtensionService/echo` | 回显 | 原样回显请求文本（带包请求，错型回 Failed） |
 
 ## 前置条件
 
@@ -1588,7 +1707,7 @@ ExtensionName/
 │       ├── ExtensionApi.h      # 模块 API：链式域入口 yomk::ext()（四件套，参考 include/yomk 各域设计）
 │       ├── ExtensionMsg.h      # 模块消息包目录（YOMK_DEFINE_MSG_NS，消息落 yomk::msgs::ext）
 │       ├── ExtensionPayload.h  # 模块专属载荷目录（namespace yomk::payload::ext）
-│       └── ExtensionUrl.h      # 模块 URL 常量（namespace yomk::url::ext）
+│       └── ExtensionUrl.h      # 模块 URL 常量与语义描述常量（namespace yomk::url::ext，URL 集中在前、描述集中在后按序一一对应）
 ├── src/
 │   └── ExtensionService.cpp
 ├── test/
@@ -1607,11 +1726,10 @@ ExtensionName/
 
 ```cpp
 #include <yomk/server/YomkServerApi.h>
-#include <yomk/extension/ExtensionUrl.h>
-#include <yomk/extension/ExtensionService.h>
-#include <iostream>
+#include <yomk/extension/ExtensionApi.h>
+#include <yomk/log/YomkLoggerApi.h>
 
-using namespace yomk::payload;
+using namespace yomk;
 
 int main(int argc, char* argv[])
 {
@@ -1620,13 +1738,28 @@ int main(int argc, char* argv[])
     // 注册 ExtensionService（扩展服务需先注册才能使用）
     yomk::server().srv<yomk::service::ext::ExtensionService>().create();
 
-    // 版本查询请求（url 常量见 ExtensionUrl.h）
-    yomk::payload::Response resp = yomk::server().url(yomk::url::ext::kVersion).request();
+    // 版本查询：扩展链式域入口（推荐）与裸 URL 请求等价
+    yomk::payload::Response resp = yomk::ext().version();
     if (resp.status == yomk::payload::ResStatus::Succeeded)
     {
         auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
-        std::cout << "version: " << version->d << std::endl;   // 输出: extension v0.0.1
+        yomk::log().info("version: ", version->d);   // 输出: extension v0.0.1
     }
+
+    // 回显：带包请求（自定义消息 ExtEchoReq 进、ExtEchoRsp 出）
+    yomk::payload::Response echo = yomk::ext().echo({"hello"});
+    if (echo.status == yomk::payload::ResStatus::Succeeded)
+    {
+        auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(echo.data);
+        yomk::log().info("echo: ", rsp->d.text);   // 输出: hello
+    }
+
+    // 异步请求：async(func).msg(msg).request()，回调内拿应答
+    yomk::server()
+        .url(yomk::url::ext::kEcho)
+        .async([](yomk::payload::Response r) { /* 应答处理 */ })
+        .msg(yomk::msgs::ext::ExtEchoReq::shared(yomk::payload::ext::ExtEchoReq{"async"}))
+        .request();
 
     return 0;
 }

@@ -1,12 +1,28 @@
 # extension 扩展
 
-基于 [YomkServer](https://github.com/Solitude-5309/YomkServer) 框架的扩展模板，提供版本查询接口，可作为新扩展的开发起点。
+基于 [YomkServer](https://github.com/Solitude-5309/YomkServer) 框架的扩展模板，以最小业务（版本查询 + 回显）演示扩展框架的核心要素，可作为新扩展的开发起点。
 
 ## 功能
 
 | URL | 功能 | 说明 |
 |-----|------|------|
-| `/ExtensionService/version` | 版本查询 | 返回扩展版本信息 |
+| `/ExtensionService/version` | 版本查询 | 返回扩展版本信息（无请求包） |
+| `/ExtensionService/echo` | 回显 | 原样回显请求文本（带包请求，错型回 Failed） |
+
+## 演示的框架要素
+
+| 要素 | 框架机制 | 演示落点 |
+| --- | --- | --- |
+| 服务生命周期 | 派生 `YomkService`，构造期 `name()`，`init()` 内 installFunc（非 0 回滚）、`deinit()` 清理钩子 | `ExtensionService` |
+| URL 路由与内省 | url = 服务名 + funcName；installFunc 第三参 `T::kTypeName`、第四参 Desc 描述常量 | version（无包）+ echo（带包） |
+| 自定义消息收发 | `YOMK_DEFINE_MSG_NS` 声明、`shared(...)` 构造、`unpack<T>` 判空取 `->d` | echo |
+| 标准消息 | `yomk::msgs::String` | version |
+| 失败分支 | unpack 未命中 → `ResStatus::Failed` + `result.error()` | echo 错型请求 |
+| 四件套链式 API | Url/Payload/Msg/Api；`yomk::ext()` 终结方法是统一请求链上的薄封装 | 四件套头文件 |
+| 同步与异步请求 | `yomk::server().url().msg().request()` / `.async(func)` | 测试程序 |
+| 注册与所有权 | `yomk::server().srv<T>().create()`；weakFunc 短路语义 | 测试程序 |
+
+> `invoke()` 服务内直调、服务端侧 asyncRequest、event_loop/boot 域属于框架能力而非扩展接入要素，模板不演示，见 docs/ 各文档。
 
 ## 前置条件
 
@@ -34,7 +50,7 @@ extension/
 │       ├── ExtensionApi.h       # 模块 API：链式域入口 yomk::ext()（四件套，参考 include/yomk 各域设计）
 │       ├── ExtensionMsg.h       # 模块消息包目录（YOMK_DEFINE_MSG_NS，消息落 yomk::msgs::ext）
 │       ├── ExtensionPayload.h   # 模块专属载荷目录（namespace yomk::payload::ext）
-│       └── ExtensionUrl.h       # 模块 URL 常量与语义描述常量（namespace yomk::url::ext，URL 为 string_view、描述为 const char* 紧跟其后）
+│       └── ExtensionUrl.h       # 模块 URL 常量与语义描述常量（namespace yomk::url::ext，URL 集中在前、描述集中在后按序一一对应）
 ├── src/
 │   └── ExtensionService.cpp # 服务实现
 ├── test/
@@ -53,16 +69,16 @@ extension/
 
 | 头文件 | 职责 | 参考 |
 |--------|------|------|
-| `ExtensionUrl.h` | URL 常量（`namespace yomk::url::ext` 下的 `kVersion` 等，`inline constexpr std::string_view`，常量名 `k` 前缀 + PascalCase） | `yomk/fn_pool/YomkFunctionPoolUrl.h` |
+| `ExtensionUrl.h` | URL 常量（`namespace yomk::url::ext` 下的 `kVersion`/`kEcho` 等，`inline constexpr std::string_view`，常量名 `k` 前缀 + PascalCase） | `yomk/fn_pool/YomkFunctionPoolUrl.h` |
 | `ExtensionPayload.h` | 扩展专属载荷类型（`namespace yomk::payload::ext`） | `yomk/fn_pool/YomkFunctionPoolPayload.h` |
 | `ExtensionMsg.h` | 扩展专属消息包（`YOMK_DEFINE_MSG_NS`，消息落 `yomk::msgs::ext`，kTypeName 全限定） | `yomk/fn_pool/YomkFunctionPoolMsg.h` |
-| `ExtensionApi.h` | 链式域入口 `yomk::ext()`：无参终结 `version()`（通用 url/msg/request 请求链走 `yomk::server()`，不重复封装） | `yomk/fn_pool/YomkFunctionPoolApi.h` |
+| `ExtensionApi.h` | 链式域入口 `yomk::ext()`：无参终结 `version()`、带参终结 `echo(req)`（通用 url/msg/request 请求链走 `yomk::server()`，不重复封装） | `yomk/fn_pool/YomkFunctionPoolApi.h` |
 
 `ExtensionApi.h` 的设计约定：
 
-1. Api 头是模块自己的 API，只写本模块业务的终结方法（如 `yomk::ext().version()`），不重复封装通用请求链；
-2. 也可以完全不写 API 方法，但须在 Api 文件注释中写清统一调用方式及 url 的功能作用，如 `yomk::server().url(yomk::url::ext::kVersion).request()`（`/ExtensionService/version` 版本查询）；
-3. 请求一律优先使用统一请求接口 `yomk::server().url(<url>).request()`，扩展终结方法仅是其上的薄封装，屏蔽裸 URL、不另造请求通道。
+1. Api 头是模块自己的 API，只写本模块业务的终结方法（如 `yomk::ext().version()`、`yomk::ext().echo(req)`），不重复封装通用请求链；
+2. 也可以完全不写 API 方法，但须在 Api 文件注释中写清统一调用方式及 url 的功能作用，如 `yomk::server().url(yomk::url::ext::kVersion).request()`（`/ExtensionService/version` 版本查询）、`yomk::server().url(yomk::url::ext::kEcho).msg(...).request()`（`/ExtensionService/echo` 回显）；
+3. 请求一律优先使用统一请求接口 `yomk::server().url(<url>).msg(<msg>).request()`，扩展终结方法仅是其上的薄封装，屏蔽裸 URL、不另造请求通道。
 
 新增业务时先补 Url 常量与 Payload/Msg 类型，再按需在 `ExtBuilder` 上追加终结方法（如 `yomk::ext().task(req).submit()` 形态）。
 
@@ -91,6 +107,21 @@ int main(int argc, char *argv[])
         auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
         yomk::log().info("version: ", version->d); // 输出: extension v0.0.1
     }
+
+    // 回显：带包请求（自定义消息 ExtEchoReq 进、ExtEchoRsp 出）
+    yomk::payload::Response echo = yomk::ext().echo({"hello"});
+    if (echo.status == yomk::payload::ResStatus::Succeeded)
+    {
+        auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(echo.data);
+        yomk::log().info("echo: ", rsp->d.text); // 输出: hello
+    }
+
+    // 异步请求：async(func).msg(msg).request()，回调内拿应答
+    yomk::server()
+        .url(yomk::url::ext::kEcho)
+        .async([](yomk::payload::Response r) { /* 应答处理 */ })
+        .msg(yomk::msgs::ext::ExtEchoReq::shared(yomk::payload::ext::ExtEchoReq{"async"}))
+        .request();
 
     return 0;
 }
