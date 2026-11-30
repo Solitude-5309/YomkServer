@@ -6,6 +6,7 @@
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.YomkMsg import unpack
 from yomk.msgs.extension import ExtensionRequest, ExtensionResponse
+from yomk.url.extension import EXTENSION_ECHO_DESC, EXTENSION_VERSION_DESC
 from yomk.log import log
 from yomk.server import YomkService
 
@@ -16,9 +17,10 @@ class ExtensionService(YomkService):
         self.set_name("/ExtensionService")
 
     def init(self):
-        # 第三参传 msg.TYPE_NAME（禁止手写字面量，与框架服务同规）
-        self.install_func("/echo", self.echo, ExtensionRequest.TYPE_NAME)
-        self.install_func("/version", self.version)
+        # 第三参传 msg.TYPE_NAME（禁止手写字面量，与框架服务同规）；
+        # 第四参内省描述为推荐惯例而非强制，常量与 URL 同置 yomk.url.extension 常量池
+        self.install_func("/echo", self.echo, ExtensionRequest.TYPE_NAME, EXTENSION_ECHO_DESC)
+        self.install_func("/version", self.version, "", EXTENSION_VERSION_DESC)
         log().tag("ExtensionService::init").info(
             "install func [ /echo /version ] to ", self.get_name())
         return 0

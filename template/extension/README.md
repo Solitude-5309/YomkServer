@@ -22,7 +22,7 @@ template/extension/
 │   │   ├── ExtensionService.py     #   运行时服务（YomkService 子类，/echo 与 /version 端点）
 │   │   └── py.typed
 │   └── url/extension/      # URL 常量池子包（并入框架 yomk.url 常量池，与 yomk/url/ctx 同构）
-│       ├── __init__.py             #   EXTENSION_ECHO / EXTENSION_VERSION 等端点常量
+│       ├── __init__.py             #   EXTENSION_ECHO / EXTENSION_VERSION 端点常量 + 对应 *_DESC 内省描述
 │       ├── __init__.pyi            #   类型桩
 │       └── py.typed
 ├── test/test_extension.py
@@ -102,8 +102,8 @@ class ExtensionRequest(YomkMsg):
 
 三条消费规则（框架服务同规，见 `template/extension/src/yomk/extension/ExtensionService.py`）：
 
-1. **端点声明**：`install_func("/echo", self.echo, ExtensionRequest.TYPE_NAME)`
-   ——第三参一律传 `msg.TYPE_NAME`，禁止手写字面量；
+1. **端点声明**：`install_func("/echo", self.echo, ExtensionRequest.TYPE_NAME, EXTENSION_ECHO_DESC)`
+   ——第三参一律传 `msg.TYPE_NAME`，禁止手写字面量；第四参内省描述（五章节 `*_DESC` 常量，与 URL 同置 `yomk.url.extension` 常量池）为**推荐惯例而非强制**（见 `docs/YomkServer.md`「内省描述惯例」），可省略；
 2. **端点体内精确校验**（框架不做分发校验，责任在端点作者）：
    `r = unpack(msg, ExtensionRequest)` → `if not r: return Response(eNo, r.error)`
    ——失败文案由 unpack 生成（期望/实际双侧均为 TYPE_NAME），零手写；命中字段取 `r.msg.<field>`
