@@ -29,8 +29,8 @@
  * @li on_done(cb) attaches an optional completion callback to post() only; it runs on the worker thread, must not block, an exception is caught by the framework, captured objects must use weak binding, and it is mutually exclusive with post_wait()
  *
  * @par Introspection
- * @li yomk::event_loop().list(): list of all loop names (StringArray, lexicographic order)
- * @li yomk::event_loop().loop(name).tag_count(n).get_info(): status of the given loop plus a sample of the first n tags at the queue head (n omitted means default 3)
+ * @li yomk::event_loop().loops(): list of all loop names (StringArray, lexicographic order)
+ * @li yomk::event_loop().loop(name).tag_count(n).info(): status of the given loop plus a sample of the first n tags at the queue head (n omitted means default 3)
  * @li yomk::event_loop().all(): full status of all loops
  *
  * @par Version
@@ -50,8 +50,8 @@
 // @zh: li handle_fn(fn) 为单次临时处理器，优先于 start() 声明的默认处理函数
 // @zh: li on_done(cb) 仅为 post() 挂可选完成回调：worker 线程执行、不得阻塞、异常由框架捕获、捕获对象须 weak 绑定，与 post_wait() 互斥
 // @zh: par 内省
-// @zh: li yomk::event_loop().list()：全部循环名清单（StringArray，字典序）
-// @zh: li yomk::event_loop().loop(name).tag_count(n).get_info()：指定循环状态与队列头 n 条 tag 采样（n 省略 = 缺省 3）
+// @zh: li yomk::event_loop().loops()：全部循环名清单（StringArray，字典序）
+// @zh: li yomk::event_loop().loop(name).tag_count(n).info()：指定循环状态与队列头 n 条 tag 采样（n 省略 = 缺省 3）
 // @zh: li yomk::event_loop().all()：全部循环全量状态
 // @zh: par 版本
 // @zh: li yomk::event_loop().version()：event_loop 模块版本号（编译期常量，不经请求通道）
@@ -89,7 +89,7 @@ class EventLoopBuilder
     YomkConstMsgPtr m_data;            // msg() 累积, post/post_wait 用
     std::string m_tag;                 // tag() 累积, post/post_wait 用(缺省 "")
     YomkResponseFunc m_onDone;         // on_done() 累积, 仅 post 用(缺省空)
-    std::size_t m_tagCount = 3;        // tag_count() 累积, get_info 用(与 EventLoopQuery 缺省一致)
+    std::size_t m_tagCount = 3;        // tag_count() 累积, info 用(与 EventLoopQuery 缺省一致)
 public:
     /**
      * @brief Target the loop (shared by lifecycle, post and single query)
@@ -178,11 +178,11 @@ public:
         return *this;
     }
     /**
-     * @brief Accumulate the queue-head tag sample count (used by get_info)
+     * @brief Accumulate the queue-head tag sample count (used by info)
      * @param n Sample count, optional = 3
      * @return Reference to self for chaining
      */
-    // @zh: 累积队列头 tag 采样条数（get_info 用）
+    // @zh: 累积队列头 tag 采样条数（info 用）
     // @zh: n 采样条数，可省 = 3
     // @zh: return 自身链式引用
     EventLoopBuilder& tag_count(std::size_t n)
@@ -256,7 +256,7 @@ public:
      */
     // @zh: 查询全部循环名清单
     // @zh: return Response 携带 StringArray（字典序）；未初始化返回 Invalid
-    yomk::payload::Response list()
+    yomk::payload::Response loops()
     {
         if (!detail::requireServer())
         {
@@ -270,13 +270,13 @@ public:
      */
     // @zh: 查询指定循环状态与事件积压数
     // @zh: return Response 携带循环状态 + 队列头 tag_count(n) 条 tag 采样；未初始化返回 Invalid
-    yomk::payload::Response get_info()
+    yomk::payload::Response info()
     {
         if (!detail::requireServer())
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kLoopLoop).msg(yomk::msgs::EventLoopQuery::shared(yomk::payload::EventLoopQuery{m_name, m_tagCount})).request();
+        return yomk::server().url(yomk::url::kLoopEntryInfo).msg(yomk::msgs::EventLoopQuery::shared(yomk::payload::EventLoopQuery{m_name, m_tagCount})).request();
     }
     /**
      * @brief Query the full status of all loops

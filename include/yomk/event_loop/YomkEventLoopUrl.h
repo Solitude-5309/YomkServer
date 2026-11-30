@@ -14,7 +14,7 @@ inline constexpr std::string_view kLoopPost = "/YomkEventLoop/post";
 inline constexpr std::string_view kLoopPostWait = "/YomkEventLoop/post_wait";
 inline constexpr std::string_view kLoopDestroy = "/YomkEventLoop/destroy";
 inline constexpr std::string_view kLoopLoops = "/YomkEventLoop/loops";
-inline constexpr std::string_view kLoopLoop = "/YomkEventLoop/loop";
+inline constexpr std::string_view kLoopEntryInfo = "/YomkEventLoop/entry_info";
 inline constexpr std::string_view kLoopAll = "/YomkEventLoop/all";
 
 // 语义描述常量：与上方 URL 常量按序一一对应（installFunc 第四参引用；格式惯例见 docs/YomkServer.md「内省描述惯例」）
@@ -114,7 +114,7 @@ data 为 StringArray 包（map 字典序），msg "ok"。
 # Notes
 未登记过的循环不出现在清单中（stop 后仍保留）。
 )";
-inline constexpr const char* kLoopLoopDesc = R"(
+inline constexpr const char* kLoopEntryInfoDesc = R"(
 # Overview
 查询单个事件循环的内省快照：运行态、积压数、默认处理函数元信息与队列头 tag 采样。
 
@@ -144,6 +144,6 @@ data 为 EventLoopInfoList 包，msg "ok"。
 同步执行：锁内拷贝循环指针，锁外逐循环取快照（每个固定采样队列头 3 条 tag）；幂等。
 
 # Notes
-采样条数固定 3，需自定义请用 /loop 的 tagCount；跨循环快照非原子一致；无循环时返回空表。
+采样条数固定 3，需自定义请用 /entry_info 的 tagCount；跨循环快照非原子一致；无循环时返回空表。
 )";
 }  // namespace yomk::url

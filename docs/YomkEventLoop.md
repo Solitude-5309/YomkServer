@@ -7,7 +7,7 @@
 ✅ 适合：
 - 把一类事件串行化到专用线程（FIFO 保序、无锁竞争）
 - 多队列并行分域：不同业务用不同循环，彼此互不阻塞
-- 停止后续跑、队列积压观测（`get_info()` 的 `pending`）
+- 停止后续跑、队列积压观测（`info()` 的 `pending`）
 
 ❌ 不适合：
 - 同一队列内并行处理（设计即串行）
@@ -25,7 +25,7 @@
 | 非阻塞投递 | `yomk::event_loop().msg(data).loop(name).handle_fn(fn).tag(t)` | `.post()` → `ResStatus`（**仅表示入队结果，非执行结果**）；`handle_fn`/`tag` 可省略 |
 | 异步取结果 | 同上 + `.on_done(cb)` | 链 `.on_done(cb)` 后 `.post()` → 事件执行完毕回调一次，参数即处理函数结果（回调在循环线程执行，四条硬约束见「异步完成回调」） |
 | 阻塞投递 | 同上 | `.post_wait()` → `Response`（阻塞等待执行完成，**返回值即处理函数的执行结果**；与 `.on_done()` 互斥） |
-| 内省 | `yomk::event_loop().loop(name).tag_count(n)` / — | `.get_info()` 单循环状态 + 队列头 n 条 tag 采样（n 省略 = 缺省 3）/ `.list()` 循环名清单（StringArray 字典序）/ `.all()` 全量状态，均 → `Response` |
+| 内省 | `yomk::event_loop().loop(name).tag_count(n)` / — | `.info()` 单循环状态 + 队列头 n 条 tag 采样（n 省略 = 缺省 3）/ `.loops()` 循环名清单（StringArray 字典序）/ `.all()` 全量状态，均 → `Response` |
 | 版本 | `yomk::event_loop().version()` | 模块版本号字符串（编译期常量，不经请求通道，返回 `std::string`） |
 
 > 以下为用法片段（假设框架已 `init()`）；完整可编译、带 main 的程序见文末「完整示例」。
@@ -62,7 +62,7 @@ yomk::payload::Response result =
     yomk::event_loop().msg(yomk::msgs::String::shared("task4")).loop("TaskLoop").post_wait();
 
 // 查询状态与队列积压（携带队列头 5 条 tag 采样）
-yomk::event_loop().loop("TaskLoop").tag_count(5).get_info();
+yomk::event_loop().loop("TaskLoop").tag_count(5).info();
 
 // 停止（保留队列）→ 再次 start() 续跑；销毁（清空队列）不可续跑
 yomk::event_loop().loop("TaskLoop").stop();
@@ -91,7 +91,7 @@ yomk::event_loop().loop("TaskLoop").destroy();
 - 失败契约：循环不存在 `Failed` "event loop '<循环名>' does not exist"；已停止（未销毁）时投递 `Failed` "event loop '<循环名>' not running, post rejected"（`post_wait` 同族消息）；`destroy()` 丢弃在队事件时，等待者 / `.on_done()` 回调收到 `Failed` "event loop destroyed, pending event discarded"。
 - `post()` 的三态仅表示入队/拒绝；执行结果用 `.on_done(cb)`（异步回调）或 `.post_wait()`（同步返回）取回，二者互斥。
 - 处理函数抛出的异常由框架收敛为 `Failed` 结果（"event handler threw: ..."）并记错误日志，循环继续存活、后续事件照常执行。
-- 单查 `get_info()` 返回 `EventLoopInfo`：`running`（worker 运行中）、`pending`（积压事件数）、`hasDefaultFunc`、`msgName`、`nextTags`（队列头起最多 n 条 tag，空串保留）。
+- 单查 `info()` 返回 `EventLoopInfo`：`running`（worker 运行中）、`pending`（积压事件数）、`hasDefaultFunc`、`msgName`、`nextTags`（队列头起最多 n 条 tag，空串保留）。
 - 服务成员函数注册为事件处理函数时须用 `weakFunc(&Class::Method)` 弱绑定，见 [YomkServer.md](YomkServer.md) 弱绑定一节。
 
 ## 常见问题 FAQ
@@ -99,7 +99,7 @@ yomk::event_loop().loop("TaskLoop").destroy();
 - **`post()` 返回 `Succeeded` 但回调没执行？** 该事件未携带 `handle_fn` 且循环无默认处理函数——两者皆空则该事件不执行任何回调、直接出队（入队三态与执行无关）。
 - **`stop()` 后队列里的事件去哪了？** 保留队列，`start()` 续跑；`destroy()` 才清空队列并移出循环表（不可续跑）。
 - **同名 `start()` 为什么新配置不生效？** 复用既有实例并触发其启动，本次累积的 `handle_fn` / `msg_name` 不生效；仅新循环名才创建循环并绑定默认处理函数。
-- **队列堵了怎么办？** `.loop(name).tag_count(n).get_info()` 观测 `pending` 积压数与队列头 tag 采样，按 tag 定位投递方。
+- **队列堵了怎么办？** `.loop(name).tag_count(n).info()` 观测 `pending` 积压数与队列头 tag 采样，按 tag 定位投递方。
 - **`.on_done()` 和 `post_wait()` 能一起用吗？** 不能：二者互斥，`post_wait()` 直接返回 `Invalid` 且不发请求——同步等待读返回值即可。
 - **处理函数抛异常会怎样？** 框架捕获并收敛为 `Failed` "event handler threw: <what>"（记错误日志），循环继续存活，`.on_done()` / `post_wait()` 都能收到该结果。
 

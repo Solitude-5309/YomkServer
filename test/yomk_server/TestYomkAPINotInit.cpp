@@ -228,14 +228,14 @@ int main()
             yomk::event_loop().loop("/guard_loop").destroy() == yomk::payload::ResStatus::Invalid,
             "loop(name).destroy() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::event_loop().list().status == yomk::payload::ResStatus::Invalid,
-            "list() 未初始化返回 ResStatus::Invalid");
+            yomk::event_loop().loops().status == yomk::payload::ResStatus::Invalid,
+            "loops() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::event_loop().loop("/guard_loop").get_info().status == yomk::payload::ResStatus::Invalid,
-            "loop(name).get_info() 未初始化返回 ResStatus::Invalid");
+            yomk::event_loop().loop("/guard_loop").info().status == yomk::payload::ResStatus::Invalid,
+            "loop(name).info() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::event_loop().loop("/guard_loop").tag_count(5).get_info().status == yomk::payload::ResStatus::Invalid,
-            "loop(name).tag_count(n).get_info() 未初始化返回 ResStatus::Invalid");
+            yomk::event_loop().loop("/guard_loop").tag_count(5).info().status == yomk::payload::ResStatus::Invalid,
+            "loop(name).tag_count(n).info() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
             yomk::event_loop().all().status == yomk::payload::ResStatus::Invalid,
             "all() 未初始化返回 ResStatus::Invalid");

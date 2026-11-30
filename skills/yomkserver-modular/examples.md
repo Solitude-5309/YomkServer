@@ -850,7 +850,7 @@ yomk::payload::Response result = yomk::event_loop().msg(yomk::msgs::String::shar
                                      .loop("worker_loop").post_wait();
 
 // 内省：状态 + 队列头 5 条 tag 采样
-yomk::event_loop().loop("worker_loop").tag_count(5).get_info();
+yomk::event_loop().loop("worker_loop").tag_count(5).info();
 
 // 停止：仅退出工作线程，未执行的排队事件保留在队列（再次 start() 续跑，事件不丢失；
 // 注意同名 start() 复用既有实例，本次累积的 handle_fn/msg_name 不生效）
@@ -985,13 +985,13 @@ yomk::event_loop().loop("loop_b").handle_fn(defaultHandle).msg_name(yomk::msgs::
 yomk::event_loop().msg(yomk::msgs::String::shared("data")).loop("loop_a").handle_fn(myHandle).tag("tag1").post();
 
 // 循环名清单（StringArray 字典序）
-yomk::payload::Response resp = yomk::event_loop().list();   // arr->d: ["loop_a", "loop_b"]
+yomk::payload::Response resp = yomk::event_loop().loops();   // arr->d: ["loop_a", "loop_b"]
 
 // 单循环元信息：EventLoopInfo（loopName/running/pending/hasDefaultFunc/msgName/nextTags）
 // nextTags 存原值取 n 条（队列不足 n 时全部列出），n 缺省 3；msg 恒 "ok"
-resp = yomk::event_loop().loop("loop_a").get_info();
-resp = yomk::event_loop().loop("loop_a").tag_count(5).get_info();
-resp = yomk::event_loop().loop("not_exist").get_info();     // Failed
+resp = yomk::event_loop().loop("loop_a").info();
+resp = yomk::event_loop().loop("loop_a").tag_count(5).info();
+resp = yomk::event_loop().loop("not_exist").info();     // Failed
 
 // 全量循环元信息（EventLoopInfoList，元素为单查同款）
 resp = yomk::event_loop().all();

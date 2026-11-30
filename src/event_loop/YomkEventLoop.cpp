@@ -21,7 +21,7 @@ int YomkEventLoop::init()
     installFunc("/destroy", &YomkEventLoop::destroy, yomk::msgs::String::kTypeName, yomk::url::kLoopDestroyDesc);
     // 调试内省接口,端点挂在本服务 funcMap
     installFunc("/loops", &YomkEventLoop::loops, "", yomk::url::kLoopLoopsDesc);
-    installFunc("/loop", &YomkEventLoop::loopInfo, yomk::msgs::EventLoopQuery::kTypeName, yomk::url::kLoopLoopDesc);
+    installFunc("/entry_info", &YomkEventLoop::entryInfo, yomk::msgs::EventLoopQuery::kTypeName, yomk::url::kLoopEntryInfoDesc);
     installFunc("/all", &YomkEventLoop::listAll, "", yomk::url::kLoopAllDesc);
     return 0;
 }
@@ -154,7 +154,7 @@ yomk::payload::Response YomkEventLoop::loops(YomkConstMsgPtr msg)
 }
 
 // 内省:单个事件循环元信息,入参 EventLoopQuery(循环名精确匹配 + tag 采样数,缺省 3)
-yomk::payload::Response YomkEventLoop::loopInfo(YomkConstMsgPtr msg)
+yomk::payload::Response YomkEventLoop::entryInfo(YomkConstMsgPtr msg)
 {
     auto query = yomk::msgs::unpack<yomk::msgs::EventLoopQuery>(msg);
     if (!query)

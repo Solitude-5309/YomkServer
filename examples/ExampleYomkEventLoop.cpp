@@ -6,7 +6,7 @@
 //
 // 本示例用"机械臂产线一次班次"贯穿 9 个场景：每个场景是一个 showXXX 小函数，
 // 形成独立小闭环（背景铺垫 -> 操作 -> 日志自证），允许组合多个接口；
-// yomk::event_loop() 的 8 个终结 op（start/stop/post/post_wait/destroy/list/get_info/all）无一遗漏。
+// yomk::event_loop() 的 8 个终结 op（start/stop/post/post_wait/destroy/loops/info/all）无一遗漏。
 //
 // 日志统一走 YomkLogger 并按 tag 分层（arm.demo 叙事与结果 / arm.motion 运动
 // 循环线程 / arm.teach 示教循环线程），日志流即执行序、顺着读就能明白：
@@ -16,11 +16,11 @@
 //
 // 小示例清单（场景 / 函数 / 展示的接口 / 设计思路）：
 //
-// 场景 1 showArmLineStart      [loop(name).handle_fn(fn).msg_name(m).start() / get_info()]
-// 产线开班：启动运动指令循环（默认处理函数 + MsgName 元数据），get_info()
+// 场景 1 showArmLineStart      [loop(name).handle_fn(fn).msg_name(m).start() / info()]
+// 产线开班：启动运动指令循环（默认处理函数 + MsgName 元数据），info()
 // 确认专用线程就绪；重复 start() 同名循环为幂等重启（ResStatus::Succeeded 不报错）。
-// 场景 2 showArmMotionQueue    [msg(data).loop(name).post() / tag_count(n).get_info()]
-// 连续下发 5 条运动指令：post() 立即返回不阻塞；tag_count(n).get_info() 观察队列
+// 场景 2 showArmMotionQueue    [msg(data).loop(name).post() / tag_count(n).info()]
+// 连续下发 5 条运动指令：post() 立即返回不阻塞；tag_count(n).info() 观察队列
 // 积压与队首 tag 预览；第 1 条指令执行时递归投递 3 条微调指令排到
 // 队尾——消费顺序自证同循环 FIFO。
 // 场景 3 showArmMotionCallback [msg(data).loop(name).on_done(cb).post()]
@@ -39,7 +39,7 @@
 // 场景 7 showArmLinePause      [loop(name).stop() / 再 start() 续跑 / post()]
 // 班中暂停：stop() 只停线程、保留队列事件；停止后投递被拒；
 // 再次 start() 续跑消化保留事件。
-// 场景 8 showArmDashboard      [list() / loop(name).get_info() / all()]
+// 场景 8 showArmDashboard      [loops() / loop(name).info() / all()]
 // 产线运维面板：循环名清单、单循环详情（含队列 tag 预览）、
 // 全量导出——框架只回结构化数据，展示格式由用户定义。
 // 场景 9 showArmLineOff        [loop(name).destroy()]
@@ -125,7 +125,7 @@ static auto logAction(const std::string& op, const std::string& api, F&& call)
     return resp;
 }
 
-// 操作开始行（返回值需要定制展开的动作，如 get_info()/list()/all()）：
+// 操作开始行（返回值需要定制展开的动作，如 info()/loops()/all()）：
 // 由调用处随后打结果行
 static void logAction(const std::string& op)
 {
@@ -133,7 +133,7 @@ static void logAction(const std::string& op)
 }
 
 // 自省结果展开：单循环 EventLoopInfo 的全部字段逐行展示（循环名行 + 字段行），
-// get_info() 与 all() 共用；紧随其结果行输出，循环名行以 "-" 起头、字段行缩进对齐
+// info() 与 all() 共用；紧随其结果行输出，循环名行以 "-" 起头、字段行缩进对齐
 static void logLoopInfo(const std::string& api, const yomk::payload::EventLoopInfo& info)
 {
     std::ostringstream oss;
@@ -176,7 +176,7 @@ static void logVerify(const std::string& text)
     yomk::log().tag("arm.demo").info("[验证] " + text);
 }
 
-// list() 清单行：循环名列表逐行展示（- 无序列表风格）
+// loops() 清单行：循环名列表逐行展示（- 无序列表风格）
 static void logLoopLine(const std::string& api, const std::string& loopName)
 {
     yomk::log().tag("arm.demo").info("[" + api + "] - " + loopName);
@@ -242,7 +242,7 @@ static void showArmLineStart()
     logScene(
         1,
         "产线开班启动运动循环",
-        "loop(name).handle_fn(fn).msg_name(m).start() / get_info()",
+        "loop(name).handle_fn(fn).msg_name(m).start() / info()",
         "开班时主控模块启动运动指令循环：start() 为该名称新建一条专用线程并注册默认处理函数，"
         "msg_name 仅作内省元数据；对已存在名称再次 start() 是幂等重启。");
 
@@ -250,12 +250,12 @@ static void showArmLineStart()
         "启动运动指令循环", "loop(motionLoop).start()", [&] { return yomk::event_loop().loop("motionLoop").handle_fn(motionHandle).msg_name(yomk::msgs::String::kTypeName).start(); });
 
     logAction("查看循环运行状态");
-    yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").get_info();
-    logResp("loop(motionLoop).get_info()", resp);
+    yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").info();
+    logResp("loop(motionLoop).info()", resp);
     auto info = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
     if (info)
     {
-        logLoopInfo("get_info()", info->d);
+        logLoopInfo("info()", info->d);
     }
     logVerify("running=on、defaultFunc=on：专用线程已就绪，未指定函数的事件由 motionHandle 处理");
 
@@ -271,7 +271,7 @@ static void showArmMotionQueue()
     logScene(
         2,
         "连续下发运动指令",
-        "msg(data).loop(name).post() / tag_count(n).get_info()",
+        "msg(data).loop(name).post() / tag_count(n).info()",
         "插补运动连续下发：POST 把事件放进循环队列后立即返回，不阻塞运动控制线程；"
         "tag 仅内省可见，用于观察队列积压；同循环内事件按入队顺序（FIFO）执行。");
 
@@ -286,12 +286,12 @@ static void showArmMotionQueue()
     }
 
     logAction("立即观察队列积压");
-    yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").tag_count(5).get_info();
-    logResp("loop(motionLoop).tag_count(5).get_info()", resp);
+    yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").tag_count(5).info();
+    logResp("loop(motionLoop).tag_count(5).info()", resp);
     auto backlog = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
     if (backlog)
     {
-        logLoopInfo("get_info()", backlog->d);
+        logLoopInfo("info()", backlog->d);
     }
     logVerify("正在执行的事件不计入 pending，nextTags 列出待处理指令的 tag——POST 已返回而指令仍在排队");
 
@@ -299,12 +299,12 @@ static void showArmMotionQueue()
     std::this_thread::sleep_for(std::chrono::milliseconds(1800));
 
     logAction("排空后复查");
-    resp = yomk::event_loop().loop("motionLoop").tag_count(5).get_info();
-    logResp("loop(motionLoop).tag_count(5).get_info()", resp);
+    resp = yomk::event_loop().loop("motionLoop").tag_count(5).info();
+    logResp("loop(motionLoop).tag_count(5).info()", resp);
     auto drained = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
     if (drained)
     {
-        logLoopInfo("get_info()", drained->d);
+        logLoopInfo("info()", drained->d);
     }
     logVerify("mv1 执行中触发的 fine1..fine3 排到已入队指令之后消费——同循环 FIFO，递归投递不插队");
 }
@@ -444,12 +444,12 @@ static void showArmLinePause()
     logAction("暂停运动循环", "loop(motionLoop).stop()", [&] { return yomk::event_loop().loop("motionLoop").stop(); });
 
     logAction("查看暂停后状态");
-    yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").get_info();
-    logResp("loop(motionLoop).get_info()", resp);
+    yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").info();
+    logResp("loop(motionLoop).info()", resp);
     auto paused = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
     if (paused)
     {
-        logLoopInfo("get_info()", paused->d);
+        logLoopInfo("info()", paused->d);
     }
     logVerify("running=off 且积压事件保留在队列：stop() 只停线程不清队列，可续跑");
 
@@ -462,12 +462,12 @@ static void showArmLinePause()
     std::this_thread::sleep_for(std::chrono::milliseconds(600));
 
     logAction("确认积压已消化");
-    resp = yomk::event_loop().loop("motionLoop").get_info();
-    logResp("loop(motionLoop).get_info()", resp);
+    resp = yomk::event_loop().loop("motionLoop").info();
+    logResp("loop(motionLoop).info()", resp);
     auto resumed = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
     if (resumed)
     {
-        logLoopInfo("get_info()", resumed->d);
+        logLoopInfo("info()", resumed->d);
     }
     logVerify("续跑后保留事件按 FIFO 消化完毕，pending 归零：stop()/start() 不丢事件");
 }
@@ -478,31 +478,31 @@ static void showArmDashboard()
     logScene(
         8,
         "产线运维面板",
-        "list() / loop(name).get_info() / all()",
-        "运维面板巡检：list() 拉取循环名清单；get_info() 单查循环详情（含队列 tag "
+        "loops() / loop(name).info() / all()",
+        "运维面板巡检：loops() 拉取循环名清单；info() 单查循环详情（含队列 tag "
         "预览）；all() 全量导出——框架只回结构化数据，展示格式由用户定义。");
 
     // 循环名清单（StringArray 结构化包）
     logAction("巡检循环名清单");
-    yomk::payload::Response loopsResp = yomk::event_loop().list();
-    logResp("list()", loopsResp);
+    yomk::payload::Response loopsResp = yomk::event_loop().loops();
+    logResp("loops()", loopsResp);
     auto loopArr = yomk::msgs::unpack<yomk::msgs::StringArray>(loopsResp.data);
     if (loopArr)
     {
         for (const auto& loopName : loopArr->d)
         {
-            logLoopLine("list()", loopName);
+            logLoopLine("loops()", loopName);
         }
     }
 
     // 单循环抽查：运动循环（含队列 tag 预览，队列空时 nextTags 为空表）
     logAction("抽查运动循环详情");
-    yomk::payload::Response loopResp = yomk::event_loop().loop("motionLoop").tag_count(3).get_info();
-    logResp("loop(motionLoop).tag_count(3).get_info()", loopResp);
+    yomk::payload::Response loopResp = yomk::event_loop().loop("motionLoop").tag_count(3).info();
+    logResp("loop(motionLoop).tag_count(3).info()", loopResp);
     auto loopInfo = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(loopResp.data);
     if (loopInfo)
     {
-        logLoopInfo("get_info()", loopInfo->d);
+        logLoopInfo("info()", loopInfo->d);
     }
     logVerify("motionLoop：running=on、defaultFunc=on（场景 1 注册的默认处理函数仍在）");
 
@@ -534,8 +534,8 @@ static void showArmLineOff()
     logAction("销毁示教循环", "loop(teachLoop).destroy()", [&] { return yomk::event_loop().loop("teachLoop").destroy(); });
 
     logAction("巡检清单确认已清空");
-    yomk::payload::Response loopsResp = yomk::event_loop().list();
-    logResp("list()", loopsResp);
+    yomk::payload::Response loopsResp = yomk::event_loop().loops();
+    logResp("loops()", loopsResp);
     auto loopArr = yomk::msgs::unpack<yomk::msgs::StringArray>(loopsResp.data);
     logVerify(loopArr && loopArr->d.empty() ? "循环清单已空：机械臂班次结束，全部专用线程已下线" : "循环清单非空：存在未销毁循环");
 
@@ -543,8 +543,8 @@ static void showArmLineOff()
         "已销毁循环投递被拒", "POST motionLoop (已销毁)", [&] { return yomk::event_loop().msg(yomk::msgs::String::shared("any")).loop("motionLoop").post(); });
     logAction("已销毁循环停止被拒", "loop(motionLoop).stop()（已销毁）", [&] { return yomk::event_loop().loop("motionLoop").stop(); });
     logAction("已销毁循环查询被拒");
-    yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").get_info();
-    logResp("loop(motionLoop).get_info()（已销毁）", resp);
+    yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").info();
+    logResp("loop(motionLoop).info()（已销毁）", resp);
     logVerify("对已销毁循环的一切操作 -> ResStatus::Failed(event loop not exist)：not-found 惯例，销毁不可续跑");
 }
 

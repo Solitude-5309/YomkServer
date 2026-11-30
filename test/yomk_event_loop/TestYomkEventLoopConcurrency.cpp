@@ -7,7 +7,7 @@
 // 3. 并发 postWait：8 线程各 10 次同步投递全部看门狗内返回、响应已填充、总数守恒
 // 4. start/stop/post/postWait 混合 churn 无死锁：固定迭代计数（非墙钟时长），收尾 drain 后精确计数守恒
 // executed==accepted（rc==0 必已入队、stop 保留、最终执行）
-// 5. API 层并发投递 + 内省轮询：4 线程并发 post() + 1 线程并发 get_info()（服务层 shared_lock 读路径稳定性）
+// 5. API 层并发投递 + 内省轮询：4 线程并发 post() + 1 线程并发 info()（服务层 shared_lock 读路径稳定性）
 //
 // 设计边界（契约内使用，非缺陷）：
 // - churn 仅单线程做 start/stop——start/stop 线程安全契约为调用方串行化（并发 start×2 竞争 m_worker
@@ -415,7 +415,7 @@ int main()
             // 投递完成后补足最少轮询数；轮询窗口仍覆盖并发投递期，且补足期间 worker 仍在消化队列
             while (!stopPoll.load() || pollCount.load() < 50)
             {
-                auto r = yomk::event_loop().loop("conc_loop").get_info();
+                auto r = yomk::event_loop().loop("conc_loop").info();
                 pollCount.fetch_add(1);
                 auto info = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(r.data);
                 if (r.status == yomk::payload::ResStatus::Succeeded && info && info->d.running)
@@ -451,7 +451,7 @@ int main()
         YOMK_TEST_CHECK(apiPostOk.load() == 100, "S5 并发 POST 全部 ResStatus::Succeeded（100/100）");
         YOMK_TEST_CHECK(
             pollCount.load() >= 50 && pollOk.load() == pollCount.load(),
-            "S5 并发轮询 get_info() 全部 ResStatus::Succeeded 且 running:on（polls=" + std::to_string(pollCount.load()) +
+            "S5 并发轮询 info() 全部 ResStatus::Succeeded 且 running:on（polls=" + std::to_string(pollCount.load()) +
                 " ok=" + std::to_string(pollOk.load()) +
                 " 首个失败样本: " + (g_pollFailSamples.empty() ? std::string("无") : g_pollFailSamples.front()) + "）");
         YOMK_TEST_CHECK(waitUntil([] { return g_execCount.load() == 100; }, 5000), "S5 API 层事件全部执行（100/100）");

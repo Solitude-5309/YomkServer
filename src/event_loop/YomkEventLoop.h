@@ -21,7 +21,7 @@ private:
     yomk::payload::Response postWait(YomkConstMsgPtr msg);
     yomk::payload::Response destroy(YomkConstMsgPtr msg);
     yomk::payload::Response loops(YomkConstMsgPtr msg);
-    yomk::payload::Response loopInfo(YomkConstMsgPtr msg);
+    yomk::payload::Response entryInfo(YomkConstMsgPtr msg);
     yomk::payload::Response listAll(YomkConstMsgPtr msg);
 
 private:

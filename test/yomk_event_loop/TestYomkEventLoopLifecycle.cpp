@@ -12,7 +12,7 @@
 // 期望类型名、空 tag 原值保留、tagCount=0 与超队列长度）
 // 9. API 层路径：event_loop() 域下停止保留 / 重启续跑 / 销毁移除 / post_wait() 返回 handler 结果 / on_done 异步完成通知 /
 // on_done 与 post_wait() 互斥（Invalid） / 不存在名 ResStatus::Failed /
-// 停止态投递 ResStatus::Failed / get_info() 数字路径与越界回退 / list() 存活列表与销毁后移除 / all() /
+// 停止态投递 ResStatus::Failed / info() 数字路径与越界回退 / loops() 存活列表与销毁后移除 / all() /
 // 空循环名与超长循环名边界（loops() 遍历路径需在 map 非空时调用）
 // 10. postWait×destroy 等待者释放：销毁清空队列时以 Failed 终结被丢弃事件的完成回调，等待者不永久挂起（看门狗）
 // 11. remove("/YomkEventLoop") 残留 loop 收尾与重注册（P4）：运行中删除内置服务——残留 loop 经
@@ -472,13 +472,13 @@ int main()
         std::thread stopper([] { yomk::event_loop().loop("api_loop").stop(); });
         auto infoOf = []()
         {
-            auto r = yomk::event_loop().loop("api_loop").get_info();
+            auto r = yomk::event_loop().loop("api_loop").info();
             auto info = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(r.data);
             return info;
         };
         YOMK_TEST_CHECK(
             waitUntil([&infoOf] { auto info = infoOf(); return info && !info->d.running; }, 2000),
-            "API 停止过程中 get_info() 观察到 running==false");
+            "API 停止过程中 info() 观察到 running==false");
 
         openGate();
         stopper.join();
@@ -502,7 +502,7 @@ int main()
 
         // 类型化 tagCount：size_t 传参（1e18 在合法范围内），无越界回退路径；
         // 冻结窗口队列 2 条（c1/c2），大 tagCount >= 2 截断不生效全部列出
-        auto oob = yomk::event_loop().loop("api_loop").tag_count(1000000000000000000ULL).get_info();
+        auto oob = yomk::event_loop().loop("api_loop").tag_count(1000000000000000000ULL).info();
         YOMK_TEST_CHECK(oob.status == yomk::payload::ResStatus::Succeeded, "越界数字 tagCount 返回 ResStatus::Succeeded（不崩溃）");
         YOMK_TEST_CHECK(oob.msg == "ok", "越界数字 tagCount 命中 msg 恒为 ok");
         auto oobInfo = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(oob.data);
@@ -513,7 +513,7 @@ int main()
               "越界数字 tagCount 快照 tag 原值一致（c1/c2）");
 
         // tagCount 截断语义：N < 队列条数时截断队列头 N 条（冻结窗口队列 2 条）
-        auto trunc = yomk::event_loop().loop("api_loop").tag_count(1).get_info();
+        auto trunc = yomk::event_loop().loop("api_loop").tag_count(1).info();
         auto truncInfo = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(trunc.data);
         YOMK_TEST_CHECK(truncInfo && truncInfo->d.nextTags.size() == 1 && truncInfo->d.nextTags[0] == "c1",
               "tagCount=1 截断队列头 1 条 tag");
@@ -569,17 +569,17 @@ int main()
                 yomk::payload::ResStatus::Failed,
             "post_wait() 不存在循环返回 ResStatus::Failed");
         YOMK_TEST_CHECK(yomk::event_loop().loop("no_such").destroy() == yomk::payload::ResStatus::Failed, "destroy() 不存在循环返回 ResStatus::Failed");
-        YOMK_TEST_CHECK(yomk::event_loop().loop("no_such").get_info().status == yomk::payload::ResStatus::Failed, "get_info() 不存在循环返回 ResStatus::Failed");
+        YOMK_TEST_CHECK(yomk::event_loop().loop("no_such").info().status == yomk::payload::ResStatus::Failed, "info() 不存在循环返回 ResStatus::Failed");
 
-        // get_info() 类型化查询：载荷为 EventLoopQuery
-        YOMK_TEST_CHECK(yomk::event_loop().loop("api_loop").tag_count(7).get_info().msg == "ok", "类型化重载 tagCount=7");
+        // info() 类型化查询：载荷为 EventLoopQuery
+        YOMK_TEST_CHECK(yomk::event_loop().loop("api_loop").tag_count(7).info().msg == "ok", "类型化重载 tagCount=7");
         YOMK_TEST_CHECK(
-            yomk::event_loop().loop("api_loop 5").get_info().status == yomk::payload::ResStatus::Failed,
+            yomk::event_loop().loop("api_loop 5").info().status == yomk::payload::ResStatus::Failed,
             "数字后缀名称按字面量精确查询（不再解析空格编码）");
 
-        // list()：api_loop 存活时列表包含其名（loops() 遍历路径；销毁后移除验证见段尾）
-        auto loopsAliveResp = yomk::event_loop().list();
-        YOMK_TEST_CHECK(loopsAliveResp.status == yomk::payload::ResStatus::Succeeded, "list() 返回 ResStatus::Succeeded");
+        // loops()：api_loop 存活时列表包含其名（loops() 遍历路径；销毁后移除验证见段尾）
+        auto loopsAliveResp = yomk::event_loop().loops();
+        YOMK_TEST_CHECK(loopsAliveResp.status == yomk::payload::ResStatus::Succeeded, "loops() 返回 ResStatus::Succeeded");
         auto loopsAliveArr = yomk::msgs::unpack<yomk::msgs::StringArray>(loopsAliveResp.data);
         bool loopsFound = false;
         if (loopsAliveArr)
@@ -621,22 +621,22 @@ int main()
         YOMK_TEST_CHECK(
             waitUntil([] { return !orderSnapshot().empty() && orderSnapshot().back() == "empty"; }, 2000),
             "空循环名事件正常执行");
-        YOMK_TEST_CHECK(yomk::event_loop().loop("").get_info().status == yomk::payload::ResStatus::Succeeded, "get_info() 空循环名返回 ResStatus::Succeeded");
+        YOMK_TEST_CHECK(yomk::event_loop().loop("").info().status == yomk::payload::ResStatus::Succeeded, "info() 空循环名返回 ResStatus::Succeeded");
         YOMK_TEST_CHECK(yomk::event_loop().loop("").destroy() == yomk::payload::ResStatus::Succeeded, "destroy() 空循环名返回 ResStatus::Succeeded");
 
         // 超长循环名边界（65536 字符）：生命周期各接口 ResStatus::Succeeded 且结构化返回完整回显
         std::string longName(65536, 'L');
         YOMK_TEST_CHECK(yomk::event_loop().loop(longName).handle_fn(nullptr).start() == yomk::payload::ResStatus::Succeeded, "START 超长循环名返回 ResStatus::Succeeded");
-        auto longInfo = yomk::event_loop().loop(longName).get_info();
-        YOMK_TEST_CHECK(longInfo.status == yomk::payload::ResStatus::Succeeded, "get_info() 超长循环名返回 ResStatus::Succeeded");
+        auto longInfo = yomk::event_loop().loop(longName).info();
+        YOMK_TEST_CHECK(longInfo.status == yomk::payload::ResStatus::Succeeded, "info() 超长循环名返回 ResStatus::Succeeded");
         auto longLoopInfo = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(longInfo.data);
-        YOMK_TEST_CHECK(longLoopInfo && longLoopInfo->d.loopName == longName, "get_info() 完整回显超长循环名");
+        YOMK_TEST_CHECK(longLoopInfo && longLoopInfo->d.loopName == longName, "info() 完整回显超长循环名");
         YOMK_TEST_CHECK(yomk::event_loop().loop(longName).destroy() == yomk::payload::ResStatus::Succeeded, "destroy() 超长循环名返回 ResStatus::Succeeded");
 
         // 销毁移除条目
         YOMK_TEST_CHECK(yomk::event_loop().loop("api_loop").destroy() == yomk::payload::ResStatus::Succeeded, "destroy() api_loop 返回 ResStatus::Succeeded");
-        auto loopsResp = yomk::event_loop().list();
-        YOMK_TEST_CHECK(loopsResp.status == yomk::payload::ResStatus::Succeeded, "list() 返回 ResStatus::Succeeded");
+        auto loopsResp = yomk::event_loop().loops();
+        YOMK_TEST_CHECK(loopsResp.status == yomk::payload::ResStatus::Succeeded, "loops() 返回 ResStatus::Succeeded");
         auto loopsArr = yomk::msgs::unpack<yomk::msgs::StringArray>(loopsResp.data);
         bool removed = true;
         if (loopsArr)
