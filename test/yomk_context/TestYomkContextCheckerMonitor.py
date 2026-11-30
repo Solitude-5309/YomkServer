@@ -3,12 +3,12 @@ TestYomkContextCheckerMonitor.py —— YomkContext checker 与 monitor（同步
 
 覆盖内容：
 1. set_checker 边界：空 key、None checkFunc、不存在 key、正常设置
-2. turn_on_checker/turn_off_checker 开关语义
+2. enable_checker/disable_checker 开关语义
 3. checker accept/reject：accept 放行、reject 拦截且 value 不变
 4. 空 checker 守卫（对应前置修复）：全局开启 checker 后对未设 checker 的 key set 视为 accept，不崩溃
 5. checker 关闭后不生效
 6. set_monitor 边界：空 key、None func、不存在 key、正常设置
-7. turn_on_monitor/turn_off_monitor 开关语义
+7. enable_monitor/disable_monitor 开关语义
 8. 同步 monitor 触发（拿到最新数据）、关闭后不触发
 9. 同步 monitor 异常吞掉（异常后后续 monitor 继续执行）
 10. 多同步 monitor 按注册顺序触发
@@ -122,13 +122,13 @@ def main():
     check(resp.msg == "set checker success", "set_checker 成功消息一致")
 
     # ============ Section 2: checker 开关 ============
-    resp = raw_ctx("turn_on_checker", String("main"))
-    check(resp.status == ResStatus.Succeeded, "turn_on_checker 返回 Succeeded")
-    check(resp.msg == "turn on checker success", "turn_on_checker 消息一致")
+    resp = raw_ctx("enable_checker", String("main"))
+    check(resp.status == ResStatus.Succeeded, "enable_checker 返回 Succeeded")
+    check(resp.msg == "enable checker success", "enable_checker 消息一致")
 
-    resp = raw_ctx("turn_off_checker", String("main"))
-    check(resp.status == ResStatus.Succeeded, "turn_off_checker 返回 Succeeded")
-    check(resp.msg == "turn off checker success", "turn_off_checker 消息一致")
+    resp = raw_ctx("disable_checker", String("main"))
+    check(resp.status == ResStatus.Succeeded, "disable_checker 返回 Succeeded")
+    check(resp.msg == "disable checker success", "disable_checker 消息一致")
 
     # ============ Section 3: checker accept/reject ============
     # accept-checker，全局开启
@@ -198,13 +198,13 @@ def main():
     check(resp.msg == "set context monitor success", "set_monitor 成功消息一致")
 
     # ============ Section 7: monitor 开关 ============
-    resp = raw_ctx("turn_on_monitor", String("main"))
-    check(resp.status == ResStatus.Succeeded, "turn_on_monitor 返回 Succeeded")
-    check(resp.msg == "turn on monitor success", "turn_on_monitor 消息一致")
+    resp = raw_ctx("enable_monitor", String("main"))
+    check(resp.status == ResStatus.Succeeded, "enable_monitor 返回 Succeeded")
+    check(resp.msg == "enable monitor success", "enable_monitor 消息一致")
 
-    resp = raw_ctx("turn_off_monitor", String("main"))
-    check(resp.status == ResStatus.Succeeded, "turn_off_monitor 返回 Succeeded")
-    check(resp.msg == "turn off monitor success", "turn_off_monitor 消息一致")
+    resp = raw_ctx("disable_monitor", String("main"))
+    check(resp.status == ResStatus.Succeeded, "disable_monitor 返回 Succeeded")
+    check(resp.msg == "disable monitor success", "disable_monitor 消息一致")
 
     # ============ Section 8: 同步 monitor 触发 ============
     resp = ctx().key("mon_sync").value(String("s0")).create()

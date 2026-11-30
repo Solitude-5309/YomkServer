@@ -7,44 +7,44 @@ __all__ = [
     "CTX_ALL",
     "CTX_CREATE",
     "CTX_DESTROY",
+    "CTX_DISABLE_CHECKER",
+    "CTX_DISABLE_MONITOR",
+    "CTX_ENABLE_CHECKER",
+    "CTX_ENABLE_MONITOR",
+    "CTX_ENTRY_INFO",
     "CTX_GET",
     "CTX_GROUPS",
-    "CTX_KEY",
     "CTX_KEYS",
     "CTX_SET",
     "CTX_SET_CHECKER",
     "CTX_SET_MONITOR",
-    "CTX_TURN_OFF_CHECKER",
-    "CTX_TURN_OFF_MONITOR",
-    "CTX_TURN_ON_CHECKER",
-    "CTX_TURN_ON_MONITOR",
     "CTX_ALL_DESC",
     "CTX_CREATE_DESC",
     "CTX_DESTROY_DESC",
+    "CTX_DISABLE_CHECKER_DESC",
+    "CTX_DISABLE_MONITOR_DESC",
+    "CTX_ENABLE_CHECKER_DESC",
+    "CTX_ENABLE_MONITOR_DESC",
+    "CTX_ENTRY_INFO_DESC",
     "CTX_GET_DESC",
     "CTX_GROUPS_DESC",
-    "CTX_KEY_DESC",
     "CTX_KEYS_DESC",
     "CTX_SET_DESC",
     "CTX_SET_CHECKER_DESC",
     "CTX_SET_MONITOR_DESC",
-    "CTX_TURN_OFF_CHECKER_DESC",
-    "CTX_TURN_OFF_MONITOR_DESC",
-    "CTX_TURN_ON_CHECKER_DESC",
-    "CTX_TURN_ON_MONITOR_DESC",
 ]
 CTX_CREATE = "/YomkContext/create"
 CTX_GET = "/YomkContext/get"
 CTX_SET = "/YomkContext/set"
-CTX_TURN_ON_CHECKER = "/YomkContext/turn_on_checker"
-CTX_TURN_OFF_CHECKER = "/YomkContext/turn_off_checker"
+CTX_ENABLE_CHECKER = "/YomkContext/enable_checker"
+CTX_DISABLE_CHECKER = "/YomkContext/disable_checker"
 CTX_SET_CHECKER = "/YomkContext/set_checker"
-CTX_TURN_ON_MONITOR = "/YomkContext/turn_on_monitor"
-CTX_TURN_OFF_MONITOR = "/YomkContext/turn_off_monitor"
+CTX_ENABLE_MONITOR = "/YomkContext/enable_monitor"
+CTX_DISABLE_MONITOR = "/YomkContext/disable_monitor"
 CTX_SET_MONITOR = "/YomkContext/set_monitor"
 CTX_DESTROY = "/YomkContext/destroy"
 CTX_KEYS = "/YomkContext/keys"
-CTX_KEY = "/YomkContext/key"
+CTX_ENTRY_INFO = "/YomkContext/entry_info"
 CTX_GROUPS = "/YomkContext/groups"
 CTX_ALL = "/YomkContext/all"
 
@@ -96,7 +96,7 @@ data 无负载，成功 msg "set context success"；失败时 msg 携带期望/�
 # Notes
 同值重写结果不变（幂等）；Invalid=key/value 为空；Failed=键不存在/类型不匹配/被 checker 拒绝；同步 monitor 内重入 set 会递归。
 """
-CTX_TURN_ON_CHECKER_DESC = """
+CTX_ENABLE_CHECKER_DESC = """
 # Overview
 开启指定组的 checker 总闸，使该组已安装的键级写前校验回调参与 set。
 
@@ -104,7 +104,7 @@ CTX_TURN_ON_CHECKER_DESC = """
 String 包，value 为组名（缺省组请显式传 "main"）。
 
 # Outputs
-data 无负载，成功 msg "turn on checker success"。
+data 无负载，成功 msg "enable checker success"。
 
 # Behavior
 同步执行，组级开关置 True；幂等，重复开启无额外效果。
@@ -112,7 +112,7 @@ data 无负载，成功 msg "turn on checker success"。
 # Notes
 新建组的 checker 总闸初始为关闭；未装 checker 的键在总闸开启后仍视为放行；group 名为空 → Invalid；msg 非 String → Failed。
 """
-CTX_TURN_OFF_CHECKER_DESC = """
+CTX_DISABLE_CHECKER_DESC = """
 # Overview
 关闭指定组的 checker 总闸，该组已安装的键级校验回调不再被调用。
 
@@ -120,7 +120,7 @@ CTX_TURN_OFF_CHECKER_DESC = """
 String 包，value 为组名。
 
 # Outputs
-data 无负载，成功 msg "turn off checker success"。
+data 无负载，成功 msg "disable checker success"。
 
 # Behavior
 同步执行，组级开关置 False；幂等。
@@ -144,7 +144,7 @@ data 无负载，成功 msg "set checker success"。
 # Notes
 回调仅在组 checker 总闸开启时生效；Invalid=key/check_func 为空；Failed=键不存在；msg 非 ContextChecker → Failed。
 """
-CTX_TURN_ON_MONITOR_DESC = """
+CTX_ENABLE_MONITOR_DESC = """
 # Overview
 开启指定组的 monitor 总闸，使该组已安装的写后监视回调在 set 成功后触发。
 
@@ -152,7 +152,7 @@ CTX_TURN_ON_MONITOR_DESC = """
 String 包，value 为组名。
 
 # Outputs
-data 无负载，成功 msg "turn on monitor success"。
+data 无负载，成功 msg "enable monitor success"。
 
 # Behavior
 同步执行，组级开关置 True；幂等。
@@ -160,7 +160,7 @@ data 无负载，成功 msg "turn on monitor success"。
 # Notes
 新建组的 monitor 总闸初始为关闭；关闭期间 set 仍成功，仅跳过回调；group 名为空 → Invalid；msg 非 String → Failed。
 """
-CTX_TURN_OFF_MONITOR_DESC = """
+CTX_DISABLE_MONITOR_DESC = """
 # Overview
 关闭指定组的 monitor 总闸，该组已安装的写后监视回调不再触发。
 
@@ -168,7 +168,7 @@ CTX_TURN_OFF_MONITOR_DESC = """
 String 包，value 为组名。
 
 # Outputs
-data 无负载，成功 msg "turn off monitor success"。
+data 无负载，成功 msg "disable monitor success"。
 
 # Behavior
 同步执行，组级开关置 False；幂等。
@@ -224,7 +224,7 @@ data 为 StringArray 包，msg "ok"。
 # Notes
 组不存在时按名惰性创建并返回空表（不归因失败）；group 名为空 → Invalid；msg 非 String → Failed。
 """
-CTX_KEY_DESC = """
+CTX_ENTRY_INFO_DESC = """
 # Overview
 查询单键内省元信息快照：键名、值消息包类型名、checker 安装态、monitor 数量与所属组。
 

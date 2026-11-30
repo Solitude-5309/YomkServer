@@ -187,16 +187,16 @@ class ContextGroup:
         except Exception as e:
             diag_error("async monitor threw exception: " + str(e) + ", ignored")
 
-    def turn_on_checker(self):
+    def enable_checker(self):
         self._checker_enabled = True
 
-    def turn_off_checker(self):
+    def disable_checker(self):
         self._checker_enabled = False
 
-    def turn_on_monitor(self):
+    def enable_monitor(self):
         self._monitor_enabled = True
 
-    def turn_off_monitor(self):
+    def disable_monitor(self):
         self._monitor_enabled = False
 
     # 返回：0 成功 / 1 key 为空 / 2 check_func 为空 / 3 key 不存在
@@ -245,7 +245,7 @@ class ContextGroup:
             return sorted(self._contexts.keys())
 
     # 命中时返回 (0, ContextKeyInfo)；返回：0 命中 / 1 key 为空 / 2 key 不存在
-    def key_info(self, key):
+    def entry_info(self, key):
         if not key:
             diag_warn("key is empty, please check String.d")
             return 1, None

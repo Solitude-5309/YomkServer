@@ -638,9 +638,9 @@ def main():
             return log().to_sink(name).tag("lg3s5").warn(msg)
         return log().to_sink(name).tag("lg3s5").error(msg)
 
-    def switch_level(level, turn_on):
+    def switch_level(level, enable):
         levels = (Log.eDebug, Log.eInfo, Log.eWarn, Log.eError)
-        if turn_on:
+        if enable:
             return log_mgr().console().level(levels[level]).enable()
         return log_mgr().console().level(levels[level]).disable()
 
@@ -734,8 +734,8 @@ def main():
             def switch_worker(t=t):
                 for round_ in range(k_switch_rounds):
                     level = (round_ + t) % 4
-                    turn_on = ((round_ // 4) % 2) == 1
-                    resp = switch_level(level, turn_on)
+                    enable = ((round_ // 4) % 2) == 1
+                    resp = switch_level(level, enable)
                     if not is_legal_status(resp):
                         bad_status.append(1)
                     if resp == ResStatus.Succeeded:

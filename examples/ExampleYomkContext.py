@@ -9,7 +9,7 @@ ExampleYomkContext —— YomkContext 共享上下文示例：机械臂控制背
 
 本示例用"机械臂一次作业会话"贯穿 8 个场景：每个场景是一个 show_arm_xxx
 小函数，形成独立小闭环（背景铺垫 -> 操作 -> 日志自证），允许组合多个接口；
-全部 14 个上下文域终结动作（endpoints create/set/destroy/get/keys/key/groups/all/set_checker/set_monitor/turn_on·off×2）无一遗漏。
+全部 14 个上下文域终结动作（endpoints create/set/destroy/get/keys/key/groups/all/set_checker/set_monitor/enable·disable×2）无一遗漏。
 
 日志统一走 YomkLogger 并按 tag 分层（arm.demo 叙事与结果 / arm.guard 校验 /
 arm.watch 通知 / arm.telemetry 上报），日志流即执行序、顺着读就能明白：
@@ -29,16 +29,16 @@ arm.watch 通知 / arm.telemetry 上报），日志流即执行序、顺着读�
 场景 3 show_arm_update_status    [/YomkContext/set]
        切自动模式并提速；误用 Int 消息改写 String 键被拒（强类型防误写）；
        SET 整体替换值对象——先前持有者冻结旧快照，无撕裂读。
-场景 4 show_arm_guard_speed_ratio [/YomkContext/set_checker / /YomkContext/turn_on_checker / /YomkContext/turn_off_checker]
+场景 4 show_arm_guard_speed_ratio [/YomkContext/set_checker / /YomkContext/enable_checker / /YomkContext/disable_checker]
        倍率超 1.0 有撞机风险：挂校验回调后，全局门控未开时 checker 保留
        但不生效；ON 后超限被拒且值不变、合法值放行；OFF（现场调试）门控旁路。
-场景 5 show_arm_watch_servo_power [/YomkContext/set_monitor(同步) / /YomkContext/turn_on_monitor / /YomkContext/turn_off_monitor]
+场景 5 show_arm_watch_servo_power [/YomkContext/set_monitor(同步) / /YomkContext/enable_monitor / /YomkContext/disable_monitor]
        安全 PLC 订阅伺服电源指令：追加式多播（上电告警 + 操作黑匣子）；
        全局开/关控制通知启停——OFF 后 monitor 保留但不执行。
 场景 6 show_arm_report_pose      [/YomkContext/set_monitor(async_monitor=True)]
        数字孪生异步上报末端位姿：单线程池按 set 提交序保序送达，
        执行线程是池线程——上报不阻塞运动控制回路。
-场景 7 show_arm_dashboard        [/YomkContext/keys / /YomkContext/key / /YomkContext/all]
+场景 7 show_arm_dashboard        [/YomkContext/keys / /YomkContext/entry_info / /YomkContext/all]
        产线运维面板：键名清单、单键结构化元信息（含未命中 Failed 分支）、
        全量导出——框架只回结构化数据，展示格式由用户定义。
 场景 8 show_arm_task_cleanup     [/YomkContext/destroy]
@@ -127,7 +127,7 @@ def log_verify(text):
     log().tag("arm.demo").info("[验证] " + text)
 
 # 自省结果展开：单键 ContextKeyInfo 的全部字段逐行展示（键名行 + 5 个字段行），
-# /YomkContext/key 与 /YomkContext/all 共用；紧随其结果行输出，键名行以 "-" 起头、字段行缩进对齐
+# /YomkContext/entry_info 与 /YomkContext/all 共用；紧随其结果行输出，键名行以 "-" 起头、字段行缩进对齐
 def log_key_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.key}")
     # 类型名为空表示键值为空（尚未 set），防御展示
@@ -286,7 +286,7 @@ def show_arm_guard_speed_ratio():
     log_scene(
         4,
         "速度倍率安全门控",
-        "/YomkContext/set_checker / /YomkContext/turn_on_checker / /YomkContext/turn_off_checker",
+        "/YomkContext/set_checker / /YomkContext/enable_checker / /YomkContext/disable_checker",
         "倍率超过 1.0（100%）有撞机风险：set_checker 挂校验回调；全局门控未开时 checker "
         "保留但不生效；ON 后超限写入被拒且值不变、合法值放行；OFF（现场调试模式）门控旁路。")
 
@@ -298,7 +298,7 @@ def show_arm_guard_speed_ratio():
     log_verify("校验已挂但全局门控未开 -> 1.2 照样写入（注意 arm.guard 日志未出现）")
 
     # 打开全局门控：合法值放行，超限被拒且值不变
-    log_action("打开全局校验门控", "/YomkContext/turn_on_checker", lambda: ctx().checker().enable())
+    log_action("打开全局校验门控", "/YomkContext/enable_checker", lambda: ctx().checker().enable())
     log_action("写入合法倍率 0.9", "/YomkContext/set arm.speed_ratio=0.9",
                lambda: ctx().key("arm.speed_ratio").value(Float(0.9)).set())
     log_verify("门控打开后合法值 0.9 -> arm.guard 日志 eAccept，写入成功")
@@ -311,7 +311,7 @@ def show_arm_guard_speed_ratio():
     log_verify("超限写入 -> Failed(checker reject set context) 且值保持 0.9 未变；arm.guard 日志给出拒绝理由")
 
     # 关闭全局门控（现场调试模式）：门控旁路，checker 仍在键上
-    log_action("现场调试关闭门控", "/YomkContext/turn_off_checker", lambda: ctx().checker().disable())
+    log_action("现场调试关闭门控", "/YomkContext/disable_checker", lambda: ctx().checker().disable())
     log_action("门控关闭后再次写入 1.2", "/YomkContext/set arm.speed_ratio=1.2",
                lambda: ctx().key("arm.speed_ratio").value(Float(1.2)).set())
     log_verify("门控关闭后 1.2 -> 写入成功：门控旁路，校验保留但不生效")
@@ -325,7 +325,7 @@ def show_arm_watch_servo_power():
     log_scene(
         5,
         "伺服上下电订阅",
-        "/YomkContext/set_monitor(同步) / /YomkContext/turn_on_monitor / /YomkContext/turn_off_monitor",
+        "/YomkContext/set_monitor(同步) / /YomkContext/enable_monitor / /YomkContext/disable_monitor",
         "安全 PLC 订阅伺服电源指令：set_monitor 追加式注册两个同步回调（上电告警 + 操作"
         "黑匣子）；全局监控 ON 后每次写入成功即通知，OFF 后通知暂停但 monitor 保留。")
 
@@ -340,7 +340,7 @@ def show_arm_watch_servo_power():
                lambda: ctx().key("arm.servo_power").value(Bool(True)).set())
     log_verify("全局监控默认 OFF -> 上电指令写入成功但无 arm.watch 日志（monitor 保留但不执行）")
 
-    log_action("开启全局监控", "/YomkContext/turn_on_monitor", lambda: ctx().monitor().enable())
+    log_action("开启全局监控", "/YomkContext/enable_monitor", lambda: ctx().monitor().enable())
 
     # 同步通知在 set 返回前（写锁外）执行：arm.watch 日志会夹在"开始执行"与
     # 结果行之间，属预期时序——顺着日志读即可看出通知归属这次操作
@@ -348,7 +348,7 @@ def show_arm_watch_servo_power():
                lambda: ctx().key("arm.servo_power").value(Bool(False)).set())
     log_verify("监控开启后写入 -> 两条 arm.watch 日志夹在开始行与结果行之间（同步通知写锁外、set 返回前执行）")
 
-    log_action("暂停全局监控", "/YomkContext/turn_off_monitor", lambda: ctx().monitor().disable())
+    log_action("暂停全局监控", "/YomkContext/disable_monitor", lambda: ctx().monitor().disable())
     log_action("再上电验证通知已暂停", "/YomkContext/set arm.servo_power=true",
                lambda: ctx().key("arm.servo_power").value(Bool(True)).set())
     log_verify("监控暂停后写入 -> 无 arm.watch 日志：通知暂停，monitor 保留在键上")
@@ -369,7 +369,7 @@ def show_arm_report_pose():
                FloatArray([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]))
 
     # arrange：全局监控在场景 5 收尾已恢复 OFF，此处按需开启
-    log_action("开启全局监控", "/YomkContext/turn_on_monitor", lambda: ctx().monitor().enable())
+    log_action("开启全局监控", "/YomkContext/enable_monitor", lambda: ctx().monitor().enable())
     log_action("数字孪生订阅异步位姿上报", "/YomkContext/set_monitor arm.tcp_pose (async)",
                lambda: ctx().key("arm.tcp_pose").monitor_fn(monitor_pose_telemetry).async_(True).apply())
 
@@ -391,15 +391,15 @@ def show_arm_report_pose():
     log_verify("3 条 arm.telemetry 日志按插补序 #1->#2->#3 到达且线程为池线程（与主线程不同）——不阻塞控制回路")
 
     # 收尾恢复全局监控 OFF 默认
-    log_action("停止位姿上报", "/YomkContext/turn_off_monitor", lambda: ctx().monitor().disable())
+    log_action("停止位姿上报", "/YomkContext/disable_monitor", lambda: ctx().monitor().disable())
 
 # 场景 7：产线运维面板巡检机械臂共享状态
 def show_arm_dashboard():
     log_scene(
         7,
         "产线运维面板",
-        "/YomkContext/keys / /YomkContext/key / /YomkContext/all",
-        "运维面板巡检：/YomkContext/keys 拉取键名清单；/YomkContext/key 抽查单键注册详情（结构化 "
+        "/YomkContext/keys / /YomkContext/entry_info / /YomkContext/all",
+        "运维面板巡检：/YomkContext/keys 拉取键名清单；/YomkContext/entry_info 抽查单键注册详情（结构化 "
         "ContextKeyInfo）；/YomkContext/all 全量导出——框架只回结构化数据，展示格式由用户定义。")
 
     # 键名清单（结构化列表）
@@ -409,21 +409,21 @@ def show_arm_dashboard():
             log().tag("arm.demo").info("[/YomkContext/keys] - " + key)
 
     # 单键抽查：速度倍率——场景 4 挂的门控回调仍在
-    ratio_resp = log_action("抽查速度倍率注册详情", "/YomkContext/key arm.speed_ratio",
+    ratio_resp = log_action("抽查速度倍率注册详情", "/YomkContext/entry_info arm.speed_ratio",
                             lambda: ctx().key("arm.speed_ratio").info())
     if ratio_resp.data is not None:
-        log_key_info("/YomkContext/key", ratio_resp.data)
+        log_key_info("/YomkContext/entry_info", ratio_resp.data)
     log_verify("arm.speed_ratio：checker=on（场景 4 的门控回调仍在）")
 
     # 单键抽查：末端位姿——异步上报 monitor 已追加
-    pose_resp = log_action("抽查末端位姿注册详情", "/YomkContext/key arm.tcp_pose",
+    pose_resp = log_action("抽查末端位姿注册详情", "/YomkContext/entry_info arm.tcp_pose",
                            lambda: ctx().key("arm.tcp_pose").info())
     if pose_resp.data is not None:
-        log_key_info("/YomkContext/key", pose_resp.data)
+        log_key_info("/YomkContext/entry_info", pose_resp.data)
     log_verify("arm.tcp_pose：monitors=1、async=1（场景 6 的异步上报仍在，async 是 monitors 中异步的数量）")
 
     # 未命中惯例：查询未注册键返回 Failed
-    log_action("查询未注册键", "/YomkContext/key arm.ghost",
+    log_action("查询未注册键", "/YomkContext/entry_info arm.ghost",
                lambda: ctx().key("arm.ghost").info())
     log_verify("查询未注册的键 -> Failed(context key 'arm.ghost' does not exist)")
 

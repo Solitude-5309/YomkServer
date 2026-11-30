@@ -112,7 +112,7 @@ class ContextMonitor:
         # monitor_func: (Context) -> None；async_monitor=False 同步形态；
         # async 形态经 ctx().monitor_fn(fn).async_(True).apply() 设置
 
-class ContextKeyInfo:                        # /YomkContext/key 单查数据；亦是 ContextGroupInfo.keys 元素
+class ContextKeyInfo:                        # /YomkContext/entry_info 单查数据；亦是 ContextGroupInfo.keys 元素
     key / type_name / checker_on / monitor_count / async_monitor_count / group
     # type_name：值类型名（值为 None 时空串）；group：键所属组名
 
@@ -284,7 +284,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 |---|---|---|
 | 任意链式终结 / 请求，服务器未初始化 | `Invalid` | `"YomkServer is not initialized"` |
 | weak_func 失效丢弃（discard="response"） | `Failed` | `"service has been deleted or unregistered, callback ignored."` |
-| Context create/destroy/key_info，键名为空 | `Invalid` | `"context key is empty"` |
+| Context create/destroy/entry_info，键名为空 | `Invalid` | `"context key is empty"` |
 | Context create，value 为空 | `Invalid` | `"create context key '<k>' failed: value is empty"` |
 | Context create，键已存在 | `Failed` | `"context key '<k>' already exists"` |
 | Context set，键名为空 | `Invalid` | `"set context key is empty"` |

@@ -20,15 +20,15 @@ from yomk.url.ctx import (
     CTX_DESTROY_DESC,
     CTX_GET_DESC,
     CTX_GROUPS_DESC,
-    CTX_KEY_DESC,
+    CTX_ENTRY_INFO_DESC,
     CTX_KEYS_DESC,
     CTX_SET_CHECKER_DESC,
     CTX_SET_DESC,
     CTX_SET_MONITOR_DESC,
-    CTX_TURN_OFF_CHECKER_DESC,
-    CTX_TURN_OFF_MONITOR_DESC,
-    CTX_TURN_ON_CHECKER_DESC,
-    CTX_TURN_ON_MONITOR_DESC,
+    CTX_DISABLE_CHECKER_DESC,
+    CTX_DISABLE_MONITOR_DESC,
+    CTX_ENABLE_CHECKER_DESC,
+    CTX_ENABLE_MONITOR_DESC,
 )
 
 
@@ -51,22 +51,22 @@ class YomkContext(YomkService):
                           CTX_DESTROY_DESC)
         self.install_func("/get", self.get, Context.TYPE_NAME, CTX_GET_DESC)
         self.install_func("/set", self.set, Context.TYPE_NAME, CTX_SET_DESC)
-        self.install_func("/turn_on_checker", self.turn_on_checker, String.TYPE_NAME,
-                          CTX_TURN_ON_CHECKER_DESC)
-        self.install_func("/turn_off_checker", self.turn_off_checker, String.TYPE_NAME,
-                          CTX_TURN_OFF_CHECKER_DESC)
+        self.install_func("/enable_checker", self.enable_checker, String.TYPE_NAME,
+                          CTX_ENABLE_CHECKER_DESC)
+        self.install_func("/disable_checker", self.disable_checker, String.TYPE_NAME,
+                          CTX_DISABLE_CHECKER_DESC)
         self.install_func("/set_checker", self.set_checker, ContextChecker.TYPE_NAME,
                           CTX_SET_CHECKER_DESC)
-        self.install_func("/turn_on_monitor", self.turn_on_monitor, String.TYPE_NAME,
-                          CTX_TURN_ON_MONITOR_DESC)
-        self.install_func("/turn_off_monitor", self.turn_off_monitor, String.TYPE_NAME,
-                          CTX_TURN_OFF_MONITOR_DESC)
+        self.install_func("/enable_monitor", self.enable_monitor, String.TYPE_NAME,
+                          CTX_ENABLE_MONITOR_DESC)
+        self.install_func("/disable_monitor", self.disable_monitor, String.TYPE_NAME,
+                          CTX_DISABLE_MONITOR_DESC)
         self.install_func("/set_monitor", self.set_monitor, ContextMonitor.TYPE_NAME,
                           CTX_SET_MONITOR_DESC)
         self.install_func("/groups", self.groups, "", CTX_GROUPS_DESC)
         self.install_func("/keys", self.keys, String.TYPE_NAME, CTX_KEYS_DESC)
-        self.install_func("/key", self.key_info, ContextGroupKey.TYPE_NAME,
-                          CTX_KEY_DESC)
+        self.install_func("/entry_info", self.entry_info, ContextGroupKey.TYPE_NAME,
+                          CTX_ENTRY_INFO_DESC)
         self.install_func("/all", self.list_all, "", CTX_ALL_DESC)
 
     def deinit(self):
@@ -103,25 +103,25 @@ class YomkContext(YomkService):
                 self._custom_group[group_name] = group
         return group, None
 
-    def turn_on_monitor(self, msg):
+    def enable_monitor(self, msg):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
         group, fail = self.find_group(r.msg.value)
         if group is None:
             return fail
-        group.turn_on_monitor()
-        return Response(ResStatus.Succeeded, "turn on monitor success")
+        group.enable_monitor()
+        return Response(ResStatus.Succeeded, "enable monitor success")
 
-    def turn_off_monitor(self, msg):
+    def disable_monitor(self, msg):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
         group, fail = self.find_group(r.msg.value)
         if group is None:
             return fail
-        group.turn_off_monitor()
-        return Response(ResStatus.Succeeded, "turn off monitor success")
+        group.disable_monitor()
+        return Response(ResStatus.Succeeded, "disable monitor success")
 
     def set_monitor(self, msg):
         r = unpack(msg, ContextMonitor)
@@ -174,25 +174,25 @@ class YomkContext(YomkService):
                             "context key '" + r.msg.key + "' does not exist")
         return Response(ResStatus.Succeeded, "set checker success")
 
-    def turn_on_checker(self, msg):
+    def enable_checker(self, msg):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
         group, fail = self.find_group(r.msg.value)
         if group is None:
             return fail
-        group.turn_on_checker()
-        return Response(ResStatus.Succeeded, "turn on checker success")
+        group.enable_checker()
+        return Response(ResStatus.Succeeded, "enable checker success")
 
-    def turn_off_checker(self, msg):
+    def disable_checker(self, msg):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
         group, fail = self.find_group(r.msg.value)
         if group is None:
             return fail
-        group.turn_off_checker()
-        return Response(ResStatus.Succeeded, "turn off checker success")
+        group.disable_checker()
+        return Response(ResStatus.Succeeded, "disable checker success")
 
     def create(self, msg):
         r = unpack(msg, Context)
@@ -297,7 +297,7 @@ class YomkContext(YomkService):
             return fail
         return Response(ResStatus.Succeeded, "ok", StringArray(group.keys()))
 
-    def key_info(self, msg):
+    def entry_info(self, msg):
         r = unpack(msg, ContextGroupKey)
         if not r:
             return Response(ResStatus.Failed, r.error)
@@ -306,9 +306,9 @@ class YomkContext(YomkService):
         if group is None:
             return fail
 
-        # 返回码映射（约定见 ContextGroup.key_info）：0 命中 / 1 key 为空 /
+        # 返回码映射（约定见 ContextGroup.entry_info）：0 命中 / 1 key 为空 /
         # 2 key 不存在；入参非法（键空）= Invalid
-        rc, info = group.key_info(r.msg.key)
+        rc, info = group.entry_info(r.msg.key)
         if rc == 1:
             return Response(ResStatus.Invalid, "context key is empty")
         if rc == 2:

@@ -26,17 +26,17 @@ from yomk.url.ctx import (
     CTX_ALL,
     CTX_CREATE,
     CTX_DESTROY,
+    CTX_DISABLE_CHECKER,
+    CTX_DISABLE_MONITOR,
+    CTX_ENABLE_CHECKER,
+    CTX_ENABLE_MONITOR,
+    CTX_ENTRY_INFO,
     CTX_GET,
     CTX_GROUPS,
-    CTX_KEY,
     CTX_KEYS,
     CTX_SET,
     CTX_SET_CHECKER,
     CTX_SET_MONITOR,
-    CTX_TURN_OFF_CHECKER,
-    CTX_TURN_OFF_MONITOR,
-    CTX_TURN_ON_CHECKER,
-    CTX_TURN_ON_MONITOR,
 )
 
 
@@ -51,11 +51,11 @@ class GroupSwitch:
         self._monitor = monitor  # False = 校验门控，True = 变更监听
 
     def enable(self):
-        url = CTX_TURN_ON_MONITOR if self._monitor else CTX_TURN_ON_CHECKER
+        url = CTX_ENABLE_MONITOR if self._monitor else CTX_ENABLE_CHECKER
         return _facade.chain_status(_facade.api_request(url, String(self._group)))
 
     def disable(self):
-        url = CTX_TURN_OFF_MONITOR if self._monitor else CTX_TURN_OFF_CHECKER
+        url = CTX_DISABLE_MONITOR if self._monitor else CTX_DISABLE_CHECKER
         return _facade.chain_status(_facade.api_request(url, String(self._group)))
 
 
@@ -274,7 +274,7 @@ class ContextBuilder:
         guard = self._require_server()
         if guard:
             return guard
-        return _facade.api_request(CTX_KEY, ContextGroupKey(self._group, self._key))
+        return _facade.api_request(CTX_ENTRY_INFO, ContextGroupKey(self._group, self._key))
 
     def groups(self):
         """Return all group names as a plain list.

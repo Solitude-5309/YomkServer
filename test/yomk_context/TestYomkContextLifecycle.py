@@ -57,9 +57,9 @@ class ThrowContext(YomkContext):
 # init 装配的 14 个功能函数
 EXPECTED_FUNCS = {
     "/create", "/destroy", "/get", "/set",
-    "/turn_on_checker", "/turn_off_checker", "/set_checker",
-    "/turn_on_monitor", "/turn_off_monitor", "/set_monitor",
-    "/groups", "/keys", "/key", "/all",
+    "/enable_checker", "/disable_checker", "/set_checker",
+    "/enable_monitor", "/disable_monitor", "/set_monitor",
+    "/groups", "/keys", "/entry_info", "/all",
 }
 
 # ---- 文件级观测变量 ----

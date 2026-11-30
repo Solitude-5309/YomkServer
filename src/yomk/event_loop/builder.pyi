@@ -1,7 +1,6 @@
 from typing import Any, Callable, Optional
 
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs.YomkMsg import YomkMsg
 
 
 class EventLoopBuilder:
