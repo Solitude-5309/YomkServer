@@ -222,22 +222,22 @@ int ContextGroup::set(const std::string& key, const YomkConstMsgPtr& value, std:
     return kSetOk;
 }
 
-void ContextGroup::turnOnChecker()
+void ContextGroup::enableChecker()
 {
     m_checkerEnabled.store(true);
 }
 
-void ContextGroup::turnOffChecker()
+void ContextGroup::disableChecker()
 {
     m_checkerEnabled.store(false);
 }
 
-void ContextGroup::turnOnMonitor()
+void ContextGroup::enableMonitor()
 {
     m_monitorEnabled.store(true);
 }
 
-void ContextGroup::turnOffMonitor()
+void ContextGroup::disableMonitor()
 {
     m_monitorEnabled.store(false);
 }
@@ -256,7 +256,7 @@ int ContextGroup::setChecker(const std::string& key, YomkContextCheckerFunc chec
     }
 
     {
-        // 写 checker 字段须持排他锁:与 keyInfo/listAll 的 shared_lock 读及并发 setChecker 互斥,避免数据竞争
+        // 写 checker 字段须持排他锁:与 entryInfo/listAll 的 shared_lock 读及并发 setChecker 互斥,避免数据竞争
         std::unique_lock<std::shared_mutex> lockContexts(m_contextsMutex);
         auto itContext = m_contexts.find(key);
         if (itContext == m_contexts.end())
@@ -316,7 +316,7 @@ std::vector<std::string> ContextGroup::keys()
     return keyList;
 }
 
-int ContextGroup::keyInfo(const std::string& key, yomk::payload::ContextKeyInfo& info)
+int ContextGroup::entryInfo(const std::string& key, yomk::payload::ContextKeyInfo& info)
 {
     if (key.empty())
     {

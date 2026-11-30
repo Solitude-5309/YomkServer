@@ -61,10 +61,10 @@ public:
     // 失败时 detail 填具体原因(含 key 值与期望/实际类型名),供 Response 文案直接透传;detail 恒被覆盖(成功填 "ok")
     int set(const std::string& key, const YomkConstMsgPtr& value, std::string& detail);
     // 开关无失败分支
-    void turnOnChecker();
-    void turnOffChecker();
-    void turnOnMonitor();
-    void turnOffMonitor();
+    void enableChecker();
+    void disableChecker();
+    void enableMonitor();
+    void disableMonitor();
     // 返回:0 成功 / 1 key 为空 / 2 checkFunc 为空 / 3 key 不存在
     int setChecker(const std::string& key, YomkContextCheckerFunc checkFunc);
     // 返回:0 成功 / 1 key 为空 / 2 monitorFunc 为空 / 3 key 不存在
@@ -72,7 +72,7 @@ public:
     // 键名清单快照
     std::vector<std::string> keys();
     // 命中时填充 info 结构化快照;返回:0 命中 / 1 key 为空 / 2 key 不存在
-    int keyInfo(const std::string& key, yomk::payload::ContextKeyInfo& info);
+    int entryInfo(const std::string& key, yomk::payload::ContextKeyInfo& info);
     // 全量键元信息快照
     std::vector<yomk::payload::ContextKeyInfo> listAll();
 

@@ -213,7 +213,7 @@ public:
     // @zh: return 三态 ResStatus
     yomk::payload::ResStatus enable()
     {
-        return yomk::server().url(m_monitor ? yomk::url::kCtxTurnOnMonitor : yomk::url::kCtxTurnOnChecker).msg(yomk::msgs::String::shared(std::string(m_group))).status();
+        return yomk::server().url(m_monitor ? yomk::url::kCtxEnableMonitor : yomk::url::kCtxEnableChecker).msg(yomk::msgs::String::shared(std::string(m_group))).status();
     }
     /**
      * @brief Turn off the group-level switch (checker gating or change monitor, decided by the facet)
@@ -223,7 +223,7 @@ public:
     // @zh: return 三态 ResStatus
     yomk::payload::ResStatus disable()
     {
-        return yomk::server().url(m_monitor ? yomk::url::kCtxTurnOffMonitor : yomk::url::kCtxTurnOffChecker).msg(yomk::msgs::String::shared(std::string(m_group))).status();
+        return yomk::server().url(m_monitor ? yomk::url::kCtxDisableMonitor : yomk::url::kCtxDisableChecker).msg(yomk::msgs::String::shared(std::string(m_group))).status();
     }
 };
 
@@ -435,7 +435,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kCtxKey).msg(yomk::msgs::ContextGroupKey::shared(yomk::payload::ContextGroupKey{std::string(m_group), std::string(m_key)})).request();
+        return yomk::server().url(yomk::url::kCtxEntryInfo).msg(yomk::msgs::ContextGroupKey::shared(yomk::payload::ContextGroupKey{std::string(m_group), std::string(m_key)})).request();
     }
     /**
      * @brief Query the list of all group names

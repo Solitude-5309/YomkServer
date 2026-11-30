@@ -21,15 +21,15 @@ private:
     yomk::payload::Response destroy(YomkConstMsgPtr msg);
     yomk::payload::Response get(YomkConstMsgPtr msg);
     yomk::payload::Response set(YomkConstMsgPtr msg);
-    yomk::payload::Response turnOnChecker(YomkConstMsgPtr msg);
-    yomk::payload::Response turnOffChecker(YomkConstMsgPtr msg);
-    yomk::payload::Response turnOnMonitor(YomkConstMsgPtr msg);
-    yomk::payload::Response turnOffMonitor(YomkConstMsgPtr msg);
+    yomk::payload::Response enableChecker(YomkConstMsgPtr msg);
+    yomk::payload::Response disableChecker(YomkConstMsgPtr msg);
+    yomk::payload::Response enableMonitor(YomkConstMsgPtr msg);
+    yomk::payload::Response disableMonitor(YomkConstMsgPtr msg);
     yomk::payload::Response setChecker(YomkConstMsgPtr msg);
     yomk::payload::Response setMonitor(YomkConstMsgPtr msg);
     yomk::payload::Response groups(YomkConstMsgPtr msg);
     yomk::payload::Response keys(YomkConstMsgPtr msg);
-    yomk::payload::Response keyInfo(YomkConstMsgPtr msg);
+    yomk::payload::Response entryInfo(YomkConstMsgPtr msg);
     yomk::payload::Response listAll(YomkConstMsgPtr msg);
 
 private:

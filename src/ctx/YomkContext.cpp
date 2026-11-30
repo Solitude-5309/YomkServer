@@ -14,15 +14,15 @@ int YomkContext::init()
     installFunc("/destroy", &YomkContext::destroy, yomk::msgs::ContextGroupKey::kTypeName, yomk::url::kCtxDestroyDesc);
     installFunc("/get", &YomkContext::get, yomk::msgs::Context::kTypeName, yomk::url::kCtxGetDesc);
     installFunc("/set", &YomkContext::set, yomk::msgs::Context::kTypeName, yomk::url::kCtxSetDesc);
-    installFunc("/turn_on_checker", &YomkContext::turnOnChecker, yomk::msgs::String::kTypeName, yomk::url::kCtxTurnOnCheckerDesc);
-    installFunc("/turn_off_checker", &YomkContext::turnOffChecker, yomk::msgs::String::kTypeName, yomk::url::kCtxTurnOffCheckerDesc);
-    installFunc("/turn_on_monitor", &YomkContext::turnOnMonitor, yomk::msgs::String::kTypeName, yomk::url::kCtxTurnOnMonitorDesc);
-    installFunc("/turn_off_monitor", &YomkContext::turnOffMonitor, yomk::msgs::String::kTypeName, yomk::url::kCtxTurnOffMonitorDesc);
+    installFunc("/enable_checker", &YomkContext::enableChecker, yomk::msgs::String::kTypeName, yomk::url::kCtxEnableCheckerDesc);
+    installFunc("/disable_checker", &YomkContext::disableChecker, yomk::msgs::String::kTypeName, yomk::url::kCtxDisableCheckerDesc);
+    installFunc("/enable_monitor", &YomkContext::enableMonitor, yomk::msgs::String::kTypeName, yomk::url::kCtxEnableMonitorDesc);
+    installFunc("/disable_monitor", &YomkContext::disableMonitor, yomk::msgs::String::kTypeName, yomk::url::kCtxDisableMonitorDesc);
     installFunc("/set_checker", &YomkContext::setChecker, yomk::msgs::ContextChecker::kTypeName, yomk::url::kCtxSetCheckerDesc);
     installFunc("/set_monitor", &YomkContext::setMonitor, yomk::msgs::ContextMonitor::kTypeName, yomk::url::kCtxSetMonitorDesc);
     installFunc("/groups", &YomkContext::groups, "", yomk::url::kCtxGroupsDesc);
     installFunc("/keys", &YomkContext::keys, yomk::msgs::String::kTypeName, yomk::url::kCtxKeysDesc);
-    installFunc("/key", &YomkContext::keyInfo, yomk::msgs::ContextGroupKey::kTypeName, yomk::url::kCtxKeyDesc);
+    installFunc("/entry_info", &YomkContext::entryInfo, yomk::msgs::ContextGroupKey::kTypeName, yomk::url::kCtxEntryInfoDesc);
     installFunc("/all", &YomkContext::listAll, "", yomk::url::kCtxAllDesc);
     return 0;
 }
@@ -198,7 +198,7 @@ yomk::payload::Response YomkContext::set(YomkConstMsgPtr msg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "set context success");
 }
 
-yomk::payload::Response YomkContext::turnOnChecker(YomkConstMsgPtr msg)
+yomk::payload::Response YomkContext::enableChecker(YomkConstMsgPtr msg)
 {
     auto str = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!str)
@@ -212,11 +212,11 @@ yomk::payload::Response YomkContext::turnOnChecker(YomkConstMsgPtr msg)
         return fail;
     }
 
-    group->turnOnChecker();
-    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "turn on checker success");
+    group->enableChecker();
+    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "enable checker success");
 }
 
-yomk::payload::Response YomkContext::turnOffChecker(YomkConstMsgPtr msg)
+yomk::payload::Response YomkContext::disableChecker(YomkConstMsgPtr msg)
 {
     auto str = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!str)
@@ -230,11 +230,11 @@ yomk::payload::Response YomkContext::turnOffChecker(YomkConstMsgPtr msg)
         return fail;
     }
 
-    group->turnOffChecker();
-    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "turn off checker success");
+    group->disableChecker();
+    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "disable checker success");
 }
 
-yomk::payload::Response YomkContext::turnOnMonitor(YomkConstMsgPtr msg)
+yomk::payload::Response YomkContext::enableMonitor(YomkConstMsgPtr msg)
 {
     auto str = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!str)
@@ -248,11 +248,11 @@ yomk::payload::Response YomkContext::turnOnMonitor(YomkConstMsgPtr msg)
         return fail;
     }
 
-    group->turnOnMonitor();
-    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "turn on monitor success");
+    group->enableMonitor();
+    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "enable monitor success");
 }
 
-yomk::payload::Response YomkContext::turnOffMonitor(YomkConstMsgPtr msg)
+yomk::payload::Response YomkContext::disableMonitor(YomkConstMsgPtr msg)
 {
     auto str = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!str)
@@ -266,8 +266,8 @@ yomk::payload::Response YomkContext::turnOffMonitor(YomkConstMsgPtr msg)
         return fail;
     }
 
-    group->turnOffMonitor();
-    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "turn off monitor success");
+    group->disableMonitor();
+    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "disable monitor success");
 }
 
 yomk::payload::Response YomkContext::setChecker(YomkConstMsgPtr msg)
@@ -363,7 +363,7 @@ yomk::payload::Response YomkContext::keys(YomkConstMsgPtr msg)
     return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::StringArray::shared(keyList)};
 }
 
-yomk::payload::Response YomkContext::keyInfo(YomkConstMsgPtr msg)
+yomk::payload::Response YomkContext::entryInfo(YomkConstMsgPtr msg)
 {
     auto groupKey = yomk::msgs::unpack<yomk::msgs::ContextGroupKey>(msg);
     if (!groupKey)
@@ -378,8 +378,8 @@ yomk::payload::Response YomkContext::keyInfo(YomkConstMsgPtr msg)
     }
 
     yomk::payload::ContextKeyInfo info;
-    // 返回码映射(约定见 ContextGroup::keyInfo):0 命中 / 1 key 为空 / 2 key 不存在
-    int rc = group->keyInfo(groupKey->d.key, info);
+    // 返回码映射(约定见 ContextGroup::entryInfo):0 命中 / 1 key 为空 / 2 key 不存在
+    int rc = group->entryInfo(groupKey->d.key, info);
     if (rc == 1)
     {
         return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "context key is empty");

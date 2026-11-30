@@ -13,6 +13,9 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="${SCRIPT_DIR}/build"
+# 安装目录在 source setup.bash 前取快照：被 source 的脚本会覆盖同名变量 SCRIPT_DIR，
+# 安装成功横幅若直接用 SCRIPT_DIR 会拼出 install/install/ 双层路径
+INSTALL_DIR="${SCRIPT_DIR}/install"
 _ORIG_DIR="$(pwd)"
 
 # 交互询问 YomkServer 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH
@@ -57,12 +60,12 @@ if [ $? -ne 0 ]; then
 fi
 
 # 加载运行环境
-source "${SCRIPT_DIR}/install/setup.bash"
+source "${INSTALL_DIR}/setup.bash"
 
 # 恢复原始目录
 cd "${_ORIG_DIR}"
 unset _ORIG_DIR
 
 echo "编译完成，运行以下命令启动（新开终端需先 source setup.bash 加载环境）："
-echo "    source ${SCRIPT_DIR}/install/setup.bash"
+echo "    source ${INSTALL_DIR}/setup.bash"
 echo "    TemplateProject"

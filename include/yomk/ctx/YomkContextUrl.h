@@ -11,15 +11,15 @@ namespace yomk::url
 inline constexpr std::string_view kCtxCreate = "/YomkContext/create";
 inline constexpr std::string_view kCtxGet = "/YomkContext/get";
 inline constexpr std::string_view kCtxSet = "/YomkContext/set";
-inline constexpr std::string_view kCtxTurnOnChecker = "/YomkContext/turn_on_checker";
-inline constexpr std::string_view kCtxTurnOffChecker = "/YomkContext/turn_off_checker";
+inline constexpr std::string_view kCtxEnableChecker = "/YomkContext/enable_checker";
+inline constexpr std::string_view kCtxDisableChecker = "/YomkContext/disable_checker";
 inline constexpr std::string_view kCtxSetChecker = "/YomkContext/set_checker";
-inline constexpr std::string_view kCtxTurnOnMonitor = "/YomkContext/turn_on_monitor";
-inline constexpr std::string_view kCtxTurnOffMonitor = "/YomkContext/turn_off_monitor";
+inline constexpr std::string_view kCtxEnableMonitor = "/YomkContext/enable_monitor";
+inline constexpr std::string_view kCtxDisableMonitor = "/YomkContext/disable_monitor";
 inline constexpr std::string_view kCtxSetMonitor = "/YomkContext/set_monitor";
 inline constexpr std::string_view kCtxDestroy = "/YomkContext/destroy";
 inline constexpr std::string_view kCtxKeys = "/YomkContext/keys";
-inline constexpr std::string_view kCtxKey = "/YomkContext/key";
+inline constexpr std::string_view kCtxEntryInfo = "/YomkContext/entry_info";
 inline constexpr std::string_view kCtxGroups = "/YomkContext/groups";
 inline constexpr std::string_view kCtxAll = "/YomkContext/all";
 
@@ -72,7 +72,7 @@ data 无负载，成功 msg "set context success"；失败时 msg 携带期望/�
 # Notes
 同值重写结果不变（幂等）；Invalid=key/value 为空；Failed=键不存在/类型不匹配/被 checker 拒绝；同步 monitor 内重入 set 会递归。
 )";
-inline constexpr const char* kCtxTurnOnCheckerDesc = R"(
+inline constexpr const char* kCtxEnableCheckerDesc = R"(
 # Overview
 开启指定组的 checker 总闸，使该组已安装的键级写前校验回调参与 set。
 
@@ -80,7 +80,7 @@ inline constexpr const char* kCtxTurnOnCheckerDesc = R"(
 String 包，d 为组名（缺省组请显式传 "main"）。
 
 # Outputs
-data 无负载，成功 msg "turn on checker success"。
+data 无负载，成功 msg "enable checker success"。
 
 # Behavior
 同步执行，组级 atomic 开关置 true；幂等，重复开启无额外效果。
@@ -88,7 +88,7 @@ data 无负载，成功 msg "turn on checker success"。
 # Notes
 新建组的 checker 总闸初始为关闭；未装 checker 的键在总闸开启后仍视为放行；请求消息非 String → Failed。
 )";
-inline constexpr const char* kCtxTurnOffCheckerDesc = R"(
+inline constexpr const char* kCtxDisableCheckerDesc = R"(
 # Overview
 关闭指定组的 checker 总闸，该组已安装的键级校验回调不再被调用。
 
@@ -96,7 +96,7 @@ inline constexpr const char* kCtxTurnOffCheckerDesc = R"(
 String 包，d 为组名。
 
 # Outputs
-data 无负载，成功 msg "turn off checker success"。
+data 无负载，成功 msg "disable checker success"。
 
 # Behavior
 同步执行，组级 atomic 开关置 false；幂等。
@@ -120,7 +120,7 @@ data 无负载，成功 msg "set checker success"。
 # Notes
 回调仅在组 checker 总闸开启时生效；Invalid=key/checkFunc 为空；Failed=键不存在；请求消息非 ContextChecker → Failed。
 )";
-inline constexpr const char* kCtxTurnOnMonitorDesc = R"(
+inline constexpr const char* kCtxEnableMonitorDesc = R"(
 # Overview
 开启指定组的 monitor 总闸，使该组已安装的写后监视回调在 set 成功后触发。
 
@@ -128,7 +128,7 @@ inline constexpr const char* kCtxTurnOnMonitorDesc = R"(
 String 包，d 为组名。
 
 # Outputs
-data 无负载，成功 msg "turn on monitor success"。
+data 无负载，成功 msg "enable monitor success"。
 
 # Behavior
 同步执行，组级 atomic 开关置 true；幂等。
@@ -136,7 +136,7 @@ data 无负载，成功 msg "turn on monitor success"。
 # Notes
 新建组的 monitor 总闸初始为关闭；关闭期间 set 仍成功，仅跳过回调；请求消息非 String → Failed。
 )";
-inline constexpr const char* kCtxTurnOffMonitorDesc = R"(
+inline constexpr const char* kCtxDisableMonitorDesc = R"(
 # Overview
 关闭指定组的 monitor 总闸，该组已安装的写后监视回调不再触发。
 
@@ -144,7 +144,7 @@ inline constexpr const char* kCtxTurnOffMonitorDesc = R"(
 String 包，d 为组名。
 
 # Outputs
-data 无负载，成功 msg "turn off monitor success"。
+data 无负载，成功 msg "disable monitor success"。
 
 # Behavior
 同步执行，组级 atomic 开关置 false；幂等。
@@ -200,7 +200,7 @@ data 为 StringArray 包，msg "ok"。
 # Notes
 组不存在时按名惰性创建并返回空表（不归因失败）；请求消息非 String → Failed。
 )";
-inline constexpr const char* kCtxKeyDesc = R"(
+inline constexpr const char* kCtxEntryInfoDesc = R"(
 # Overview
 查询单键内省元信息快照：键名、值消息包类型名、checker 安装态、monitor 数量与所属组。
 
