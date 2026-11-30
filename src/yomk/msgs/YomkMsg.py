@@ -141,7 +141,7 @@ def require_msg_instance(msg, who):
 
     实例守卫：msg 必须是具体消息实例（基类抽象，``isinstance`` 即完备判据），
     否则调用点当场 ``TypeError``；``None`` 不是实例，空载荷由调用方先行判断后再
-    调用本函数。发送侧（``.msg()`` / ``request()`` / ``Event`` 等）不做此守卫，
+    调用本函数。发送侧（``.msg()`` / ``request()`` / ``EventOpts`` 等）不做此守卫，
     需要强类型的接收端自行调用；对齐 C++ 入口的静态类型约束。
     """
     if isinstance(msg, YomkMsg):

@@ -31,10 +31,11 @@ ExampleYomkEventLoop —— YomkEventLoop 线程隔离事件循环示例：机�
        跨循环彼此并行。
 场景 4 show_arm_motion_sync_wait [/YomkEventLoop/post_wait]
        回原点是关键动作：/YomkEventLoop/post_wait 阻塞至事件在循环线程执行完毕才返回，
-       收敛为 ResStatus；回传 Event 走 data 携带执行结果（tag / 处理函数响应）。
-场景 5 show_arm_temp_handler    [/YomkEventLoop/post_wait(临时 handle_fn)]
-       紧急巡检例程投递时指定临时处理函数：优先于默认函数——同一循环
-       可混用两种来源，执行结果由回传 Event 的响应承载。
+       返回值即处理函数的执行结果（Response 原样透传，语义同 request；与 on_done 互斥）。
+场景 5 show_arm_temp_handler    [/YomkEventLoop/post_wait(临时 handle_fn) / on_done]
+       紧急巡检例程投递时指定临时处理函数：优先于默认函数——同一循环可混用两种
+       来源，结果经 post_wait 返回值直接取用；另演示 on_done 异步完成回调
+       （worker 线程执行、回调恰一次，参数即处理函数结果）。
 场景 6 show_arm_line_pause      [/YomkEventLoop/stop / /YomkEventLoop/start(同名续跑) / /YomkEventLoop/post]
        班中暂停：STOP 只停线程、保留队列事件；停止后投递被拒；
        再次 START 续跑消化保留事件。
@@ -260,11 +261,15 @@ def show_arm_motion_sync_wait():
         "关键指令同步等待",
         "/YomkEventLoop/post_wait",
         "回原点是关键动作，必须确认执行完毕才能继续：/YomkEventLoop/post_wait 阻塞至事件在循环线程"
-        "执行完毕——返回即已执行；写路径终结收敛为 ResStatus，执行结果由处理函数线程内日志自报。")
+        "执行完毕——返回即已执行，且返回值就是处理函数的执行结果（Response 原样透传，语义同 request）。")
 
-    log_action("下发回原点指令并等待完成", "/YomkEventLoop/post_wait motionLoop",
-               lambda: event_loop().msg(String("goHome")).loop("motionLoop").post_wait())
-    log_verify("/YomkEventLoop/post_wait 返回时回原点已在循环线程执行完毕（耗时 200ms）——返回即已执行")
+    def go_home_wait():
+        resp = event_loop().msg(String("goHome")).loop("motionLoop").post_wait()
+        log().tag("arm.motion").info("post_wait 返回处理函数结果: ", resp.msg)
+        return resp.status
+
+    log_action("下发回原点指令并等待完成", "/YomkEventLoop/post_wait motionLoop", go_home_wait)
+    log_verify("/YomkEventLoop/post_wait 返回时回原点已在循环线程执行完毕（耗时 200ms）——返回即已执行，结果经返回值直取")
 
 # 场景 5：紧急任务临时处理函数（优先于默认函数）
 def show_arm_temp_handler():
@@ -282,6 +287,14 @@ def show_arm_temp_handler():
     log_action("投递紧急巡检任务（临时函数）", "/YomkEventLoop/post_wait motionLoop (temp_handle)",
                lambda: event_loop().msg(String("safetyCheck")).loop("motionLoop").handle_fn(temp_handle).post_wait())
     log_verify("上方 arm.motion 行为临时函数自报：投递级 handle_fn 优先于循环默认函数（同一循环混用两种来源）")
+
+    # on_done 异步完成回调（对齐 main 重设计）：worker 线程执行、回调恰一次，
+    # 参数即处理函数返回的 Response；与 post_wait 互斥
+    done = []
+    log_action("投递巡检结果异步通知（on_done）", "/YomkEventLoop/post motionLoop (on_done)",
+               lambda: event_loop().msg(String("safetyReport")).loop("motionLoop").handle_fn(temp_handle).on_done(
+                   lambda r: done.append(r.msg)).post())
+    log_verify("on_done 回调收到临时函数结果: " + (str(done) if done else "（等待回调中…）"))
 
 # 场景 6：班中暂停与恢复（STOP / START 续跑）
 def show_arm_line_pause():

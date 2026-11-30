@@ -1,11 +1,13 @@
 """
 TestYomkEventLoopConcurrency.py - EventLoop 多线程并发正确性测试（白盒 + API 层）
 
-覆盖内容（5 个 Section）：
-1. 并发 post 保序 + 计数守恒：8 线程×40 事件并发投递，执行数==320 且执行序==eventId 严格递增序
-   （单 worker FIFO + 锁内赋号入队，赋号序=入队序=执行序三序合一；严格递增蕴含 eventId 全局唯一）
+覆盖内容（5 个 Section；对齐 main EventOpts/Event 拆分重设计）：
+1. 并发 post 计数守恒 + 赋号唯一：8 线程×40 事件并发投递，执行数==320 且客户端序号集合恰为 {0..319}
+   （无丢失无重复）；白盒断言赋号计数 m_event_id 精确递增 320（python 无 eventId 外泄面，
+   以客户端序号守恒 + 赋号计数白盒承载 main "执行序==eventId 严格递增" 的赋号唯一性口径；
+   单 worker 队列结构性 FIFO 保序）
 2. 多 loop 并行：loopA 的 worker 被阻塞门占住期间，loopB 事件仍完成——不同 loop 独立 worker 的确定性证明
-3. 并发 postWait：8 线程各 10 次同步投递全部看门狗内返回、响应已填充、总数守恒
+3. 并发 postWait：8 线程各 10 次同步投递全部看门狗内返回、处理函数结果 Response 原样透传、总数守恒
 4. start/stop/post/postWait 混合 churn 无死锁：固定迭代计数（非墙钟时长），收尾 drain 后精确计数守恒
    executed==accepted（rc==0 必已入队、stop 保留、最终执行）
 5. API 层并发投递 + 内省轮询：4 线程并发 POST + 1 线程并发 INFO_LOOP（服务层读路径稳定性）
@@ -32,7 +34,7 @@ from yomk.msgs.event_loop import EventLoopInfo
 from yomk.server import server as server_api
 from yomk.event_loop import event_loop
 from yomk.event_loop.EventLoop import EventLoop  # 白盒测试直用内部类，非公开面
-from yomk.msgs.event_loop import Event  # Event 已迁 msgs 域（闭环 2）
+from yomk.msgs.event_loop import EventOpts  # EventOpts：投递载荷（Event 拆分后仅用户输入）
 
 FAILED = 0
 
@@ -101,7 +103,7 @@ def check(cond, msg):
     else:
         print("[ OK ]", msg)
 
-# ============ Section 1: 并发 post 保序 + 计数守恒（白盒，单 loop）============
+# ============ Section 1: 并发 post 计数守恒 + 赋号唯一（白盒，单 loop）============
 def section_1():
     del EXEC_IDS[:]
     loop = EventLoop()
@@ -110,11 +112,11 @@ def section_1():
     post_ok = [0]
     post_ok_lock = threading.Lock()
 
-    def poster(_):
+    def poster(seq_base):
         for _k in range(40):
-            ev = Event("conc1", None, None, "")
-            ev.m_serviceFunc = (lambda e: (
-                lambda msg: EXEC_IDS.append(e.m_eventId)))(ev)
+            client_seq = seq_base * 40 + _k
+            ev = EventOpts("conc1", client_seq,
+                           lambda msg: EXEC_IDS.append(msg))
             if loop.post(ev) == 0:
                 with post_ok_lock:
                     post_ok[0] += 1
@@ -126,13 +128,15 @@ def section_1():
         th.join()
     check(post_ok[0] == 320, "S1 并发 post 全部返回 0（320/320）")
 
-    check(wait_until(lambda: "pending:0" in _info_line(loop, 
+    check(wait_until(lambda: "pending:0" in _info_line(loop,
         "conc1", 0), 5.0), "S1 队列排空（drain 完成）")
 
     ids = list(EXEC_IDS)
     check(len(ids) == 320, "S1 计数守恒：执行数==投递数（320/320，无丢失无重复）")
-    strictly_increasing = all(ids[i] > ids[i - 1] for i in range(1, len(ids)))
-    check(strictly_increasing, "S1 执行序==eventId 严格递增序（并发提交下 FIFO 保序且赋号全局唯一）")
+    check(sorted(ids) == list(range(320)),
+          "S1 客户端序号集合恰为 {0..319}（无丢失无重复，赋号/投递全量对账）")
+    check(loop.m_event_id == 1 + 320,
+          "S1 白盒赋号计数精确递增（入队锁内赋号 320 次，全局唯一）")
 
     loop.destroy()
 
@@ -146,20 +150,20 @@ def section_2():
     check(loop_b.start() == 0, "S2 loopB start 返回 0")
 
     # loopA 的 worker 被阻塞门占住
-    check(loop_a.post(Event("pa", None, gate_handler(), "gate"))
+    check(loop_a.post(EventOpts("pa", None, gate_handler(), "gate"))
           == 0, "S2 loopA post 阻塞事件返回 0")
     check(wait_gate_started(2.0), "S2 阻塞门已占住 loopA 的工作线程")
 
     # loopB 的事件在 A 阻塞期间完成——若两 loop 共享线程则不可能，此为并行性的确定性证明
     for _k in range(5):
-        check(loop_b.post(Event("pb", None, count_handler(), ""))
+        check(loop_b.post(EventOpts("pb", None, count_handler(), ""))
               == 0, "S2 loopB post 计数事件返回 0")
     check(wait_until(lambda: len(EXEC_COUNT) == 5, 2.0),
           "S2 loopB 事件在 loopA 阻塞期间全部完成（独立 worker 并行）")
 
     # 释放 loopA：gate 完成后 A 的后续事件恢复执行
     open_gate()
-    check(loop_a.post(Event("pa", None, count_handler(), ""))
+    check(loop_a.post(EventOpts("pa", None, count_handler(), ""))
           == 0, "S2 loopA post 后续计数事件返回 0")
     check(wait_until(lambda: len(EXEC_COUNT) == 6, 2.0),
           "S2 释放后 loopA 恢复执行（gate 完成+后续事件）")
@@ -176,17 +180,17 @@ def section_3():
 
     waiter_done = [0]     # 完成线程数
     wait_rc_ok = [0]      # postWait 返回 0 的次数
-    wait_resp_ok = [0]    # 返回时响应已填充 Succeeded 的次数
+    wait_resp_ok = [0]    # 返回时结果 Response 已原样透传 Succeeded 的次数
     stat_lock = threading.Lock()
 
     def waiter():
         for _k in range(10):
-            ev = Event("conc3", None, count_handler(), "")
-            rc = loop.post_wait(ev)
+            rc, resp = loop.post_wait(EventOpts("conc3", None, count_handler(), ""))
             with stat_lock:
                 if rc == 0:
                     wait_rc_ok[0] += 1
-                if ev.m_response is not None and ev.m_response.status == ResStatus.Succeeded:
+                if resp is not None and resp.status == ResStatus.Succeeded \
+                        and resp.msg == "counted":
                     wait_resp_ok[0] += 1
         with stat_lock:
             waiter_done[0] += 1
@@ -201,7 +205,7 @@ def section_3():
         th.join()
 
     check(wait_rc_ok[0] == 80, "S3 全部 postWait 返回 0（80/80）")
-    check(wait_resp_ok[0] == 80, "S3 全部返回时响应已填充 Succeeded（80/80）")
+    check(wait_resp_ok[0] == 80, "S3 全部返回时结果 Response 原样透传 Succeeded（80/80）")
     check(len(EXEC_COUNT) == 80, "S3 总执行数守恒（80/80）")
     check("pending:0" in _info_line(loop, "conc3", 0), "S3 完成后 pending:0")
 
@@ -219,14 +223,15 @@ def section_4():
 
     def poster():
         for _k in range(500):
-            if loop.post(Event("conc4", None, count_handler(), "")) == 0:
+            if loop.post(EventOpts("conc4", None, count_handler(), "")) == 0:
                 with stat_lock:
                     accepted_post[0] += 1
 
     def waiter():
         for _k in range(100):
-            # 停止态返回 2 被拒：事件未入队不计数，直接投下一个
-            if loop.post_wait(Event("conc4", None, count_handler(), "")) == 0:
+            # 停止态返回 (2, None) 被拒：事件未入队不计数，直接投下一个
+            rc_w, _resp_w = loop.post_wait(EventOpts("conc4", None, count_handler(), ""))
+            if rc_w == 0:
                 with stat_lock:
                     accepted_wait[0] += 1
 

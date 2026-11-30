@@ -67,32 +67,32 @@ LOOP_POST_DESC = """
 向事件循环投递事件：FIFO 入队后立即返回，由消费线程异步执行。
 
 # Inputs
-Event 包：m_eventLoopName 目标循环；m_msg 事件负载；m_serviceFunc 处理函数（None 则用循环默认处理函数）；m_tag 标签（内省采样用）。
+EventOpts 包：m_eventLoopName 目标循环；m_msg 事件负载；m_serviceFunc 处理函数（None 则用循环默认处理函数）；m_tag 标签（内省采样用）；m_onDone 异步完成回调（可空，仅本端点生效）。
 
 # Outputs
 data 无负载，msg "event loop post success"。
 
 # Behavior
-异步非阻塞：入队即返回；事件由 worker 线程按 FIFO 顺序执行，每次投递各执行一次（非幂等）。
+异步非阻塞：入队即返回，本端点三态仅表示入队结果而非执行结果；事件由 worker 线程按 FIFO 顺序执行，执行完毕后 m_onDone 回调恰一次（参数为处理函数返回的 Response；回调在 worker 线程执行，不得阻塞；异常由框架捕获记诊断）。
 
 # Notes
-循环不存在或未运行 → Failed（未入队）；执行结果不回传，需要结果请用 /post_wait；m_serviceFunc 与默认处理函数均为 None 时事件被执行但无任何效果（静默）；msg 非 Event → Failed。
+循环不存在或未运行 → Failed（未入队）；需要同步取结果请用 /post_wait（与 m_onDone 互斥）；处理函数为 None 时结果为 Failed "event has no handler bound" 经 m_onDone 回传；msg 非 EventOpts → Failed。
 """
 LOOP_POST_WAIT_DESC = """
 # Overview
 投递事件并阻塞调用线程，直到该事件在消费线程执行完毕。
 
 # Inputs
-Event 包：m_eventLoopName 目标循环；m_msg 事件负载；m_serviceFunc 处理函数（None 则用循环默认处理函数）；m_tag 标签。
+EventOpts 包：m_eventLoopName 目标循环；m_msg 事件负载；m_serviceFunc 处理函数（None 则用循环默认处理函数）；m_tag 标签。本端点不接受 m_onDone——请求侧与 on_done() 同设时不发请求直接 Invalid。
 
 # Outputs
-data 为执行后的 Event 包（m_response 携带处理函数的返回值），msg "event loop post wait success"。
+处理函数的执行结果原样透传（status/msg/data 语义同 request：处理函数返回的 Response，或框架包装的 Failed "event has no handler bound" / "event handler threw: ..."）。
 
 # Behavior
-同步阻塞：入队后等待执行完成；在目标 worker 线程内调用会被识别为自锁，改为就地执行该事件并 ERROR 留痕；非幂等。
+同步阻塞：入队后等待执行完成；在目标 worker 线程内调用会被识别为自锁，改为就地执行该事件并 ERROR 留痕（结果就地返回）；非幂等。
 
 # Notes
-循环不存在或未运行 → Failed（未入队未执行）；循环被 /destroy 丢弃事件时等待者会被唤醒；msg 非 Event → Failed。
+循环不存在或未运行 → Failed（未入队未执行）；循环被 /destroy 丢弃时等待者收 Failed "event loop destroyed, pending event discarded"；msg 非 EventOpts → Failed。
 """
 LOOP_DESTROY_DESC = """
 # Overview

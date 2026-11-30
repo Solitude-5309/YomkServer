@@ -19,7 +19,7 @@ S5. UnpackResult 契约：判真取 msg、判假取 error 的双出口；命中�
     error 为空串；标准文案四组字面 "msg is not <cls.TYPE_NAME>, got '<actual>'";
     出口只读（赋值即 AttributeError）
 S6. 框架 msg TYPE_NAME 全查（闭环 2）：22 类改继承 + 6 结构化 List，28 类
-    TYPE_NAME 字面逐一断言；Event 的 yomk.event_loop re-export 同一性
+    TYPE_NAME 字面逐一断言；EventOpts 的 yomk.event_loop re-export 同一性；EventOpts 载荷契约（默认构造全空 / on_done 透传）
 S7. 结构化 List msg 结构契约（闭环 2）：6 类 items 默认/None 归一/透传，
     元素为 msg 类实例
 
@@ -65,7 +65,7 @@ from yomk.msgs.ctx import (
     ContextKeyInfoList,
     ContextMonitor,
 )
-from yomk.msgs.event_loop import Event, EventLoopInfo, EventLoopInfoList, EventLoopOpts, EventLoopQuery
+from yomk.msgs.event_loop import EventOpts, EventLoopInfo, EventLoopInfoList, EventLoopOpts, EventLoopQuery
 from yomk.msgs.fn_pool import CallFunction, FuncInfo, FuncInfoList, Function
 from yomk.msgs.log import (
     ConsoleLogProxy,
@@ -404,8 +404,8 @@ def s6_framework_type_names():
         ContextGroupInfoList: "yomk.msgs.ctx.ContextGroupInfoList",
         ContextChecker: "yomk.msgs.ctx.ContextChecker",
         ContextMonitor: "yomk.msgs.ctx.ContextMonitor",
-        # event_loop（Event 迁入 msgs/event_loop；start 载荷定名 EventLoopOpts）
-        Event: "yomk.msgs.event_loop.Event",
+        # event_loop（EventOpts 投递载荷：Event 拆分后仅用户输入；start 载荷定名 EventLoopOpts）
+        EventOpts: "yomk.msgs.event_loop.EventOpts",
         EventLoopOpts: "yomk.msgs.event_loop.EventLoopOpts",
         EventLoopQuery: "yomk.msgs.event_loop.EventLoopQuery",
         EventLoopInfo: "yomk.msgs.event_loop.EventLoopInfo",
@@ -431,10 +431,30 @@ def s6_framework_type_names():
     for cls, type_name in expected.items():
         check(cls.TYPE_NAME == type_name, f"{cls.__name__}.TYPE_NAME == {type_name!r}")
 
-    # Event 兼容路径：from yomk.event_loop import Event 与 msgs 路径同一类对象
+    # EventOpts 兼容路径：from yomk.event_loop import EventOpts 与 msgs 路径同一类对象
     import yomk.event_loop
-    check(yomk.event_loop.Event is Event,
-          "yomk.event_loop.Event re-export 与 msgs 路径同一类")
+    check(yomk.event_loop.EventOpts is EventOpts,
+          "yomk.event_loop.EventOpts re-export 与 msgs 路径同一类")
+
+    # EventOpts 载荷契约（对齐 main TestYomkMsg S3）：默认构造全空 / on_done 缺省空 / 五参透传
+    opts_default = EventOpts()
+    check(opts_default.m_eventLoopName == "" and opts_default.m_msg is None
+          and opts_default.m_serviceFunc is None and opts_default.m_tag == ""
+          and opts_default.m_onDone is None,
+          "EventOpts 默认构造：loop 名空/msg 空/func 空/tag 空/onDone 空")
+    opts_full = EventOpts("/L1", "payload", lambda m: m, "tag1")
+    check(opts_full.m_eventLoopName == "/L1" and opts_full.m_msg == "payload"
+          and opts_full.m_serviceFunc is not None and opts_full.m_tag == "tag1"
+          and opts_full.m_onDone is None,
+          "EventOpts 四参聚合：字段透传，onDone 缺省空")
+    seen = []
+    cb = lambda r: seen.append(r)
+    opts_cb = EventOpts("/L2", None, None, "", cb)
+    check(opts_cb.m_onDone is cb,
+          "EventOpts 五参聚合：onDone 可调用透传")
+    opts_cb.m_onDone("result")
+    check(seen == ["result"],
+          "EventOpts onDone 可调用且生效")
 
 
 # ============ S7. 结构化 List msg 结构契约（闭环 2） ============

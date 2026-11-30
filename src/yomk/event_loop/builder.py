@@ -3,7 +3,7 @@
 事件循环域链式 Builder：生命周期、投递与内省。
 """
 
-from yomk.msgs.event_loop import Event, EventLoopInfoList, EventLoopOpts, EventLoopQuery
+from yomk.msgs.event_loop import EventLoopInfoList, EventLoopOpts, EventLoopQuery, EventOpts
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.YomkMsg import unpack
@@ -31,8 +31,10 @@ class EventLoopBuilder:
         Post:   event_loop().msg(d).loop(n).handle_fn(fn).tag(t).post() / .post_wait()
         Query:  list() / loop(n).tag_count(k).get_info() / all()
 
-        start 对同名循环只重启、不更换默认函数；post 异步入队并立即返回，
-        post_wait 阻塞至执行完成；handle_fn 为单次临时处理器，优先于默认函数。
+        start 对同名循环只重启、不更换默认函数；post 异步入队并立即返回（执行
+        结果经 on_done(cb) 回调一次，未注册则丢弃），post_wait 阻塞至执行完成
+        并直接返回处理函数结果（与 on_done 互斥）；handle_fn 为单次临时处理器，
+        优先于默认函数。
     """
 
     def __init__(self):
@@ -41,6 +43,7 @@ class EventLoopBuilder:
         self._msg_name = ""
         self._data = None
         self._tag = ""
+        self._on_done = None
         self._tag_count = 3
 
     def loop(self, name):
@@ -63,6 +66,17 @@ class EventLoopBuilder:
 
     def tag(self, t):
         self._tag = t
+        return self
+
+    def on_done(self, cb):
+        """Accumulate an optional completion callback for the asynchronous post().
+
+        累积异步 post() 的可选完成回调（post_wait 拒绝，结果经返回值）。cb 空 = 无人
+        关心结果（缺省）。硬约束：在事件循环 worker 线程执行、不得阻塞、不得同步等待
+        同一循环（自锁）；回调抛异常由框架捕获记诊断不传播；捕获对象生命周期须覆盖
+        执行（成员函数用弱绑定，引用用 weakref 或值捕获）；仅对 post 生效。
+        """
+        self._on_done = cb
         return self
 
     def tag_count(self, n):
@@ -89,20 +103,28 @@ class EventLoopBuilder:
     def post(self):
         """Enqueue an event asynchronously and return immediately.
 
-        异步投递事件并立即返回入队三态；循环未运行或不存在返回 Failed。
+        异步投递事件并立即返回入队三态（仅表示入队结果，非执行结果）；
+        循环未运行或不存在返回 Failed。执行结果经 on_done(cb) 回调恰一次，
+        未注册回调则丢弃。
         """
         return _facade.chain_status(_facade.api_request(
             LOOP_POST,
-            Event(self._name, self._data, self._fn, self._tag)))
+            EventOpts(self._name, self._data, self._fn, self._tag, self._on_done)))
 
     def post_wait(self):
         """Enqueue an event and block until it has been executed.
 
-        同步投递事件，阻塞至执行完成并返回三态；循环未运行或不存在返回 Failed。
+        同步投递事件，阻塞至执行完成并返回处理函数的执行结果 Response
+        （语义同 request()；status/msg/data 原样透传）；循环未运行或不存在返回
+        Failed。与 on_done() 互斥：同时设置时不发请求，直接返回 Invalid
+        "post_wait() takes no on_done(), read the returned Response"。
         """
-        return _facade.chain_status(_facade.api_request(
+        if self._on_done is not None:
+            return Response(ResStatus.Invalid,
+                            "post_wait() takes no on_done(), read the returned Response")
+        return _facade.api_request(
             LOOP_POST_WAIT,
-            Event(self._name, self._data, self._fn, self._tag)))
+            EventOpts(self._name, self._data, self._fn, self._tag))
 
     def destroy(self):
         """Destroy the loop: stop, drop queued events and release waiters.

@@ -1,4 +1,4 @@
-from yomk.msgs.event_loop.EventLoopMsg import Event as Event
+from yomk.msgs.event_loop.EventLoopMsg import EventOpts as EventOpts
 from yomk.msgs.event_loop.EventLoopMsg import EventLoopOpts as EventLoopOpts
 from yomk.msgs.event_loop.EventLoopMsg import EventLoopInfo as EventLoopInfo
 from yomk.msgs.event_loop.EventLoopMsg import EventLoopInfoList as EventLoopInfoList

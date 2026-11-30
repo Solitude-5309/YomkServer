@@ -23,7 +23,8 @@ S5. 框架结构体默认值：Function/CallFunction/Context/
   承载，两文件分工不重叠
 - void* 裸指针形态为 C 系语言特有，python 无对应类型，不设对应用例；
   LogFile/Log/ConsoleLogProxy 已随 Logger 模块落地并覆盖断言
-- Event 默认构造 m_response 初始为 None，语义为"未执行时 response 为空"
+- EventOpts 投递载荷仅用户输入（Event 拆分后运行时状态进内部执行单元），
+  默认构造全空、on_done 缺省空
 
 风格：纯脚本 + 失败计数，退出码非 0 表示存在失败用例（零第三方依赖）
 """
@@ -36,7 +37,7 @@ from yomk.msgs.ctx import Context, ContextChecker, ContextMonitor
 from yomk.msgs.fn_pool import CallFunction, FuncInfo, Function
 from yomk.msgs.event_loop import EventLoopOpts  # start 配置消息类（与运行时 EventLoop 类显式区分，闭环 4 定名）
 from yomk.msgs.log import ConsoleLogProxy, Log, LogFile
-from yomk.event_loop import Event
+from yomk.msgs.event_loop import EventOpts  # 投递载荷（Event 拆分后仅用户输入，运行时状态进内部执行单元）
 
 g_failed = 0
 
@@ -52,46 +53,39 @@ def check(cond, msg):
         g_failed += 1
 
 
-# ============ S3. Event / EventLoopOpts 结构契约 ============
+# ============ S3. EventOpts / EventLoopOpts 结构契约 ============
 def s3_event_and_msg():
-    print("===== S3. Event / EventLoopOpts 结构契约 =====")
-    ev = Event()
+    print("===== S3. EventOpts / EventLoopOpts 结构契约 =====")
+    # EventOpts 投递载荷契约（对齐 main TestYomkMsg S3）：仅用户输入，
+    # 运行时状态（eventId/合并后 handler/结果出口槽）在事件循环内部执行单元
+    ev = EventOpts()
     check(ev.m_eventLoopName == "" and ev.m_msg is None and ev.m_serviceFunc is None,
-          "Event 默认构造：loop 名空/msg None/func None")
-    check(ev.m_eventId == 0 and ev.m_tag == "" and ev.m_response is None and ev.m_waitCallback is None,
-          "Event 默认构造：eventId 0/tag 空/response None/waitCallback None")
-
-    handled = {"count": 0}
-
-    def func(msg):
-        handled["count"] += 1
-        return Response(ResStatus.Succeeded, "handled")
+          "EventOpts 默认构造：loop 名空/msg None/func None")
+    check(ev.m_tag == "" and ev.m_onDone is None,
+          "EventOpts 默认构造：tag 空/onDone 空")
 
     msg3 = String("p")
-    ev3 = Event("/L1", msg3, func)  # 三参形态（tag 走默认参）
-    check(ev3.m_eventLoopName == "/L1" and ev3.m_msg is msg3 and ev3.m_eventId == 0 and ev3.m_tag == "",
-          "Event 三参构造：字段透传（msg 为消息实例），eventId 保持 0（入队时由框架分配）")
-    ev3.handle()
-    check(handled["count"] == 1 and ev3.m_response.status == ResStatus.Succeeded and ev3.m_response.msg == "handled",
-          "Event handle：执行 serviceFunc 并填充 response")
+    ev3 = EventOpts("/L1", msg3, None)  # 三参形态（tag 走默认参）
+    check(ev3.m_eventLoopName == "/L1" and ev3.m_msg is msg3 and ev3.m_tag == "",
+          "EventOpts 三参构造：字段透传（msg 为消息实例），无运行时字段")
 
-    ev4 = Event("/L2", None, None, "tag1")  # 四参形态
+    ev4 = EventOpts("/L2", None, None, "tag1")  # 四参形态
     check(ev4.m_tag == "tag1" and ev4.m_serviceFunc is None,
-          "Event 四参形态：tag 透传，func 可空")
+          "EventOpts 四参形态：tag 透传，func 可空")
 
-    ev_silent = Event()
-    ev_silent.handle()
-    check(ev_silent.m_response is None,
-          "Event 默认 handle：无 serviceFunc 静默，response 不变")
+    waited = {"flag": False, "result": None}
 
-    waited = {"flag": False}
-
-    def wait_cb():
+    def on_done_cb(result):
         waited["flag"] = True
+        waited["result"] = result
 
-    ev3.m_waitCallback = wait_cb
-    ev3.m_waitCallback()
-    check(waited["flag"], "Event waitCallback：可赋值并执行")
+    ev5 = EventOpts("/L3", None, None, "", on_done_cb)  # 五参形态（on_done 透传）
+    ev5.m_onDone("failed-result")
+    check(waited["flag"] and waited["result"] == "failed-result",
+          "EventOpts onDone：五参透传且可调用（异步完成回调唯一结果出口）")
+
+    def func(msg):
+        return Response(ResStatus.Succeeded, "handled")
 
     msg = EventLoopOpts("/LP", func, String.TYPE_NAME)
     check(msg.m_eventLoopName == "/LP" and msg.m_defaultServiceFunc is func

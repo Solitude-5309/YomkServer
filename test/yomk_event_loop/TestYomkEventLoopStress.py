@@ -30,7 +30,7 @@ from yomk.msgs.event_loop import EventLoopInfo
 from yomk.server import server as server_api
 from yomk.event_loop import event_loop
 from yomk.event_loop.EventLoop import EventLoop  # 白盒测试直用内部类，非公开面
-from yomk.msgs.event_loop import Event  # Event 已迁 msgs 域（闭环 2）
+from yomk.msgs.event_loop import EventOpts  # EventOpts：投递载荷（Event 拆分后仅用户输入）
 
 FAILED = 0
 
@@ -123,7 +123,7 @@ def section_1(n):
 
     t0 = time.perf_counter()
     for _k in range(n):
-        loop.post(Event("st1", None, count_handler(), ""))
+        loop.post(EventOpts("st1", None, count_handler(), ""))
     t1 = time.perf_counter()
     drained = wait_until(
         lambda: len(EXEC_COUNT) == n and "pending:0" in _info_line(loop, "st1", 0), 30.0)
@@ -146,7 +146,7 @@ def section_2(n):
 
     def poster(per_thread):
         for _k in range(per_thread):
-            loop.post(Event("st2", None, count_handler(), ""))
+            loop.post(EventOpts("st2", None, count_handler(), ""))
 
     per_thread = n // 8
     posters = [threading.Thread(target=poster, args=(per_thread,))
@@ -175,13 +175,13 @@ def section_3(n):
     check(loop.start() == 0, "S3 start 返回 0")
 
     # gate 占住 worker：投递速率与消费速率解耦，纯测 post + 无界队列大规模增长
-    check(loop.post(Event("st3", None, gate_handler(), "gate"))
+    check(loop.post(EventOpts("st3", None, gate_handler(), "gate"))
           == 0, "S3 post gate 事件返回 0")
     check(wait_gate_started(2.0), "S3 gate 已占住工作线程")
 
     t0 = time.perf_counter()
     for _k in range(n):
-        loop.post(Event("st3", None, count_handler(), ""))
+        loop.post(EventOpts("st3", None, count_handler(), ""))
     t1 = time.perf_counter()
 
     line = _info_line(loop, "st3", 0)
@@ -212,7 +212,7 @@ def section_4(n):
 
     t0 = time.perf_counter()
     for _k in range(count):
-        loop.post(Event("st4", None, count_handler(), big_tag))
+        loop.post(EventOpts("st4", None, count_handler(), big_tag))
     t1 = time.perf_counter()
     drained = wait_until(
         lambda: len(EXEC_COUNT) == count and "pending:0" in _info_line(loop, "st4", 0), 30.0)

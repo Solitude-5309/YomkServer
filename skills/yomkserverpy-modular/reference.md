@@ -133,9 +133,9 @@ class FuncInfo:                              # 功能函数元信息（函数池
     msg_name: str       # 期望消息类型名（install_func 三参传入值；约定传 msg.TYPE_NAME，内省值即全限定 TYPE_NAME）
     description: str    # 函数说明（使用者自定义，框架透传不解析；内置端点为五章节文本）
 
-class Event:                                 # 事件循环投递包
-    def __init__(self, event_loop_name="", msg=None, func=None, tag="")
-    # 属性：m_eventLoopName, m_msg, m_serviceFunc, m_eventId, m_response, m_waitCallback, m_tag
+class EventOpts:                             # 事件循环投递包（仅用户输入，运行时状态在内部执行单元）
+    def __init__(self, event_loop_name="", msg=None, func=None, tag="", on_done=None)
+    # 属性：m_eventLoopName, m_msg, m_serviceFunc, m_tag, m_onDone
 
 class EventLoopOpts:                         # start 请求报文
     def __init__(self, event_loop_name="", default_service_func=None, msg_name="")
@@ -239,18 +239,18 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | 链 | 终结与返回 |
 |---|---|
 | `event_loop().loop(name).handle_fn(fn).msg_name(m)` | `.start()` → `ResStatus`；`handle_fn` 循环默认处理函数、`msg_name` 期望类型名（内省元数据），均可省略；**同名 start 不重建**：复用既有实例触发启动（停止后续跑），本次累积的 `handle_fn`/`msg_name` **不生效** |
-| `event_loop().loop(name)` | `.stop()` → `ResStatus`（停线程、**保留队列事件**）；`.destroy()` → `ResStatus`（停线程 + 清空队列 + 移出循环表，不可续跑） |
-| `event_loop().msg(msg).loop(name).handle_fn(fn).tag(t)` | `.post()` → `ResStatus`（**仅入队结果，非执行结果**）；`.post_wait()` → `ResStatus`（阻塞至事件执行完成）；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由处理函数自行 `unpack(event.m_msg, Xxx)` / 守卫；`handle_fn`/`tag` 可省略 |
+| `event_loop().loop(name)` | `.stop()` → `ResStatus`（停线程、**保留队列事件**）；`.destroy()` → `ResStatus`（停线程 + 清空队列 + 以 Failed 终结被丢弃事件的 on_done，移出循环表，不可续跑） |
+| `event_loop().msg(msg).loop(name).handle_fn(fn).tag(t)` | `.post()` → `ResStatus`（**仅入队结果，非执行结果**；执行结果经 `.on_done(cb)` 回调恰一次，未注册则丢弃）；`.post_wait()` → `Response`（阻塞至执行完成，**返回值即处理函数的执行结果**，语义同 `request()`；与 `.on_done()` 互斥）；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由处理函数自行 `unpack` / 守卫；`handle_fn`/`tag` 可省略 |
+| `event_loop().msg(m).loop(n).handle_fn(f).tag(t).on_done(cb)` | 仅 `post()` 生效：执行完毕回调恰一次，参数即处理函数返回的 `Response`（异常/丢弃事件同样经其以 `Failed` 终结）；worker 线程执行、不得阻塞、异常框架捕获、捕获对象须弱绑定；与 `post_wait()` 互斥（同设时不发请求返回 `Invalid`） |
 | `event_loop().loop(name).tag_count(n)` / — | `.get_info()` 单循环 `EventLoopInfo`（含队列头 n 条 tag 采样，n 省略 = 3）/ `.list()` 循环名清单 / `.all()` 全量，均 → `Response` |
 
 语义注记：
 
 - 同循环 FIFO 单线程、跨循环并行；随 `server().init()` 内置启动。
-- 事件未带 `handle_fn` 回落循环默认处理函数；两者皆空该事件**静默出队**不执行。
-- 失败契约（`Failed`）：循环不存在 `"event loop '<name>' does not exist"`；已停止（未销毁）投递 `"event loop '<name>' not running, post rejected"`、`post_wait` 同族 `"event loop '<name>' not running, post wait rejected"`。
-- 需要取回执行结果：裸链 `server().url("/YomkEventLoop/post_wait").msg(Event(...)).request()`，`data` 为 `Event` 对象（`m_eventId`/`m_response`）；或经 Context 中转。
-- 工作线程内 `post_wait` 触发死锁自检：直接本线程执行当前事件并返回（诊断 `"EventLoop: <loop名> post wait in worker thread detected deadlock, directly execute current event to resolve deadlock"`）。
-- 服务成员函数作处理函数须 `self.weak_func(...)`。
+- 事件未带 `handle_fn` 回落循环默认处理函数；两者皆空结果为 `Failed` `"event has no handler bound"`（经 on_done 或 post_wait 返回）。
+- 失败契约（`Failed`）：循环不存在 `"event loop '<name>' does not exist"`；已停止（未销毁）投递 `"event loop '<name>' not running, post rejected"`、`post_wait` 同族 `"event loop '<name>' not running, post wait rejected"`；handler 异常 `"event handler threw: <e>"`；销毁丢弃 `"event loop destroyed, pending event discarded"`。
+- 工作线程内 `post_wait` 触发死锁自检：直接本线程执行当前事件并就地返回结果（诊断 `"EventLoop: <loop名> post wait in worker thread detected deadlock, directly execute current event to resolve deadlock"`）。
+- 服务成员函数作处理函数或 on_done 回调须 `self.weak_func(...)`。
 
 ### fn_pool() 域——注册 / 调用 / 内省
 

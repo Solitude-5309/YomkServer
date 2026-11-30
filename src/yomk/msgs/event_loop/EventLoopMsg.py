@@ -6,26 +6,21 @@
 from yomk.msgs.YomkMsg import YomkMsg
 
 
-class Event(YomkMsg):
-    """Event payload posted to a loop.
+class EventOpts(YomkMsg):
+    """Event post payload: user-supplied inputs only.
 
-    事件投递载荷：目标循环、数据、单次处理器与 tag。
+    事件投递载荷：仅用户输入（循环名 / 数据 / 单次处理器 / tag / 可选完成回调）；
+    运行时状态（事件 id、合并后处理器）存放于事件循环内部执行单元，不上 wire。
     """
 
-    def __init__(self, event_loop_name="", msg=None, func=None, tag=""):
-        # 事件数据任意类型；处理器自行决定是否 unpack / 守卫
+    def __init__(self, event_loop_name="", msg=None, func=None, tag="", on_done=None):
+        # 事件数据任意类型；处理器自行决定是否 unpack / 守卫。
+        # on_done 仅为异步 post 的完成回调（可空 = 丢弃结果）；与 post_wait 互斥
         self.m_eventLoopName = event_loop_name
         self.m_msg = msg
         self.m_serviceFunc = func
-        self.m_eventId = 0
-        self.m_response = None
-        self.m_waitCallback = None
         self.m_tag = tag
-
-    def handle(self):
-        if not self.m_serviceFunc:
-            return
-        self.m_response = self.m_serviceFunc(self.m_msg)
+        self.m_onDone = on_done
 
 
 class EventLoopOpts(YomkMsg):

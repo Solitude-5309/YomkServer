@@ -62,8 +62,9 @@ EXPECTED_HEADS = {
         "fn_name", "fn", "msg_name", "description", "msg", "install",
         "uninstall", "call", "list", "get_info", "all"]),
     "event_loop": ("EventLoopBuilder", [
-        "loop", "handle_fn", "msg_name", "msg", "tag", "tag_count", "start",
-        "stop", "post", "post_wait", "destroy", "list", "get_info", "all"]),
+        "loop", "handle_fn", "msg_name", "msg", "tag", "on_done", "tag_count",
+        "start", "stop", "post", "post_wait", "destroy", "list", "get_info",
+        "all"]),
     "log": ("LogBuilder", [
         "tag", "to_sink", "info", "warn", "error", "debug", "trace", "fatal"]),
     "log_mgr": ("LogMgrBuilder", [
@@ -249,7 +250,8 @@ def main():
     ret = event_loop().loop("umb_loop").handle_fn(None).msg_name("").start()
     check(ret == Succeeded, "S7: 无默认 handler start Succeeded")
     ret = event_loop().loop("umb_loop").msg(String("hi")).post_wait()
-    check(ret == Succeeded, "S7: post_wait Succeeded（无 handler 静默出队）")
+    check(ret.status == ResStatus.Failed and ret.msg == "event has no handler bound",
+          "S7: post_wait 无 handler 收 Failed 明确契约（不再静默出队）")
     res = event_loop().list()
     check(res.status == ResStatus.Succeeded and "umb_loop" in (res.data or []),
           f"S7: list 含 umb_loop（实际 {res.data!r}）")

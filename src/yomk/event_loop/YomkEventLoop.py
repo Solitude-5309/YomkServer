@@ -2,7 +2,7 @@ from readerwriterlock import rwlock
 
 from yomk._diag import warn as diag_warn
 from yomk.event_loop.EventLoop import EventLoop
-from yomk.msgs.event_loop import Event, EventLoopInfo, EventLoopInfoList, EventLoopOpts, EventLoopQuery
+from yomk.msgs.event_loop import EventOpts, EventLoopInfo, EventLoopInfoList, EventLoopOpts, EventLoopQuery
 from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.YomkMsg import unpack
@@ -33,8 +33,8 @@ class YomkEventLoop(YomkService):
         self.install_func("/start", self.start, EventLoopOpts.TYPE_NAME,
                           LOOP_START_DESC)
         self.install_func("/stop", self.stop, String.TYPE_NAME, LOOP_STOP_DESC)
-        self.install_func("/post", self.post, Event.TYPE_NAME, LOOP_POST_DESC)
-        self.install_func("/post_wait", self.post_wait, Event.TYPE_NAME,
+        self.install_func("/post", self.post, EventOpts.TYPE_NAME, LOOP_POST_DESC)
+        self.install_func("/post_wait", self.post_wait, EventOpts.TYPE_NAME,
                           LOOP_POST_WAIT_DESC)
         self.install_func("/destroy", self.destroy, String.TYPE_NAME,
                           LOOP_DESTROY_DESC)
@@ -92,7 +92,7 @@ class YomkEventLoop(YomkService):
         return self._not_found(r.msg.value)
 
     def post(self, msg):
-        r = unpack(msg, Event)
+        r = unpack(msg, EventOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
         with self.m_eventLoopMutex.gen_rlock():
@@ -100,7 +100,8 @@ class YomkEventLoop(YomkService):
             if loop is None:
                 return self._not_found(r.msg.m_eventLoopName)
             # 内层返回码映射：0 成功；其余（实际仅 2=循环未运行被拒，
-            # 事件为空不可达）统一 Failed，文案携循环名
+            # 事件为空不可达）统一 Failed，文案携循环名。
+            # 仅表示入队结果；执行结果经 EventOpts.m_onDone 回调恰一次
             rc = loop.post(r.msg)
             if rc != 0:
                 return Response(
@@ -110,22 +111,24 @@ class YomkEventLoop(YomkService):
             return Response(ResStatus.Succeeded, "event loop post success")
 
     def post_wait(self, msg):
-        r = unpack(msg, Event)
+        r = unpack(msg, EventOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
         with self.m_eventLoopMutex.gen_rlock():
             loop = self.m_eventLoop.get(r.msg.m_eventLoopName)
             if loop is None:
                 return self._not_found(r.msg.m_eventLoopName)
-            # 内层返回码映射：0 成功（回传 event 携带执行结果）；其余统一
-            # Failed（未入队未执行，不回传），文案携循环名
-            rc = loop.post_wait(r.msg)
+            # 内层返回码映射：0 成功（处理函数结果已写入 response）；其余统一
+            # Failed（未入队未执行，不回传），文案携循环名。
+            # 处理函数的执行结果原样上送（status/msg/data 均来自 handler
+            # 或框架异常包装/丢弃终结文案，语义同 request）
+            rc, response = loop.post_wait(r.msg)
             if rc != 0:
                 return Response(
                     ResStatus.Failed,
                     "event loop '" + r.msg.m_eventLoopName
                     + "' not running, post wait rejected")
-            return Response(ResStatus.Succeeded, "event loop post wait success", r.msg)
+            return response
 
     def loops(self, msg):
         # 内省：列出全部事件循环名（sorted 字典序，

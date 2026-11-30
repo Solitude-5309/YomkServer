@@ -53,7 +53,7 @@ EXPECTED = {
     "event_loop": [
         "__version__",
         "event_loop", "EventLoopBuilder",
-        "Event",
+        "EventOpts",
     ],
     "log": [
         "__version__",

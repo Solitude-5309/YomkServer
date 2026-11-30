@@ -2,24 +2,21 @@ from typing import Any, Callable, List, Optional
 from yomk.msgs.YomkMsg import YomkMsg
 
 
-class Event(YomkMsg):
+class EventOpts(YomkMsg):
     m_eventLoopName: str
-    m_msg: Optional[YomkMsg]
+    m_msg: Optional[Any]
     m_serviceFunc: Optional[Callable[[Any], Any]]
-    m_eventId: int
-    m_response: Any
-    m_waitCallback: Any
     m_tag: str
+    m_onDone: Optional[Callable[[Any], None]]
 
     def __init__(
         self,
         event_loop_name: str = "",
-        msg: Optional[YomkMsg] = None,
+        msg: Optional[Any] = None,
         func: Optional[Callable[[Any], Any]] = None,
-        tag: str = ""
+        tag: str = "",
+        on_done: Optional[Callable[[Any], None]] = None
     ) -> None: ...
-
-    def handle(self) -> None: ...
 
 
 class EventLoopOpts(YomkMsg):

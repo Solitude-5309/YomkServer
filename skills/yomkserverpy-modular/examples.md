@@ -35,7 +35,13 @@ from boot.MyBoot import MyBoot
 
 server().boot_ptr(MyBoot(["/ConfigService"])).run()
 log().tag("main").info("running, press Enter to exit.")
-input()
+try:
+    input()
+except (EOFError, KeyboardInterrupt):
+    pass  # Ctrl-D/Ctrl-C 同样走优雅关闭（不接住则异常冲垮主线程后依旧挂死）
+# 优雅关闭是生命周期最后一环：不停服则进程退出时解释器先 join 非守护线程
+# （事件循环 worker 永不被 notify），进程挂死——atexit 兜底晚于该 join
+server().shutdown()
 ```
 
 ### boot/MyBoot.py
@@ -410,8 +416,11 @@ class ConfigService(YomkService):
 ```bash
 #!/bin/bash
 # 环境检查脚本
-# 用法: bash check_env.sh
+# 用法: bash check_env.sh（在任意目录执行均可）
 # 检查 YomkServerPy 运行环境（PYTHONPATH 由框架安装环节配置，本脚本只做检查）
+
+# 工程根 = 本脚本所在目录（绝对路径，供结尾启动命令整行复制，不依赖调用方 cwd）
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "== YomkServerPy 环境检查 =="
 
@@ -424,8 +433,8 @@ echo "-- python3: $(python3 --version 2>&1)"
 if python3 -c "import yomk.server" 2>/dev/null; then
     echo "-- yomk 命名空间锚点: yomk.__file__ = $(python3 -c 'import yomk; print(getattr(yomk, "__file__", None))')（None 即 PEP 420 命名空间包正常形态）"
     echo "-- 框架版本: $(python3 -c 'import yomk.server; print(yomk.server.__version__)')"
-    echo "环境检查通过，运行以下命令启动（在本工程根目录）："
-    echo "    python3 main.py"
+    echo "环境检查通过，复制以下整行启动工程（在任意目录均可执行）："
+    echo "    python3 ${PROJECT_ROOT}/main.py"
 else
     echo "错误: 无法导入 yomk.server（PYTHONPATH 未指向 YomkServerPy 安装路径下的 site-packages）"
     echo "提示: 确认框架已安装；若 YOMK_PREFIX_PATH 已配置，检查 PYTHONPATH 是否包含:"
@@ -690,12 +699,16 @@ event_loop().msg(String("task_1")).loop("worker_loop").tag("billing").post()
 (event_loop().msg(String("task_2")).loop("worker_loop")
     .handle_fn(lambda msg: Response(ResStatus.Succeeded, "ad-hoc done")).post_wait())
 
-# 取回执行结果：链式 post_wait 终结仅收敛三态，需要 Event 回包时用裸链
-resp = (server().url("/YomkEventLoop/post_wait")
-        .msg(Event("worker_loop", String("task_3"), task_handler, "tag3")).request())
+# 异步取结果：on_done 回调恰一次，参数即处理函数返回的 Response（worker 线程执行，
+# 只做轻量处理；与 post_wait 互斥）
+(event_loop().msg(String("task_3")).loop("worker_loop")
+    .on_done(lambda r: log().tag("worker").info("async result: ", r.msg)).post())
+
+# 同步取结果：post_wait 返回值即处理函数的执行结果（语义同 request，无包装层）
+resp = (event_loop().msg(String("task_4")).loop("worker_loop")
+        .handle_fn(task_handler).post_wait())
 if resp.status == ResStatus.Succeeded:
-    ev = resp.data                       # Event 对象：m_eventId / m_response 携带处理响应
-    log().info("event result: ", ev.m_response.msg)
+    log().info("event result: ", resp.msg)
 
 # 内省：单循环状态 + 队列头 n 条 tag 采样（EventLoopInfo：loop_name/running/pending/has_default_func/msg_name/next_tags）
 event_loop().loop("worker_loop").tag_count(5).get_info()
@@ -704,14 +717,14 @@ event_loop().list()              # 全部循环名
 # 停止：停线程但保留队列事件 → 再次 start() 续跑（仅续跑停止前已在队列中的事件）；期间投递被拒（契约 Failed）：
 # "event loop '<名>' does not exist"（循环不存在）；"event loop '<名>' not running, post rejected" / "post wait rejected"（已停止）
 event_loop().loop("worker_loop").stop()
-event_loop().msg(String("task_4")).loop("worker_loop").post()   # Failed "event loop '<名>' not running, post rejected"——被拒不入队
+event_loop().msg(String("task_5")).loop("worker_loop").post()   # Failed "event loop '<名>' not running, post rejected"——被拒不入队
 event_loop().loop("worker_loop").start()                # 续跑停止前的存量事件；task_4 不会补跑，如需执行须 start() 后重新 post
 
 # 销毁：停线程 + 清空队列 + 移出循环表，不可续跑
 event_loop().loop("worker_loop").destroy()
 ```
 
-注：投递终结返回的三态**仅表示入队/完成标记，非执行结果**；事件未带 handler 时回落默认处理函数，两者皆空静默出队；工作线程内调用 `post_wait` 触发死锁自检（本线程直接执行该事件，诊断 `"EventLoop: <loop名> post wait in worker thread detected deadlock, directly execute current event to resolve deadlock"`）；服务成员函数作处理函数须 `self.weak_func(...)`。
+注：`post()` 三态仅表示入队结果，执行结果经 `.on_done(cb)` 回调恰一次（未注册则丢弃；handler 异常/销毁丢弃同样经其以 Failed 终结）；`post_wait()` 返回值即处理函数的执行结果（语义同 request）；事件未带 handler 回落默认处理函数，两者皆空结果为 Failed "event has no handler bound"；工作线程内调用 `post_wait` 触发死锁自检（本线程直接执行该事件就地返回，诊断 `"EventLoop: <loop名> post wait in worker thread detected deadlock, directly execute current event to resolve deadlock"`）；服务成员函数作处理函数或 on_done 回调须 `self.weak_func(...)`。
 
 ---
 
