@@ -29,7 +29,7 @@ class SrvInfoBuilder:
         all()                              # 全部服务及其函数
 
         四个终结均返回 Response，data 为裸 list 或单条元信息；
-        服务不存在时 functions() 返回空表，get_info() 返回 No。
+        服务不存在时 functions() 返回空表，get_info() 返回 Failed。
     """
 
     def __init__(self):
@@ -47,7 +47,7 @@ class SrvInfoBuilder:
     def services(self):
         """Return all registered service names as a plain list.
 
-        返回全部已注册服务名（裸 list）；服务器已销毁返回 No，类型不符返回 No。
+        返回全部已注册服务名（裸 list）；未初始化或已销毁返回 Invalid，类型不符返回 Failed。
         """
         res = _facade.api_request(SRV_SERVICES, None)
         if res.status == ResStatus.Succeeded:
@@ -60,7 +60,7 @@ class SrvInfoBuilder:
     def functions(self):
         """Return the function list of the accumulated service.
 
-        返回累积服务的函数清单（裸 list）；服务不存在返回空表，类型不符返回 No。
+        返回累积服务的函数清单（裸 list）；服务不存在返回空表，类型不符返回 Failed。
         """
         res = _facade.api_request(SRV_FUNCTIONS, String(self._srv_name))
         if res.status == ResStatus.Succeeded:
@@ -73,14 +73,14 @@ class SrvInfoBuilder:
     def get_info(self):
         """Return introspection metadata of the accumulated function URL.
 
-        返回累积函数 URL 的元信息；服务或函数不存在返回 No。
+        返回累积函数 URL 的元信息；服务或函数不存在返回 Failed。
         """
         return _facade.api_request(SRV_FUNCTION, String(self._fn_url))
 
     def all(self):
         """Return all services with their functions as a plain list.
 
-        返回全部服务及其函数的内省快照（裸 list）；服务器已销毁返回 No，类型不符返回 No。
+        返回全部服务及其函数的内省快照（裸 list）；未初始化或已销毁返回 Invalid，类型不符返回 Failed。
         """
         res = _facade.api_request(SRV_ALL, None)
         if res.status == ResStatus.Succeeded:

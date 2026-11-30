@@ -5,6 +5,8 @@ _U = TypeVar("_U")
 
 
 class YomkMsg:
+    # 抽象基类：直接构造 YomkMsg() 运行期 TypeError（对齐 C++ 纯虚基类），
+    # 桩语言无法表达 abstract，仅作基类使用
     TYPE_NAME: ClassVar[str]
 
     def __init__(self) -> None: ...
@@ -13,6 +15,8 @@ class YomkMsg:
 class UnpackResult(Generic[_U]):
     msg: Optional[_U]
     error: str
+
+    def __init__(self, msg: Optional[_U], error: str) -> None: ...
 
     def __bool__(self) -> bool: ...
 

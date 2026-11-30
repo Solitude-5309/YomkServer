@@ -81,7 +81,7 @@ class EventLoopBuilder:
     def stop(self):
         """Stop the loop thread; queued events are kept.
 
-        停止循环线程，队列保留，返回三态 ResStatus；循环不存在返回 No。
+        停止循环线程，队列保留，返回三态 ResStatus；循环不存在返回 Failed。
         """
         return _facade.chain_status(
             _facade.api_request(LOOP_STOP, String(self._name)))
@@ -89,7 +89,7 @@ class EventLoopBuilder:
     def post(self):
         """Enqueue an event asynchronously and return immediately.
 
-        异步投递事件并立即返回入队三态；循环未运行或不存在返回 No。
+        异步投递事件并立即返回入队三态；循环未运行或不存在返回 Failed。
         """
         return _facade.chain_status(_facade.api_request(
             LOOP_POST,
@@ -98,7 +98,7 @@ class EventLoopBuilder:
     def post_wait(self):
         """Enqueue an event and block until it has been executed.
 
-        同步投递事件，阻塞至执行完成并返回三态；循环未运行或不存在返回 No。
+        同步投递事件，阻塞至执行完成并返回三态；循环未运行或不存在返回 Failed。
         """
         return _facade.chain_status(_facade.api_request(
             LOOP_POST_WAIT,
@@ -115,7 +115,7 @@ class EventLoopBuilder:
     def list(self):
         """Return all loop names as a plain list.
 
-        返回全部循环名（裸 list）；未初始化返回 Invalid，类型不符返回 No。
+        返回全部循环名（裸 list）；未初始化返回 Invalid，类型不符返回 Failed。
         """
         res = _facade.api_request(LOOP_LOOPS, None)
         if res.status == ResStatus.Succeeded:
@@ -128,7 +128,7 @@ class EventLoopBuilder:
     def get_info(self):
         """Return introspection metadata of the target loop.
 
-        返回指定循环的内省元信息；循环不存在返回 No。
+        返回指定循环的内省元信息；循环不存在返回 Failed。
         """
         return _facade.api_request(
             LOOP_LOOP, EventLoopQuery(self._name, self._tag_count))
@@ -136,7 +136,7 @@ class EventLoopBuilder:
     def all(self):
         """Return introspection metadata of all loops as a plain list.
 
-        返回全部循环的内省元信息（裸 list）；未初始化返回 Invalid，类型不符返回 No。
+        返回全部循环的内省元信息（裸 list）；未初始化返回 Invalid，类型不符返回 Failed。
         """
         res = _facade.api_request(LOOP_ALL, None)
         if res.status == ResStatus.Succeeded:

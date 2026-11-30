@@ -74,7 +74,8 @@ class YomkServer:
     def new_service(self, srv_cls, srv_name=""):
         """Instantiate and register a service of the given class.
 
-        创建并注册指定类型的服务，返回 0 成功 / -1 失败。
+        创建并注册指定类型的服务，返回 0 成功 / -1 失败；
+        构造函数抛异常时异常直接外泄（0/-1 契约只覆盖注册与 init 阶段）。
         """
         srv = srv_cls(self)
         if srv_name:
@@ -194,7 +195,7 @@ class YomkServer:
     def request(self, url, msg=None):
         """Route a request to the target service.
 
-        按 URL 路由到目标服务；解析失败或服务不存在返回 No。
+        按 URL 路由到目标服务；解析失败或服务不存在返回 Failed。
         载荷为任意对象（默认 None），是否需要强类型由端点自行守卫。
         """
         srv_name, func_name, err_msg = self._parse_request_url(url)

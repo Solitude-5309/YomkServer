@@ -24,9 +24,9 @@ class YomkService:
     服务基类：函数注册、调用与跨服务请求。
 
     Note:
-        The server is held weakly; after server destruction requests return No
+        The server is held weakly; after server destruction requests return Failed
         and weak-bound callbacks are discarded by their declared contract.
-        弱引用持有 server；销毁后请求返回 No，弱绑定回调按 discard 声明丢弃。
+        弱引用持有 server；销毁后请求返回 Failed，弱绑定回调按 discard 声明丢弃。
     """
 
     def __init__(self, server: "YomkServer"):
@@ -84,7 +84,7 @@ class YomkService:
 
         Args:
             func: Plain function, closure or bound method. 普通函数、闭包或绑定方法。
-            discard: Result returned after discard: "response" (No response),
+            discard: Result returned after discard: "response" (Failed "service has been deleted or unregistered, callback ignored."),
                 "check" (eAccept) or "none" (None); None lets the consuming slot
                 fill its default.
                 丢弃时的契约返回值；None 由消费槽位按 API 形态填充缺省。
@@ -204,7 +204,7 @@ class YomkService:
     def request(self, url, msg=None):
         """Send a request through the owning server.
 
-        经所属 server 发起请求；服务无 server 或 server 已销毁返回 No。
+        经所属 server 发起请求；服务无 server 或 server 已销毁返回 Failed。
         载荷为任意对象（默认 None），是否需要强类型由端点自行守卫。
         """
         if self._server_ref is None:

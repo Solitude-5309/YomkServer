@@ -110,7 +110,8 @@ class ContextGroup:
             return 5, detail
 
         # 本次提交的键值快照：checker 校验与 monitor 通知统一回传该临时对象
-        data = Context(key, value)
+        # group 携带本组真实组名（自定义组下不再误报 main）
+        data = Context(key, value, self.m_name)
 
         with self.m_contextsMutex.gen_wlock():
             entry = self.m_contexts.get(key)

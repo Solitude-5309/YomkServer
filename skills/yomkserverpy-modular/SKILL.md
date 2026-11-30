@@ -67,14 +67,14 @@ TemplateProject/
 2. `MyBoot.start()`：服务创建器映射表（lambda 惰性创建 `XxxService(server().instance())`）+ `srv_names` 按需启动，`server().srv(cls, name).create()` 失败返回 -1
 3. `MyBoot.after()`：请求链一律引用 URL 常量（`interfaces/ConfigServiceUrl.py`）——调用 `/load` 加载配置，随后请求 `/get`（name、description）与 `/version`（工程版本号）并输出；末尾四段极简演示内省消费（`srv_info().functions()`）/异步请求（`async_(cb)`）/EventLoop（post）/FunctionPool（call），各带一行注释
 4. 消息类继承 `YomkMsg`（`TYPE_NAME` 自动生成），集中定义在 `interfaces/ProjectMsg.py`；URL/内省描述常量集中在 `interfaces/ConfigServiceUrl.py`（URL 在前、DESC 在后按序对应）；业务载荷推荐用消息实例承载，强类型需求由接收端自行 `unpack` / 守卫
-5. 运行方式：`bash check_env.sh` 检查环境（PYTHONPATH 由框架安装环节配置）→ `python main.py`
+5. 运行方式：`bash check_env.sh` 检查环境（PYTHONPATH 由框架安装环节配置）→ `python3 main.py`
 6. **版本号传递**：工程版本在 `typedefine/TypeDefine.py` 定义 `APP_VERSION` 常量（单一来源：本文件），由 `ConfigService` 的 `/version` 接口返回（不放 config.json），`MyBoot.after()` 请求该接口并输出版本号
 
 ### 生成规则
 
 - **优先复制模板**：本 skill 所在 `skills/` 目录的上层即 YomkServerPy 仓库根；若其下存在 `template/project/` 目录，**优先整体复制并替换 `TemplateProject` 占位符**——与模板零漂移且省时；目录不存在时按 [examples.md](examples.md) 示例0 逐文件生成
 - 将 `TemplateProject` 替换为用户指定名称
-- 所有文件必须完整生成，确保 `python main.py` 可直接运行
+- 所有文件必须完整生成，确保 `python3 main.py` 可直接运行
 
 ## 任务二：扩展业务服务
 
@@ -191,7 +191,7 @@ srv_info().all()                                   # 全量拓扑（ServerServic
 ```
 ExtensionName/                        // 扩展仓库根（域名 extension → 用户指定名）
 ├── src/yomk/
-│   ├── msg/<域>/             // 消息子包（并入框架 yomk.msgs 命名空间段）
+│   ├── msgs/<域>/            // 消息子包（并入框架 yomk.msgs 命名空间段）
 │   │   ├── __init__.py       //   re-export 扩展消息类
 │   │   ├── ExtensionMsg.py   //   消息类型定义（ExtEchoReq/ExtEchoRsp）
 │   │   └── py.typed
@@ -309,7 +309,7 @@ class MyService(YomkService):
 
 工程生成后按下述口径自证：
 
-1. **运行验证**：工程目录 `bash check_env.sh`（环境/依赖就绪）→ `python main.py`；观察六级别日志行与业务请求响应输出，进程退出无未捕获异常
+1. **运行验证**：工程目录 `bash check_env.sh`（环境/依赖就绪）→ `python3 main.py`；观察六级别日志行与业务请求响应输出，进程退出无未捕获异常
 2. **测试约定**：工程 `test/` 内为独立可执行脚本，逐用例输出 `[PASS]/[FAIL]` 与 `Test Summary`，存在失败时退出码为 1；驱动侧 `print`，服务体内走日志通道
 3. **框架全量回归**（改动框架源码后）：仓库根 `./build_ubuntu.sh` 构建 → `./test/run_tests.sh` 全量用例全绿
 4. **静态检查**（改动框架源码后）：仓库根 `bash test/run_static_checks.sh`——ruff（E4/E7/E9/F 规则集，零告警）+ mypy（零告警）双门禁，输出 `[PASS]` 与日志目录

@@ -77,14 +77,14 @@ class FnPoolBuilder:
     def call(self):
         """Call the registered function synchronously.
 
-        阻塞调用已注册函数，返回携带函数返回值的 Response；函数不存在返回 No。
+        阻塞调用已注册函数，返回携带函数返回值的 Response；函数不存在返回 Failed。
         """
         return _facade.api_request(FP_CALL, CallFunction(self._name, self._msg))
 
     def list(self):
         """Return all registered function names as a plain list.
 
-        返回全部已注册函数名（裸 list）；未初始化返回 Invalid，类型不符返回 No。
+        返回全部已注册函数名（裸 list）；未初始化返回 Invalid，类型不符返回 Failed。
         """
         res = _facade.api_request(FP_NAMES, None)
         if res.status == ResStatus.Succeeded:
@@ -97,14 +97,14 @@ class FnPoolBuilder:
     def get_info(self):
         """Return introspection metadata of the target function.
 
-        返回指定函数的内省元信息；函数不存在返回 No。
+        返回指定函数的内省元信息；函数不存在返回 Failed。
         """
         return _facade.api_request(FP_NAME, String(self._name))
 
     def all(self):
         """Return introspection metadata of all functions as a plain list.
 
-        返回全部已注册函数的内省元信息（裸 list）；未初始化返回 Invalid，类型不符返回 No。
+        返回全部已注册函数的内省元信息（裸 list）；未初始化返回 Invalid，类型不符返回 Failed。
         """
         res = _facade.api_request(FP_ALL, None)
         if res.status == ResStatus.Succeeded:

@@ -137,7 +137,7 @@ class Event:                                 # 事件循环投递包
     def __init__(self, event_loop_name="", msg=None, func=None, tag="")
     # 属性：m_eventLoopName, m_msg, m_serviceFunc, m_eventId, m_response, m_waitCallback, m_tag
 
-class EventLoopPkg:                          # start 请求报文
+class EventLoopOpts:                         # start 请求报文
     def __init__(self, event_loop_name="", default_service_func=None, msg_name="")
 
 class EventLoopInfo:                         # /YomkEventLoop/loop 单查与 /all 元素
