@@ -26,8 +26,8 @@ class YomkEventLoop(YomkService):
     def __init__(self, server):
         super().__init__(server)
         self.set_name("/YomkEventLoop")
-        self.m_eventLoop = {}
-        self.m_eventLoopMutex = rwlock.RWLockFair()
+        self._event_loop = {}
+        self._event_loop_mutex = rwlock.RWLockFair()
 
     def init(self):
         self.install_func("/start", self.start, EventLoopOpts.TYPE_NAME,
@@ -57,25 +57,25 @@ class YomkEventLoop(YomkService):
         if not r:
             return Response(ResStatus.Failed, r.error)
         # 空名是合法 map 键
-        with self.m_eventLoopMutex.gen_wlock():
-            if r.msg.m_eventLoopName in self.m_eventLoop:
+        with self._event_loop_mutex.gen_wlock():
+            if r.msg.m_eventLoopName in self._event_loop:
                 # 已存在仅重启，不重设默认函数
-                self.m_eventLoop[r.msg.m_eventLoopName].start()
+                self._event_loop[r.msg.m_eventLoopName].start()
                 return Response(ResStatus.Succeeded, "event loop start success")
             event_loop = EventLoop()
             event_loop.set_default_service_func(
                 r.msg.m_defaultServiceFunc, r.msg.m_msgName)
             event_loop.start()
-            self.m_eventLoop[r.msg.m_eventLoopName] = event_loop
+            self._event_loop[r.msg.m_eventLoopName] = event_loop
             return Response(ResStatus.Succeeded, "event loop start success")
 
     def stop(self, msg):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
-        with self.m_eventLoopMutex.gen_rlock():
-            if r.msg.value in self.m_eventLoop:
-                self.m_eventLoop[r.msg.value].stop()
+        with self._event_loop_mutex.gen_rlock():
+            if r.msg.value in self._event_loop:
+                self._event_loop[r.msg.value].stop()
                 return Response(ResStatus.Succeeded, "event loop stop success")
         return self._not_found(r.msg.value)
 
@@ -83,11 +83,11 @@ class YomkEventLoop(YomkService):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
-        with self.m_eventLoopMutex.gen_wlock():
-            if r.msg.value in self.m_eventLoop:
+        with self._event_loop_mutex.gen_wlock():
+            if r.msg.value in self._event_loop:
                 # 调底层 destroy（stop+清队列+释放等待者）后出表
-                self.m_eventLoop[r.msg.value].destroy()
-                del self.m_eventLoop[r.msg.value]
+                self._event_loop[r.msg.value].destroy()
+                del self._event_loop[r.msg.value]
                 return Response(ResStatus.Succeeded, "event loop destroy success")
         return self._not_found(r.msg.value)
 
@@ -95,8 +95,8 @@ class YomkEventLoop(YomkService):
         r = unpack(msg, EventOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
-        with self.m_eventLoopMutex.gen_rlock():
-            loop = self.m_eventLoop.get(r.msg.m_eventLoopName)
+        with self._event_loop_mutex.gen_rlock():
+            loop = self._event_loop.get(r.msg.m_eventLoopName)
             if loop is None:
                 return self._not_found(r.msg.m_eventLoopName)
             # 内层返回码映射：0 成功；其余（实际仅 2=循环未运行被拒，
@@ -114,8 +114,8 @@ class YomkEventLoop(YomkService):
         r = unpack(msg, EventOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
-        with self.m_eventLoopMutex.gen_rlock():
-            loop = self.m_eventLoop.get(r.msg.m_eventLoopName)
+        with self._event_loop_mutex.gen_rlock():
+            loop = self._event_loop.get(r.msg.m_eventLoopName)
             if loop is None:
                 return self._not_found(r.msg.m_eventLoopName)
             # 内层返回码映射：0 成功（处理函数结果已写入 response）；其余统一
@@ -133,8 +133,8 @@ class YomkEventLoop(YomkService):
     def loops(self, msg):
         # 内省：列出全部事件循环名（sorted 字典序，
         # 同 FunctionPool names / Context keys 内省先例）
-        with self.m_eventLoopMutex.gen_rlock():
-            loop_names = sorted(self.m_eventLoop.keys())
+        with self._event_loop_mutex.gen_rlock():
+            loop_names = sorted(self._event_loop.keys())
         return Response(ResStatus.Succeeded, "ok", StringArray(loop_names))
 
     def loop_info(self, msg):
@@ -150,8 +150,8 @@ class YomkEventLoop(YomkService):
                 and 0 <= r.msg.m_tagCount <= 2 ** 64 - 1:
             tag_count = r.msg.m_tagCount
 
-        with self.m_eventLoopMutex.gen_rlock():
-            event_loop = self.m_eventLoop.get(loop_name)
+        with self._event_loop_mutex.gen_rlock():
+            event_loop = self._event_loop.get(loop_name)
         if event_loop is None:
             return self._not_found(loop_name)
 
@@ -163,9 +163,9 @@ class YomkEventLoop(YomkService):
     def list_all(self, msg):
         # 内省：全部事件循环元信息，锁内拷贝快照、锁外逐循环取结构化快照
         # （msg 恒 "ok"，数据走 data；next_tags 取 3 条与单查缺省一致）
-        with self.m_eventLoopMutex.gen_rlock():
+        with self._event_loop_mutex.gen_rlock():
             # key 取名序：sorted 字典序（同 loops() 先例）
-            pairs = sorted(self.m_eventLoop.items(), key=lambda kv: kv[0])
+            pairs = sorted(self._event_loop.items(), key=lambda kv: kv[0])
         infos = []
         for name, loop in pairs:
             info = EventLoopInfo(name)
@@ -176,8 +176,8 @@ class YomkEventLoop(YomkService):
     def deinit(self):
         # 收尾残留 loop：写锁内快照并清表，锁外逐个 destroy
         # （stop+清队列+释放等待者）；锁外清理模式与 shutdown 先例一致
-        with self.m_eventLoopMutex.gen_wlock():
-            loops = list(self.m_eventLoop.values())
-            self.m_eventLoop.clear()
+        with self._event_loop_mutex.gen_wlock():
+            loops = list(self._event_loop.values())
+            self._event_loop.clear()
         for loop in loops:
             loop.destroy()

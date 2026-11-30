@@ -5,8 +5,8 @@ from yomk.server import YomkService
 
 
 class YomkFunctionPool(YomkService):
-    m_functions: Dict[str, Any]
-    m_functionsMutex: Any
+    _functions: Dict[str, Any]
+    _functions_mutex: Any
 
     def __init__(self, server: Any) -> None: ...
     def init(self) -> None: ...

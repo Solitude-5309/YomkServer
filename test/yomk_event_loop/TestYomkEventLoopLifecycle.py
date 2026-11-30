@@ -268,7 +268,7 @@ def section_5():
     check(len(order) == 1 and order[-1] == "pw1", "postWait 返回即事件已执行（同步性）")
     check(resp is not None and resp.status == ResStatus.Succeeded
           and resp.msg == "counted: pw1", "postWait 返回处理函数结果（原样透传）")
-    check(loop.m_event_id > 1, "postWait 事件已赋递增 eventId（白盒观测内部赋号）")
+    check(loop._event_id > 1, "postWait 事件已赋递增 eventId（白盒观测内部赋号）")
     check("pending:0" in line_of(loop, "wb"), "postWait 完成后 pending:0")
 
     # 异常路径：null 事件

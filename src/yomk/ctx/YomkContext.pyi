@@ -6,9 +6,9 @@ from yomk.server import YomkService
 
 
 class YomkContext(YomkService):
-    m_main: ContextGroup
-    m_customGroup: Dict[str, ContextGroup]
-    m_customGroupMutex: Any
+    _main: ContextGroup
+    _custom_group: Dict[str, ContextGroup]
+    _custom_group_mutex: Any
 
     def __init__(self, server: Any) -> None: ...
     def init(self) -> None: ...

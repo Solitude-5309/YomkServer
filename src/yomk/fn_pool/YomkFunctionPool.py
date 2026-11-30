@@ -20,8 +20,8 @@ class YomkFunctionPool(YomkService):
     def __init__(self, server):
         super().__init__(server)
         self.set_name("/YomkFunctionPool")
-        self.m_functions = {}     # {name: Function}（func+msg_name 同存）
-        self.m_functionsMutex = rwlock.RWLockFair()
+        self._functions = {}     # {name: Function}（func+msg_name 同存）
+        self._functions_mutex = rwlock.RWLockFair()
 
     def init(self):
         # URL 装配顺序/register /unregister /call /names /name /all
@@ -48,17 +48,17 @@ class YomkFunctionPool(YomkService):
         if not r.msg.name or not r.msg.func:
             return Response(ResStatus.Invalid, "funcName or func is empty")
 
-        with self.m_functionsMutex.gen_wlock():
-            if r.msg.name in self.m_functions:
+        with self._functions_mutex.gen_wlock():
+            if r.msg.name in self._functions:
                 # 重复名=热替换语义：整对象替换覆盖 func、msg_name、description
                 # 三字段（未在替换对象上声明的元数据即被清除）；WARN 可见 + 同串
                 # Response.msg，误覆盖默认不静默。
                 msg = ("function '" + r.msg.name +
                        "' already exists, hot-swap to current function")
                 diag_warn(msg)
-                self.m_functions[r.msg.name] = r.msg
+                self._functions[r.msg.name] = r.msg
                 return Response(ResStatus.Succeeded, msg)
-            self.m_functions[r.msg.name] = r.msg
+            self._functions[r.msg.name] = r.msg
 
         return Response(ResStatus.Succeeded, "register function success")
 
@@ -72,14 +72,14 @@ class YomkFunctionPool(YomkService):
         if not func_name:
             return Response(ResStatus.Invalid, "funcName is empty")
 
-        with self.m_functionsMutex.gen_wlock():
-            if func_name not in self.m_functions:
+        with self._functions_mutex.gen_wlock():
+            if func_name not in self._functions:
                 # 名字有效但未注册:ResStatus::Failed(与 funcInfo/Context/EventLoop 的
                 # not-found 惯例一致;ResStatus::Invalid 仅用于参数无效)
                 return Response(
                     ResStatus.Failed,
                     "function '" + func_name + "' is not registered")
-            del self.m_functions[func_name]
+            del self._functions[func_name]
 
         return Response(ResStatus.Succeeded, "unregister function success")
 
@@ -91,8 +91,8 @@ class YomkFunctionPool(YomkService):
         if not r.msg.name:
             return Response(ResStatus.Invalid, "funcName is empty")
 
-        with self.m_functionsMutex.gen_rlock():
-            entry = self.m_functions.get(r.msg.name)
+        with self._functions_mutex.gen_rlock():
+            entry = self._functions.get(r.msg.name)
             if entry is None:
                 # 未注册同 unregister:ResStatus::Failed(not-found 框架惯例)
                 return Response(
@@ -104,8 +104,8 @@ class YomkFunctionPool(YomkService):
 
     def funcNames(self, msg):
         # 内省：列出全部注册函数名（读锁内排序，:map 字典序）
-        with self.m_functionsMutex.gen_rlock():
-            names = sorted(self.m_functions)
+        with self._functions_mutex.gen_rlock():
+            names = sorted(self._functions)
         return Response(ResStatus.Succeeded, "ok", StringArray(names))
 
     def funcInfo(self, func_name):
@@ -117,8 +117,8 @@ class YomkFunctionPool(YomkService):
         if not func_name:
             return Response(ResStatus.Invalid, "funcName is empty")
 
-        with self.m_functionsMutex.gen_rlock():
-            entry = self.m_functions.get(func_name)
+        with self._functions_mutex.gen_rlock():
+            entry = self._functions.get(func_name)
             if entry is None:
                 return Response(
                     ResStatus.Failed,
@@ -131,7 +131,7 @@ class YomkFunctionPool(YomkService):
     def listAll(self, msg):
         # 内省：全量函数元信息，读锁内构造结构化快照列表
         # （msg 恒 "ok"，数据走 data；函数总数由列表长度承载）
-        with self.m_functionsMutex.gen_rlock():
+        with self._functions_mutex.gen_rlock():
             infos = [FuncInfo(name, entry.msg_name, entry.description)
-                     for name, entry in sorted(self.m_functions.items())]
+                     for name, entry in sorted(self._functions.items())]
         return Response(ResStatus.Succeeded, "ok", FuncInfoList(infos))

@@ -1,11 +1,11 @@
 class ConsoleLogger:
-    m_name: str
-    m_showTraceLog: bool
-    m_showDebugLog: bool
-    m_showInfoLog: bool
-    m_showWarnLog: bool
-    m_showErrorLog: bool
-    m_showFatalLog: bool
+    _name: str
+    _show_trace_log: bool
+    _show_debug_log: bool
+    _show_info_log: bool
+    _show_warn_log: bool
+    _show_error_log: bool
+    _show_fatal_log: bool
 
     def __init__(self) -> None: ...
     def get_name(self) -> str: ...

@@ -12,7 +12,7 @@ class YomkService:
     functions: Dict[str, Callable[[Any], Response]]
     function_infos: Dict[str, FuncInfo]
     registered: bool
-    m_deleted: bool
+    _deleted: bool
     rwlock_functions: Any
 
     def __init__(self, server: Any) -> None: ...

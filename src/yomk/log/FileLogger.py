@@ -10,17 +10,17 @@ from yomk.msgs.log import Log
 class FileLogger:
     # 文件日志器：log 入内存缓冲，write 追加落盘；逐器门控关断的级别在入口丢弃
     def __init__(self):
-        self.m_name = "main"
-        self.m_dir = ""
+        self._name = "main"
+        self._dir = ""
         # 逐器门控：与文件全局主闸取 AND，默认全开
-        self.m_showTraceLog = True
-        self.m_showDebugLog = True
-        self.m_showInfoLog = True
-        self.m_showWarnLog = True
-        self.m_showErrorLog = True
-        self.m_showFatalLog = True
-        self.m_logBuffer = ""
-        self.m_logBufferMutex = threading.Lock()
+        self._show_trace_log = True
+        self._show_debug_log = True
+        self._show_info_log = True
+        self._show_warn_log = True
+        self._show_error_log = True
+        self._show_fatal_log = True
+        self._log_buffer = ""
+        self._log_buffer_mutex = threading.Lock()
 
     def __del__(self):
         # 析构兜底：缓冲未落盘内容不丢；
@@ -31,54 +31,54 @@ class FileLogger:
             pass
 
     def get_name(self):
-        return self.m_name
+        return self._name
 
     def set_name(self, name):
-        self.m_name = name
+        self._name = name
 
     def get_dir(self):
-        return self.m_dir
+        return self._dir
 
     def set_dir(self, dir):
-        self.m_dir = dir
+        self._dir = dir
 
     def set_level_on(self, log_level, on):
         # 按器级别门控：关断的级别在 log() 入口直接丢弃；unknown 级别按 Info 门控
         if log_level == Log.eTrace:
-            self.m_showTraceLog = on
+            self._show_trace_log = on
         elif log_level == Log.eDebug:
-            self.m_showDebugLog = on
+            self._show_debug_log = on
         elif log_level == Log.eInfo:
-            self.m_showInfoLog = on
+            self._show_info_log = on
         elif log_level == Log.eWarn:
-            self.m_showWarnLog = on
+            self._show_warn_log = on
         elif log_level == Log.eError:
-            self.m_showErrorLog = on
+            self._show_error_log = on
         elif log_level == Log.eFatal:
-            self.m_showFatalLog = on
+            self._show_fatal_log = on
         else:
             # unknown 级别按 Info 门控（与 log() 降级语义一致）
-            self.m_showInfoLog = on
+            self._show_info_log = on
 
     def is_level_on(self, log_level):
         # 反查级别门控状态；unknown 级别返回 Info 门控值
         if log_level == Log.eTrace:
-            return self.m_showTraceLog
+            return self._show_trace_log
         elif log_level == Log.eDebug:
-            return self.m_showDebugLog
+            return self._show_debug_log
         elif log_level == Log.eInfo:
-            return self.m_showInfoLog
+            return self._show_info_log
         elif log_level == Log.eWarn:
-            return self.m_showWarnLog
+            return self._show_warn_log
         elif log_level == Log.eError:
-            return self.m_showErrorLog
+            return self._show_error_log
         elif log_level == Log.eFatal:
-            return self.m_showFatalLog
+            return self._show_fatal_log
         else:
-            return self.m_showInfoLog
+            return self._show_info_log
 
     def init(self):
-        log_file_path = self.m_dir + "/" + self.m_name + ".log"
+        log_file_path = self._dir + "/" + self._name + ".log"
         dir_path = os.path.dirname(log_file_path)
         try:
             if dir_path and not os.path.exists(dir_path):
@@ -99,25 +99,25 @@ class FileLogger:
     def log(self, log_level, tag, log_msg):
         # 门控在缓冲锁外判定：关断级别不入缓冲；unknown 级别按 Info 处理
         if log_level == Log.eTrace:
-            if not self.m_showTraceLog:
+            if not self._show_trace_log:
                 return
         elif log_level == Log.eDebug:
-            if not self.m_showDebugLog:
+            if not self._show_debug_log:
                 return
         elif log_level == Log.eInfo:
-            if not self.m_showInfoLog:
+            if not self._show_info_log:
                 return
         elif log_level == Log.eWarn:
-            if not self.m_showWarnLog:
+            if not self._show_warn_log:
                 return
         elif log_level == Log.eError:
-            if not self.m_showErrorLog:
+            if not self._show_error_log:
                 return
         elif log_level == Log.eFatal:
-            if not self.m_showFatalLog:
+            if not self._show_fatal_log:
                 return
         else:
-            if not self.m_showInfoLog:
+            if not self._show_info_log:
                 return
 
         time_str = _yomk_log_local_time_formatted()
@@ -125,7 +125,7 @@ class FileLogger:
         # tag 由日志器统一拼接：空 tag 不加前缀
         tag_prefix = ("[" + tag + "] ") if tag else ""
 
-        with self.m_logBufferMutex:
+        with self._log_buffer_mutex:
             if log_level == Log.eTrace:
                 self._append_line(time_str, tag_prefix, log_msg, " [TRACE] ")
             elif log_level == Log.eDebug:
@@ -145,18 +145,18 @@ class FileLogger:
 
     def _append_line(self, time_str, tag_prefix, log_msg, level_tag):
         # 缓冲行格式时间戳 + " [级别] " + tag 前缀 + 内容 + 换行
-        self.m_logBuffer += time_str + level_tag + tag_prefix + log_msg + "\n"
+        self._log_buffer += time_str + level_tag + tag_prefix + log_msg + "\n"
 
     def write(self):
-        with self.m_logBufferMutex:
+        with self._log_buffer_mutex:
             # 空缓冲不触碰文件
-            if not self.m_logBuffer:
+            if not self._log_buffer:
                 return
             try:
-                with open(self.m_dir + "/" + self.m_name + ".log", "a") as log_file:
-                    log_file.write(self.m_logBuffer)
+                with open(self._dir + "/" + self._name + ".log", "a") as log_file:
+                    log_file.write(self._log_buffer)
             except OSError:
                 diag_error("open log file failed: " +
-                           self.m_dir + "/" + self.m_name + ".log")
+                           self._dir + "/" + self._name + ".log")
                 return
-            self.m_logBuffer = ""
+            self._log_buffer = ""

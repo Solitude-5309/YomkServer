@@ -6,7 +6,7 @@ from yomk.server import YomkService
 
 class YomkServerInfo(YomkService):
     server: Any
-    m_weakServer: Any
+    _weak_server: Any
 
     def __init__(self, server: Any) -> None: ...
     def init(self) -> None: ...

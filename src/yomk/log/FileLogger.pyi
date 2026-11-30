@@ -2,16 +2,16 @@ from typing import Any
 
 
 class FileLogger:
-    m_name: str
-    m_dir: str
-    m_showTraceLog: bool
-    m_showDebugLog: bool
-    m_showInfoLog: bool
-    m_showWarnLog: bool
-    m_showErrorLog: bool
-    m_showFatalLog: bool
-    m_logBuffer: str
-    m_logBufferMutex: Any
+    _name: str
+    _dir: str
+    _show_trace_log: bool
+    _show_debug_log: bool
+    _show_info_log: bool
+    _show_warn_log: bool
+    _show_error_log: bool
+    _show_fatal_log: bool
+    _log_buffer: str
+    _log_buffer_mutex: Any
 
     def __init__(self) -> None: ...
     def __del__(self) -> None: ...

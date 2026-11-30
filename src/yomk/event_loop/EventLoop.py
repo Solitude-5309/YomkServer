@@ -15,40 +15,40 @@ class Event:
     """
 
     def __init__(self, opts):
-        self.m_event_id = 0                    # 入队锁内赋号
-        self.m_loop_name = opts.m_eventLoopName
-        self.m_msg = opts.m_msg
-        self.m_handler = opts.m_serviceFunc    # 入队锁内定稿（已合并默认函数）
-        self.m_tag = opts.m_tag
-        self.m_on_done = None                  # 结果出口槽：由 post/post_wait 填充
+        self._event_id = 0                    # 入队锁内赋号
+        self._loop_name = opts.m_eventLoopName
+        self._msg = opts.m_msg
+        self._handler = opts.m_serviceFunc    # 入队锁内定稿（已合并默认函数）
+        self._tag = opts.m_tag
+        self._on_done = None                  # 结果出口槽：由 post/post_wait 填充
 
 
 class EventLoop:
     def __init__(self):
-        self.m_event_queue = queue.Queue()
-        self.m_queueMutex = threading.Lock()
-        self.m_condition = threading.Condition(self.m_queueMutex)
-        self.m_thread = None
-        self.m_running = False
-        self.m_event_id = 1
-        self.m_defaultServiceFunc = None
-        self.m_defaultMsgName = ""
+        self._event_queue = queue.Queue()
+        self._queue_mutex = threading.Lock()
+        self._condition = threading.Condition(self._queue_mutex)
+        self._thread = None
+        self._running = False
+        self._event_id = 1
+        self._default_service_func = None
+        self._default_msg_name = ""
 
     def set_default_service_func(self, func, msg_name=""):
         # 双参msg_name 同存，infoLine 内省依赖
-        self.m_defaultServiceFunc = func
-        self.m_defaultMsgName = msg_name
+        self._default_service_func = func
+        self._default_msg_name = msg_name
 
     @staticmethod
     def _execute(event):
         # 执行入口：结果统一以 Response 交付（含框架异常包装），交付方式由 finish 决定
-        if not event or event.m_handler is None:
+        if not event or event._handler is None:
             return Response(ResStatus.Failed, "event has no handler bound")
         try:
-            return event.m_handler(event.m_msg)
+            return event._handler(event._msg)
         except Exception as e:
             diag_error(
-                f"EventLoop: {event.m_loop_name} exec event id: {event.m_event_id} caught, what: {e}")
+                f"EventLoop: {event._loop_name} exec event id: {event._event_id} caught, what: {e}")
             return Response(ResStatus.Failed, "event handler threw: " + str(e))
         except BaseException:
             diag_error("EventLoop: unknown exception caught")
@@ -58,26 +58,26 @@ class EventLoop:
     def _finish(event, result):
         # 终结分离：on_done 空 = 丢弃结果（默认异步投递语义）；非空调用恰一次，
         # 回调抛异常由框架捕获记诊断不传播；调用方保证锁外执行（ABBA 防护）
-        if not event or event.m_on_done is None:
+        if not event or event._on_done is None:
             return
         try:
-            event.m_on_done(result)
+            event._on_done(result)
         except Exception as e:
-            diag_error(f"EventLoop: {event.m_loop_name} onDone threw, what: {e}")
+            diag_error(f"EventLoop: {event._loop_name} onDone threw, what: {e}")
         except BaseException:
-            diag_error(f"EventLoop: {event.m_loop_name} onDone threw an unknown exception")
+            diag_error(f"EventLoop: {event._loop_name} onDone threw an unknown exception")
 
     def run(self):
-        while self.m_running:
-            with self.m_queueMutex:
-                self.m_condition.wait_for(
-                    lambda: not self.m_event_queue.empty() or not self.m_running)
+        while self._running:
+            with self._queue_mutex:
+                self._condition.wait_for(
+                    lambda: not self._event_queue.empty() or not self._running)
 
-                if not self.m_running:
+                if not self._running:
                     break
 
                 try:
-                    event = self.m_event_queue.get_nowait()
+                    event = self._event_queue.get_nowait()
                 except queue.Empty:
                     continue
 
@@ -89,26 +89,26 @@ class EventLoop:
             self._finish(event, result)
 
     def start(self):
-        if self.m_running:
+        if self._running:
             # 重复 start 幂等：INFO 级，非错误
             diag_info("event loop already running, start is idempotent")
             return 0
         # 持队列锁创建线程
-        with self.m_queueMutex:
-            self.m_running = True
-            self.m_thread = threading.Thread(target=self.run)
-            self.m_thread.start()
+        with self._queue_mutex:
+            self._running = True
+            self._thread = threading.Thread(target=self.run)
+            self._thread.start()
         return 0
 
     def stop(self):
-        if not self.m_running:
+        if not self._running:
             return 0
-        self.m_running = False
+        self._running = False
         # 仅退线程不清队列：未执行事件保留，待 start 续跑
-        with self.m_queueMutex:
-            self.m_condition.notify_all()
-        if self.m_thread and self.m_thread.is_alive():
-            self.m_thread.join()
+        with self._queue_mutex:
+            self._condition.notify_all()
+        if self._thread and self._thread.is_alive():
+            self._thread.join()
         return 0
 
     def destroy(self):
@@ -117,9 +117,9 @@ class EventLoop:
         # ABBA 死锁；停止态下调用幂等（stop 早退 + 空队列清空为无害空操作）
         self.stop()
         discarded = []
-        with self.m_queueMutex:
-            while not self.m_event_queue.empty():
-                discarded.append(self.m_event_queue.get_nowait())
+        with self._queue_mutex:
+            while not self._event_queue.empty():
+                discarded.append(self._event_queue.get_nowait())
         for event in discarded:
             self._finish(event, Response(
                 ResStatus.Failed, "event loop destroyed, pending event discarded"))
@@ -136,16 +136,16 @@ class EventLoop:
     def _enqueue(self, event):
         # 入队锁内定稿：赋号 + 合并默认处理函数；通知持锁（丢失唤醒防护，对齐 stop 先例）；
         # TOCTOU 前置：期间循环被停止/销毁则拒绝，避免等待永不被终结的事件
-        if not self.m_running:
+        if not self._running:
             return 2
 
-        with self.m_queueMutex:
-            self.m_event_id += 1
-            event.m_event_id = self.m_event_id
-            if event.m_handler is None:
-                event.m_handler = self.m_defaultServiceFunc
-            self.m_event_queue.put(event)
-            self.m_condition.notify_all()
+        with self._queue_mutex:
+            self._event_id += 1
+            event._event_id = self._event_id
+            if event._handler is None:
+                event._handler = self._default_service_func
+            self._event_queue.put(event)
+            self._condition.notify_all()
 
         return 0
 
@@ -153,35 +153,35 @@ class EventLoop:
         # 先判运行态再判事件：返 2（未运行）/ 1（事件为空）/ 0（已入队），
         # 供上层映射错误码；两种失败均无诊断。仅表示入队结果，非执行结果——
         # 执行结果经 opts.m_onDone 回调恰一次，未注册则丢弃
-        if not self.m_running:
+        if not self._running:
             return 2
 
         if not opts:
             return 1
 
         event = Event(opts)
-        event.m_on_done = opts.m_onDone   # 异步：搬运用户完成回调（可空=丢弃结果）
+        event._on_done = opts.m_onDone   # 异步：搬运用户完成回调（可空=丢弃结果）
         return self._enqueue(event)
 
     def post_wait(self, opts):
         # 前置检查与 post 全同（未运行/事件为空均无诊断）；返回 (rc, response)，
         # response 为处理函数执行结果（语义同 request，含框架异常包装与丢弃终结文案）
-        if not self.m_running:
+        if not self._running:
             return 2, None
 
         if not opts:
             return 1, None
 
         # 自 join 防护读取持队列锁：与 start 持锁创建线程互斥串行，避免无锁并发读写
-        with self.m_queueMutex:
-            in_worker = self.m_thread is not None and threading.get_ident() == self.m_thread.ident
+        with self._queue_mutex:
+            in_worker = self._thread is not None and threading.get_ident() == self._thread.ident
 
         event = Event(opts)
         if in_worker:
             # worker 线程内直接执行当前事件，结果就地返回（解开自等死锁；
             # on_done 槽保持空，结果经返回值交付）
             diag_error(
-                "EventLoop: " + event.m_loop_name +
+                "EventLoop: " + event._loop_name +
                 " post wait in worker thread detected deadlock, directly execute current event to resolve deadlock")
             return 0, self._execute(event)
 
@@ -198,7 +198,7 @@ class EventLoop:
                 result_slot[0] = result
                 tmp_condition.notify_all()
 
-        event.m_on_done = _wait_slot
+        event._on_done = _wait_slot
         # TOCTOU 防护：仅在实际入队成功后才等待——检查与入队之间循环被停止/销毁时
         # _enqueue 返回非零，直接返回避免等待一个永不被执行/终结的回调
         rc = self._enqueue(event)
@@ -214,10 +214,10 @@ class EventLoop:
         # 结构化内省快照：填充事件循环元信息（/YomkEventLoop/loop 返回数据）；
         # 队列锁内取数；队列头起最多 tag_count 条事件 tag，存原值（空串保留，
         # 展示层 "-" 占位等拼行格式由用户侧定义，框架只回结构化数据）
-        with self.m_queueMutex:
-            info.running = self.m_running
-            info.pending = self.m_event_queue.qsize()
-            info.has_default_func = self.m_defaultServiceFunc is not None
-            info.msg_name = self.m_defaultMsgName
-            for event in list(self.m_event_queue.queue)[:tag_count]:
-                info.next_tags.append(event.m_tag if event else "")
+        with self._queue_mutex:
+            info.running = self._running
+            info.pending = self._event_queue.qsize()
+            info.has_default_func = self._default_service_func is not None
+            info.msg_name = self._default_msg_name
+            for event in list(self._event_queue.queue)[:tag_count]:
+                info.next_tags.append(event._tag if event else "")

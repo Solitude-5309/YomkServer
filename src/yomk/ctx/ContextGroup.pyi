@@ -21,12 +21,12 @@ class ContextEntry:
 
 
 class ContextGroup:
-    m_name: str
-    m_checkerEnabled: bool
-    m_monitorEnabled: bool
-    m_contexts: Dict[str, ContextEntry]
-    m_contextsMutex: Any
-    m_monitorPool: Optional[ThreadPoolExecutor]
+    _name: str
+    _checker_enabled: bool
+    _monitor_enabled: bool
+    _contexts: Dict[str, ContextEntry]
+    _contexts_mutex: Any
+    _monitor_pool: Optional[ThreadPoolExecutor]
 
     def __init__(self, name: str) -> None: ...
     def name(self) -> str: ...

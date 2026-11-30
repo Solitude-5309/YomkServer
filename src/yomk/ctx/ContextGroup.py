@@ -30,24 +30,24 @@ class ContextGroup:
     # 诊断契约：用户误用自愈路径一律 WARN 并携带具体值，同步 monitor 回调异常记
     # ERROR，unpack 失败不在此层记诊断（由服务层负责）。
     def __init__(self, name):
-        self.m_name = name
-        self.m_checkerEnabled = False
-        self.m_monitorEnabled = False
-        self.m_contexts = {}     # {key: ContextEntry}（单条目结构）
-        self.m_contextsMutex = rwlock.RWLockFair()
+        self._name = name
+        self._checker_enabled = False
+        self._monitor_enabled = False
+        self._contexts = {}     # {key: ContextEntry}（单条目结构）
+        self._contexts_mutex = rwlock.RWLockFair()
         # 构造即建监控池：池 shutdown 后不可复用，服务删除后重新注册经新对象新构造自然重建；
         # 固定单线程保事件顺序
-        self.m_monitorPool = ThreadPoolExecutor(1)
+        self._monitor_pool = ThreadPoolExecutor(1)
 
     def name(self):
-        return self.m_name
+        return self._name
 
     def stop(self):
         # 排空式停止监控池（拒新 -> 排空 -> join）：返回前存量异步监控任务已全部执行；
         # shutdown 幂等，重复调用安全
-        if self.m_monitorPool is not None:
-            self.m_monitorPool.shutdown(wait=True)
-            self.m_monitorPool = None
+        if self._monitor_pool is not None:
+            self._monitor_pool.shutdown(wait=True)
+            self._monitor_pool = None
 
     # ---- 明参业务方法：返回码约定见各方法注释，响应构造在 YomkContext 层 ----
 
@@ -64,11 +64,11 @@ class ContextGroup:
         # 上下文，也不可能绕过 checker/monitor
         staged = value.clone()
 
-        with self.m_contextsMutex.gen_wlock():
-            if key in self.m_contexts:
+        with self._contexts_mutex.gen_wlock():
+            if key in self._contexts:
                 diag_warn("context key '" + key + "' already exists")
                 return 3
-            self.m_contexts[key] = ContextEntry(staged)
+            self._contexts[key] = ContextEntry(staged)
 
         return 0
 
@@ -77,12 +77,12 @@ class ContextGroup:
         if not key:
             diag_warn("key is empty, please check key")
             return 2
-        with self.m_contextsMutex.gen_wlock():
-            if key not in self.m_contexts:
+        with self._contexts_mutex.gen_wlock():
+            if key not in self._contexts:
                 diag_warn("YomkContext key: " + key
                           + " does not exist, please check key")
                 return 1
-            del self.m_contexts[key]
+            del self._contexts[key]
 
         return 0
 
@@ -92,12 +92,12 @@ class ContextGroup:
             diag_warn("key is empty, please check Context.m_key")
             return 1, default_value
 
-        with self.m_contextsMutex.gen_rlock():
-            if key not in self.m_contexts:
+        with self._contexts_mutex.gen_rlock():
+            if key not in self._contexts:
                 diag_warn("YomkContext key: " + key
                           + " does not exist, please check Context.m_key")
                 return 2, default_value
-            return 0, self.m_contexts[key].value
+            return 0, self._contexts[key].value
 
     # 返回：(rc, detail)；0 成功 / 1 key 为空 / 2 key 不存在 / 3 类型不匹配 /
     # 4 checker 拒绝 / 5 value 为空；失败 detail 携带具体值与期望/实际类型名，
@@ -118,10 +118,10 @@ class ContextGroup:
         # 绕过 checker/monitor；整体替换值对象（非原地改），先前 get/monitor
         # 持有者冻结为快照。data 携带本组真实组名（自定义组下不再误报 main）
         staged = value.clone()
-        data = Context(key, staged, self.m_name)
+        data = Context(key, staged, self._name)
 
-        with self.m_contextsMutex.gen_wlock():
-            entry = self.m_contexts.get(key)
+        with self._contexts_mutex.gen_wlock():
+            entry = self._contexts.get(key)
             if entry is None:
                 diag_warn("context key '" + key + "' does not exist")
                 detail = "context key '" + key + "' does not exist"
@@ -136,7 +136,7 @@ class ContextGroup:
                 diag_warn(detail)
                 return 3, detail
 
-            if self.m_checkerEnabled and entry.checker:
+            if self._checker_enabled and entry.checker:
                 if (entry.checker(data) == CheckStatus.eReject):
                     diag_warn("set context key '" + key
                               + "' rejected by checker")
@@ -149,7 +149,7 @@ class ContextGroup:
             # 异步入队在写锁内完成：入队序 = 提交序；配合单线程 FIFO 池 ⇒
             # 异步通知恒按 set 提交序送达，并发 set 亦然。
             # 锁序 m_contextsMutex -> 池内部锁单向安全：worker 锁外执行、stop 不持本锁调用
-            monitor_enabled = self.m_monitorEnabled
+            monitor_enabled = self._monitor_enabled
             if monitor_enabled:
                 for monitor in monitors_snapshot:
                     if (monitor.async_monitor):
@@ -170,11 +170,11 @@ class ContextGroup:
 
     def _post_monitor(self, func, ctx):
         # 异步监控投递：池未创建或已停止时拒绝并记日志丢弃
-        if self.m_monitorPool is None:
+        if self._monitor_pool is None:
             diag_warn("context monitor pool is stopped, async monitor ignored")
             return
         try:
-            self.m_monitorPool.submit(self._run_monitor_safe, func, ctx)
+            self._monitor_pool.submit(self._run_monitor_safe, func, ctx)
         except RuntimeError:
             # 池 shutdown 后 submit 拒新
             diag_warn("context monitor pool is stopped, async monitor ignored")
@@ -188,16 +188,16 @@ class ContextGroup:
             diag_error("async monitor threw exception: " + str(e) + ", ignored")
 
     def turn_on_checker(self):
-        self.m_checkerEnabled = True
+        self._checker_enabled = True
 
     def turn_off_checker(self):
-        self.m_checkerEnabled = False
+        self._checker_enabled = False
 
     def turn_on_monitor(self):
-        self.m_monitorEnabled = True
+        self._monitor_enabled = True
 
     def turn_off_monitor(self):
-        self.m_monitorEnabled = False
+        self._monitor_enabled = False
 
     # 返回：0 成功 / 1 key 为空 / 2 check_func 为空 / 3 key 不存在
     def set_checker(self, key, check_func):
@@ -209,8 +209,8 @@ class ContextGroup:
                       + "' failed: checkFunc is empty")
             return 2
 
-        with self.m_contextsMutex.gen_wlock():
-            entry = self.m_contexts.get(key)
+        with self._contexts_mutex.gen_wlock():
+            entry = self._contexts.get(key)
             if entry is None:
                 diag_warn("YomkContext key: " + key
                           + " does not exist, please check ContextChecker.m_key")
@@ -229,8 +229,8 @@ class ContextGroup:
                       + "' failed: monitor function is empty")
             return 2
 
-        with self.m_contextsMutex.gen_wlock():
-            entry = self.m_contexts.get(key)
+        with self._contexts_mutex.gen_wlock():
+            entry = self._contexts.get(key)
             if entry is None:
                 diag_warn("YomkContext key: " + key
                           + " does not exist, please check ContextMonitor.m_key")
@@ -240,9 +240,9 @@ class ContextGroup:
         return 0
 
     def keys(self):
-        with self.m_contextsMutex.gen_rlock():
+        with self._contexts_mutex.gen_rlock():
             # 排序输出:map 迭代序（字典序）
-            return sorted(self.m_contexts.keys())
+            return sorted(self._contexts.keys())
 
     # 命中时返回 (0, ContextKeyInfo)；返回：0 命中 / 1 key 为空 / 2 key 不存在
     def key_info(self, key):
@@ -251,12 +251,12 @@ class ContextGroup:
             return 1, None
 
         # 命中：锁内构造结构化快照，明确字段承载全部返回数据（msg 恒 "ok"，数据走 data）
-        with self.m_contextsMutex.gen_rlock():
-            if key not in self.m_contexts:
+        with self._contexts_mutex.gen_rlock():
+            if key not in self._contexts:
                 diag_warn("YomkContext key: " + key
                           + " does not exist, please check key")
                 return 2, None
-            entry = self.m_contexts[key]
+            entry = self._contexts[key]
             async_count = 0
             for monitor in entry.monitors:
                 if monitor.async_monitor:
@@ -267,17 +267,17 @@ class ContextGroup:
                 bool(entry.checker),
                 len(entry.monitors),
                 async_count,
-                self.m_name)
+                self._name)
             return 0, info
 
     def list_all(self):
         # 锁内构造结构化快照列表，明确字段承载全部返回数据（msg 恒 "ok"，数据走 data）；
         # 快照携带所属组名
         infos = []
-        with self.m_contextsMutex.gen_rlock():
+        with self._contexts_mutex.gen_rlock():
             # 排序遍历:map 迭代序（字典序）
-            for key in sorted(self.m_contexts.keys()):
-                entry = self.m_contexts[key]
+            for key in sorted(self._contexts.keys()):
+                entry = self._contexts[key]
                 async_count = 0
                 for monitor in entry.monitors:
                     if monitor.async_monitor:
@@ -288,5 +288,5 @@ class ContextGroup:
                     bool(entry.checker),
                     len(entry.monitors),
                     async_count,
-                    self.m_name))
+                    self._name))
         return infos

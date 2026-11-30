@@ -6,25 +6,25 @@ from yomk.msgs.server import Response
 
 
 class Event:
-    m_event_id: int
-    m_loop_name: str
-    m_msg: Optional[Any]
-    m_handler: Optional[Callable[[Any], Any]]
-    m_tag: str
-    m_on_done: Optional[Callable[[Response], None]]
+    _event_id: int
+    _loop_name: str
+    _msg: Optional[Any]
+    _handler: Optional[Callable[[Any], Any]]
+    _tag: str
+    _on_done: Optional[Callable[[Response], None]]
 
     def __init__(self, opts: EventOpts) -> None: ...
 
 
 class EventLoop:
-    m_event_queue: Any
-    m_queueMutex: Any
-    m_condition: Any
-    m_thread: Any
-    m_running: bool
-    m_event_id: int
-    m_defaultServiceFunc: Optional[Callable[[Any], Any]]
-    m_defaultMsgName: str
+    _event_queue: Any
+    _queue_mutex: Any
+    _condition: Any
+    _thread: Any
+    _running: bool
+    _event_id: int
+    _default_service_func: Optional[Callable[[Any], Any]]
+    _default_msg_name: str
 
     def __init__(self) -> None: ...
     def set_default_service_func(self, func: Optional[Callable[[Any], Any]],

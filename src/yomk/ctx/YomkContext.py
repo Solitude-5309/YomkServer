@@ -39,11 +39,11 @@ class YomkContext(YomkService):
     def __init__(self, server):
         super().__init__(server)
         self.set_name("/YomkContext")
-        self.m_main = ContextGroup("main")
+        self._main = ContextGroup("main")
         # 自定义组表：按组名惰性自动创建、不支持销毁（只增不减）；
         # 组名唯一由 dict key 天然保证，同名寻址即复用同组
-        self.m_customGroup = {}
-        self.m_customGroupMutex = rwlock.RWLockFair()
+        self._custom_group = {}
+        self._custom_group_mutex = rwlock.RWLockFair()
 
     def init(self):
         self.install_func("/create", self.create, Context.TYPE_NAME, CTX_CREATE_DESC)
@@ -72,11 +72,11 @@ class YomkContext(YomkService):
     def deinit(self):
         # 排空式停止监控池由组自持（拒新 -> 排空 -> join）：返回前存量异步监控任务已全部执行；
         # stop 幂等，重复 deinit 安全
-        self.m_main.stop()
+        self._main.stop()
         # 自定义组：锁内拷出并清表、锁外逐组排空停止（保持"deinit 不持锁调 stop"）
-        with self.m_customGroupMutex.gen_wlock():
-            groups = list(self.m_customGroup.values())
-            self.m_customGroup.clear()
+        with self._custom_group_mutex.gen_wlock():
+            groups = list(self._custom_group.values())
+            self._custom_group.clear()
         for group in groups:
             group.stop()
 
@@ -87,20 +87,20 @@ class YomkContext(YomkService):
             diag_warn("group name is empty, please check Context.m_group")
             return None, Response(ResStatus.Invalid, "group name is empty")
         if group_name == "main":
-            return self.m_main, None
+            return self._main, None
 
         # 非 main：读锁快查自定义组表
-        with self.m_customGroupMutex.gen_rlock():
-            group = self.m_customGroup.get(group_name)
+        with self._custom_group_mutex.gen_rlock():
+            group = self._custom_group.get(group_name)
         if group is not None:
             return group, None
         # 未命中：写锁内 double-check 后惰性创建（构造 + 入表锁内原子完成，避免并发双建）；
         # 表持有强引用且只增不减，锁外使用长期安全
-        with self.m_customGroupMutex.gen_wlock():
-            group = self.m_customGroup.get(group_name)
+        with self._custom_group_mutex.gen_wlock():
+            group = self._custom_group.get(group_name)
             if group is None:
                 group = ContextGroup(group_name)
-                self.m_customGroup[group_name] = group
+                self._custom_group[group_name] = group
         return group, None
 
     def turn_on_monitor(self, msg):
@@ -283,9 +283,9 @@ class YomkContext(YomkService):
 
     def groups(self, msg):
         # 全部组名：main 恒在首位，自定义组按字典序追加（锁内拷出、锁外拼响应）
-        groupNames = [self.m_main.name()]
-        with self.m_customGroupMutex.gen_rlock():
-            groupNames.extend(sorted(self.m_customGroup.keys()))
+        groupNames = [self._main.name()]
+        with self._custom_group_mutex.gen_rlock():
+            groupNames.extend(sorted(self._custom_group.keys()))
         return Response(ResStatus.Succeeded, "ok", StringArray(groupNames))
 
     def keys(self, msg):
@@ -319,10 +319,10 @@ class YomkContext(YomkService):
     def list_all(self, msg):
         # 跨组聚合：组 → 键元信息两层结构（与服务全量内省同构的拓扑范式）；
         # main 组条目恒在首位，自定义组按字典序追加（锁内拷出、锁外取快照）
-        groups = [ContextGroupInfo(self.m_main.name(), self.m_main.list_all())]
-        with self.m_customGroupMutex.gen_rlock():
-            customGroups = [self.m_customGroup[name]
-                            for name in sorted(self.m_customGroup.keys())]
+        groups = [ContextGroupInfo(self._main.name(), self._main.list_all())]
+        with self._custom_group_mutex.gen_rlock():
+            customGroups = [self._custom_group[name]
+                            for name in sorted(self._custom_group.keys())]
         for group in customGroups:
             groups.append(ContextGroupInfo(group.name(), group.list_all()))
         return Response(ResStatus.Succeeded, "ok", ContextGroupInfoList(groups))

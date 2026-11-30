@@ -7,8 +7,8 @@ from yomk.server import YomkService
 
 
 class YomkEventLoop(YomkService):
-    m_eventLoop: Dict[str, EventLoop]
-    m_eventLoopMutex: Any
+    _event_loop: Dict[str, EventLoop]
+    _event_loop_mutex: Any
 
     def __init__(self, server: Any) -> None: ...
     def init(self) -> None: ...

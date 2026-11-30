@@ -135,7 +135,7 @@ def section_1():
     check(len(ids) == 320, "S1 计数守恒：执行数==投递数（320/320，无丢失无重复）")
     check(sorted(ids) == list(range(320)),
           "S1 客户端序号集合恰为 {0..319}（无丢失无重复，赋号/投递全量对账）")
-    check(loop.m_event_id == 1 + 320,
+    check(loop._event_id == 1 + 320,
           "S1 白盒赋号计数精确递增（入队锁内赋号 320 次，全局唯一）")
 
     loop.destroy()

@@ -37,7 +37,7 @@ class YomkService:
         self.function_infos: dict[str, FuncInfo] = {}
         self.registered: bool = False
         # 注销标志：del_service/同名替换置位；shutdown 排空路径不置位，排空期回调照常执行
-        self.m_deleted: bool = False
+        self._deleted: bool = False
         self.rwlock_functions = rwlock.RWLockFair()
         if not server:
             diag_error("server is null")
@@ -70,12 +70,12 @@ class YomkService:
 
     def mark_deleted(self):
         # 框架内部使用：置注销标志并补 WARN，此后弱绑定调用走丢弃路径（ERROR）
-        self.m_deleted = True
+        self._deleted = True
         diag_warn("service '" + self.name
                   + "' deleted, weak-bound callbacks discarded from now on")
 
     def deleted(self):
-        return self.m_deleted
+        return self._deleted
 
     def weak_func(self, func, discard=None):
         """Wrap a callback so it stops firing when this service or its server dies.
@@ -103,7 +103,7 @@ class YomkService:
         def wrapper(*args, **kwargs):
             srv = self_ref()
             live_func = meth_ref()
-            if srv is None or live_func is None or srv.m_deleted:
+            if srv is None or live_func is None or srv._deleted:
                 return _yomk_weak_discard_result(wrapper.__yomk_discard__
                                                  if wrapper.__yomk_discard__ is not None
                                                  else "response")
@@ -119,7 +119,7 @@ class YomkService:
 
         def wrapper(*args, **kwargs):
             srv = self_ref()
-            if srv is None or srv.m_deleted:
+            if srv is None or srv._deleted:
                 return _yomk_weak_discard_result(wrapper.__yomk_discard__
                                                  if wrapper.__yomk_discard__ is not None
                                                  else "response")

@@ -55,33 +55,33 @@ class YomkLogger(YomkService):
     def __init__(self, server: "YomkServer"):
         super().__init__(server)
         self.set_name("/YomkLogger")
-        self.m_consoleLoggers = {"main": ConsoleLogger()}
-        self.m_consoleLoggersMutex = rwlock.RWLockFair()
-        self.m_fileLoggers = {}
-        self.m_fileLoggersMutex = rwlock.RWLockFair()
-        self.m_showConsoleTraceLog = True
-        self.m_showConsoleDebugLog = True
-        self.m_showConsoleInfoLog = True
-        self.m_showConsoleWarningLog = True
-        self.m_showConsoleErrorLog = True
-        self.m_showConsoleFatalLog = True
+        self._console_loggers = {"main": ConsoleLogger()}
+        self._console_loggers_mutex = rwlock.RWLockFair()
+        self._file_loggers = {}
+        self._file_loggers_mutex = rwlock.RWLockFair()
+        self._show_console_trace_log = True
+        self._show_console_debug_log = True
+        self._show_console_info_log = True
+        self._show_console_warning_log = True
+        self._show_console_error_log = True
+        self._show_console_fatal_log = True
         # 文件日志全局主闸（第一层）：与控制台主闸相互独立，输出取主闸×逐器两层 AND；
         # 逐器门控随 FileLogger sink 自持（第二层）
-        self.m_showFileTraceLog = True
-        self.m_showFileDebugLog = True
-        self.m_showFileInfoLog = True
-        self.m_showFileWarningLog = True
-        self.m_showFileErrorLog = True
-        self.m_showFileFatalLog = True
+        self._show_file_trace_log = True
+        self._show_file_debug_log = True
+        self._show_file_info_log = True
+        self._show_file_warning_log = True
+        self._show_file_error_log = True
+        self._show_file_fatal_log = True
         # proxy 字段专属锁：锁内拷贝快照、锁外调用回调，避免持锁重入；控制台与文件
         # 两套代理互不共锁，各自独立
-        self.m_consoleLogProxyMutex = threading.Lock()
-        self.m_consoleLogProxy = False
-        self.m_consoleLogProxyFunc = None
+        self._console_log_proxy_mutex = threading.Lock()
+        self._console_log_proxy = False
+        self._console_log_proxy_func = None
         # 文件日志全局代理（与控制台代理相互独立，语义对称）；proxy 字段专属锁同上
-        self.m_fileLogProxyMutex = threading.Lock()
-        self.m_fileLogProxy = False
-        self.m_fileLogProxyFunc = None
+        self._file_log_proxy_mutex = threading.Lock()
+        self._file_log_proxy = False
+        self._file_log_proxy_func = None
 
     def init(self):
         self.install_func("/set_console_log_proxy",
@@ -139,49 +139,49 @@ class YomkLogger(YomkService):
 
         # 锁内拷贝 proxy 快照，锁外调用回调（避免用户回调持锁重入）；
         # 代理收到的是值语义副本（对齐 main：框架只向外递交只读快照）
-        with self.m_consoleLogProxyMutex:
-            proxy_enabled = self.m_consoleLogProxy
-            proxy_func = self.m_consoleLogProxyFunc
+        with self._console_log_proxy_mutex:
+            proxy_enabled = self._console_log_proxy
+            proxy_func = self._console_log_proxy_func
         if proxy_enabled and proxy_func and not proxy_func(log_msg):
             return Response(ResStatus.Succeeded, "ok")
 
         # 双检锁：读锁 miss 后升级写锁二次查找，logger 引用拷出锁外使用
         console_logger = None
-        with self.m_consoleLoggersMutex.gen_rlock():
-            found = self.m_consoleLoggers.get(log_msg.m_logger)
+        with self._console_loggers_mutex.gen_rlock():
+            found = self._console_loggers.get(log_msg.m_logger)
             if found is not None:
                 console_logger = found
         if console_logger is None:
-            with self.m_consoleLoggersMutex.gen_wlock():
-                console_logger = self.m_consoleLoggers.get(log_msg.m_logger)
+            with self._console_loggers_mutex.gen_wlock():
+                console_logger = self._console_loggers.get(log_msg.m_logger)
                 if console_logger is None:
                     new_logger = ConsoleLogger()
                     new_logger.set_name(log_msg.m_logger)
-                    self.m_consoleLoggers[log_msg.m_logger] = new_logger
+                    self._console_loggers[log_msg.m_logger] = new_logger
                     console_logger = new_logger
 
         if log_msg.m_level == Log.eTrace:
-            if self.m_showConsoleTraceLog:
+            if self._show_console_trace_log:
                 console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
         elif log_msg.m_level == Log.eDebug:
-            if self.m_showConsoleDebugLog:
+            if self._show_console_debug_log:
                 console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
         elif log_msg.m_level == Log.eInfo:
-            if self.m_showConsoleInfoLog:
+            if self._show_console_info_log:
                 console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
         elif log_msg.m_level == Log.eWarn:
-            if self.m_showConsoleWarningLog:
+            if self._show_console_warning_log:
                 console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
         elif log_msg.m_level == Log.eError:
-            if self.m_showConsoleErrorLog:
+            if self._show_console_error_log:
                 console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
         elif log_msg.m_level == Log.eFatal:
-            if self.m_showConsoleFatalLog:
+            if self._show_console_fatal_log:
                 console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
         else:
             diag_warn("unknown log level " + str(log_msg.m_level) +
                       ", fallback to Info")
-            if self.m_showConsoleInfoLog:
+            if self._show_console_info_log:
                 console_logger.log(Log.eInfo, log_msg.m_tag, log_msg.m_log)
 
         # 成功文案不带尾句号（机器消费惯例）
@@ -192,9 +192,9 @@ class YomkLogger(YomkService):
         if not r:
             return Response(ResStatus.Failed, r.error)
         # 与 console_log 读侧互斥；传 None 即卸载 proxy、恢复默认输出；两字段同锁一致更新
-        with self.m_consoleLogProxyMutex:
-            self.m_consoleLogProxyFunc = r.msg.m_consoleLogProxyFunc
-            self.m_consoleLogProxy = self.m_consoleLogProxyFunc is not None
+        with self._console_log_proxy_mutex:
+            self._console_log_proxy_func = r.msg.m_consoleLogProxyFunc
+            self._console_log_proxy = self._console_log_proxy_func is not None
         return Response(ResStatus.Succeeded, "success")
 
     def set_file_log_proxy(self, msg):
@@ -202,9 +202,9 @@ class YomkLogger(YomkService):
         if not r:
             return Response(ResStatus.Failed, r.error)
         # 与 file_log 读侧互斥；传 None 即卸载 proxy、恢复默认落盘；两字段同锁一致更新
-        with self.m_fileLogProxyMutex:
-            self.m_fileLogProxyFunc = r.msg.m_fileLogProxyFunc
-            self.m_fileLogProxy = self.m_fileLogProxyFunc is not None
+        with self._file_log_proxy_mutex:
+            self._file_log_proxy_func = r.msg.m_fileLogProxyFunc
+            self._file_log_proxy = self._file_log_proxy_func is not None
         return Response(ResStatus.Succeeded, "success")
 
     def create_file_logger(self, msg):
@@ -219,8 +219,8 @@ class YomkLogger(YomkService):
             return Response(ResStatus.Invalid, "logger dir is empty")
 
         # 全程持独占锁
-        with self.m_fileLoggersMutex.gen_wlock():
-            if r.msg.m_logger in self.m_fileLoggers:
+        with self._file_loggers_mutex.gen_wlock():
+            if r.msg.m_logger in self._file_loggers:
                 return Response(ResStatus.Failed,
                                 "logger '" + r.msg.m_logger + "' already exists")
 
@@ -232,7 +232,7 @@ class YomkLogger(YomkService):
                 diag_error("init file logger '" + r.msg.m_logger + "' failed")
                 return Response(ResStatus.Failed,
                                 "init file logger '" + r.msg.m_logger + "' failed")
-            self.m_fileLoggers[r.msg.m_logger] = file_logger
+            self._file_loggers[r.msg.m_logger] = file_logger
 
         return Response(ResStatus.Succeeded, "success")
 
@@ -246,40 +246,40 @@ class YomkLogger(YomkService):
 
         # 锁内拷贝文件代理快照，锁外调用回调（与 console_log 同款模式，避免用户回调持锁重入）；
         # 代理先于表查找、主闸与逐器门控（未知名在拦截态下同样被短路，语义与 console 一致）
-        with self.m_fileLogProxyMutex:
-            proxy_enabled = self.m_fileLogProxy
-            proxy_func = self.m_fileLogProxyFunc
+        with self._file_log_proxy_mutex:
+            proxy_enabled = self._file_log_proxy
+            proxy_func = self._file_log_proxy_func
         if proxy_enabled and proxy_func and not proxy_func(r.msg):
             return Response(ResStatus.Succeeded, "ok")
 
-        with self.m_fileLoggersMutex.gen_rlock():
-            file_logger = self.m_fileLoggers.get(r.msg.m_logger)
+        with self._file_loggers_mutex.gen_rlock():
+            file_logger = self._file_loggers.get(r.msg.m_logger)
             if file_logger is None:
                 return Response(ResStatus.Failed,
                                 "file logger '" + r.msg.m_logger + "' not found")
 
             if r.msg.m_level == Log.eTrace:
-                if self.m_showFileTraceLog:
+                if self._show_file_trace_log:
                     file_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
             elif r.msg.m_level == Log.eDebug:
-                if self.m_showFileDebugLog:
+                if self._show_file_debug_log:
                     file_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
             elif r.msg.m_level == Log.eInfo:
-                if self.m_showFileInfoLog:
+                if self._show_file_info_log:
                     file_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
             elif r.msg.m_level == Log.eWarn:
-                if self.m_showFileWarningLog:
+                if self._show_file_warning_log:
                     file_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
             elif r.msg.m_level == Log.eError:
-                if self.m_showFileErrorLog:
+                if self._show_file_error_log:
                     file_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
             elif r.msg.m_level == Log.eFatal:
-                if self.m_showFileFatalLog:
+                if self._show_file_fatal_log:
                     file_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
             else:
                 diag_warn("unknown log level " + str(r.msg.m_level) +
                           ", fallback to Info")
-                if self.m_showFileInfoLog:
+                if self._show_file_info_log:
                     file_logger.log(Log.eInfo, r.msg.m_tag, r.msg.m_log)
 
         return Response(ResStatus.Succeeded, "success")
@@ -288,8 +288,8 @@ class YomkLogger(YomkService):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
-        with self.m_fileLoggersMutex.gen_rlock():
-            file_logger = self.m_fileLoggers.get(r.msg.value)
+        with self._file_loggers_mutex.gen_rlock():
+            file_logger = self._file_loggers.get(r.msg.value)
             if file_logger is None:
                 return Response(ResStatus.Failed,
                                 "file logger '" + r.msg.value + "' not found")
@@ -308,16 +308,16 @@ class YomkLogger(YomkService):
 
         # 分段持锁不嵌套：删除无需跨表原子快照，同时持两把写锁会阻塞全部日志写入
         deleted_console = 0
-        with self.m_consoleLoggersMutex.gen_wlock():
-            if r.msg.value in self.m_consoleLoggers:
-                del self.m_consoleLoggers[r.msg.value]
+        with self._console_loggers_mutex.gen_wlock():
+            if r.msg.value in self._console_loggers:
+                del self._console_loggers[r.msg.value]
                 deleted_console = 1
 
         # 锁内拷出、锁外释放最后引用：FileLogger __del__ 落盘 I/O 不阻塞日志写入
         deleted_file = 0
         removed_file = None
-        with self.m_fileLoggersMutex.gen_wlock():
-            removed_file = self.m_fileLoggers.pop(r.msg.value, None)
+        with self._file_loggers_mutex.gen_wlock():
+            removed_file = self._file_loggers.pop(r.msg.value, None)
             if removed_file is not None:
                 deleted_file = 1
         removed_file = None   # 显式释放触发 __del__ 自动 write（缓冲内容不丢）
@@ -342,17 +342,17 @@ class YomkLogger(YomkService):
 
         # 空名 = 全局主闸路径（与既有语义一致）
         if r.msg.m_level == Log.eTrace:
-            self.m_showConsoleTraceLog = False
+            self._show_console_trace_log = False
         elif r.msg.m_level == Log.eInfo:
-            self.m_showConsoleInfoLog = False
+            self._show_console_info_log = False
         elif r.msg.m_level == Log.eWarn:
-            self.m_showConsoleWarningLog = False
+            self._show_console_warning_log = False
         elif r.msg.m_level == Log.eError:
-            self.m_showConsoleErrorLog = False
+            self._show_console_error_log = False
         elif r.msg.m_level == Log.eFatal:
-            self.m_showConsoleFatalLog = False
+            self._show_console_fatal_log = False
         elif r.msg.m_level == Log.eDebug:
-            self.m_showConsoleDebugLog = False
+            self._show_console_debug_log = False
         else:
             diag_warn("unknown log level " + str(r.msg.m_level) +
                       ", turn off ignored")
@@ -371,17 +371,17 @@ class YomkLogger(YomkService):
 
         # 空名 = 全局主闸路径（与既有语义一致）
         if r.msg.m_level == Log.eTrace:
-            self.m_showConsoleTraceLog = True
+            self._show_console_trace_log = True
         elif r.msg.m_level == Log.eInfo:
-            self.m_showConsoleInfoLog = True
+            self._show_console_info_log = True
         elif r.msg.m_level == Log.eWarn:
-            self.m_showConsoleWarningLog = True
+            self._show_console_warning_log = True
         elif r.msg.m_level == Log.eError:
-            self.m_showConsoleErrorLog = True
+            self._show_console_error_log = True
         elif r.msg.m_level == Log.eFatal:
-            self.m_showConsoleFatalLog = True
+            self._show_console_fatal_log = True
         elif r.msg.m_level == Log.eDebug:
-            self.m_showConsoleDebugLog = True
+            self._show_console_debug_log = True
         else:
             diag_warn("unknown log level " + str(r.msg.m_level) +
                       ", turn on ignored")
@@ -390,8 +390,8 @@ class YomkLogger(YomkService):
     def set_named_console_level(self, logger_name, level, on):
         # 具名开关唯一写入口：表读锁内查找拷引用出锁、锁外 set_level_on
         # （单锁；未命中 Failed 不惰性创建，不触碰全局主闸）
-        with self.m_consoleLoggersMutex.gen_rlock():
-            console_logger = self.m_consoleLoggers.get(logger_name)
+        with self._console_loggers_mutex.gen_rlock():
+            console_logger = self._console_loggers.get(logger_name)
             if console_logger is None:
                 return Response(ResStatus.Failed,
                                 "console logger '" + logger_name +
@@ -426,17 +426,17 @@ class YomkLogger(YomkService):
 
         # 空名 = 全局主闸路径（与控制台侧双模式语义对称）
         if r.msg.m_level == Log.eTrace:
-            self.m_showFileTraceLog = False
+            self._show_file_trace_log = False
         elif r.msg.m_level == Log.eInfo:
-            self.m_showFileInfoLog = False
+            self._show_file_info_log = False
         elif r.msg.m_level == Log.eWarn:
-            self.m_showFileWarningLog = False
+            self._show_file_warning_log = False
         elif r.msg.m_level == Log.eError:
-            self.m_showFileErrorLog = False
+            self._show_file_error_log = False
         elif r.msg.m_level == Log.eFatal:
-            self.m_showFileFatalLog = False
+            self._show_file_fatal_log = False
         elif r.msg.m_level == Log.eDebug:
-            self.m_showFileDebugLog = False
+            self._show_file_debug_log = False
         else:
             diag_warn("unknown log level " + str(r.msg.m_level) +
                       ", turn off ignored")
@@ -455,17 +455,17 @@ class YomkLogger(YomkService):
 
         # 空名 = 全局主闸路径（与控制台侧双模式语义对称）
         if r.msg.m_level == Log.eTrace:
-            self.m_showFileTraceLog = True
+            self._show_file_trace_log = True
         elif r.msg.m_level == Log.eInfo:
-            self.m_showFileInfoLog = True
+            self._show_file_info_log = True
         elif r.msg.m_level == Log.eWarn:
-            self.m_showFileWarningLog = True
+            self._show_file_warning_log = True
         elif r.msg.m_level == Log.eError:
-            self.m_showFileErrorLog = True
+            self._show_file_error_log = True
         elif r.msg.m_level == Log.eFatal:
-            self.m_showFileFatalLog = True
+            self._show_file_fatal_log = True
         elif r.msg.m_level == Log.eDebug:
-            self.m_showFileDebugLog = True
+            self._show_file_debug_log = True
         else:
             diag_warn("unknown log level " + str(r.msg.m_level) +
                       ", turn on ignored")
@@ -474,8 +474,8 @@ class YomkLogger(YomkService):
     def set_named_file_level(self, logger_name, level, on):
         # 文件侧具名开关唯一写入口：表读锁内查找拷引用出锁、锁外 set_level_on
         # （单锁；未命中 Failed 不惰性创建，不触碰全局主闸）
-        with self.m_fileLoggersMutex.gen_rlock():
-            file_logger = self.m_fileLoggers.get(logger_name)
+        with self._file_loggers_mutex.gen_rlock():
+            file_logger = self._file_loggers.get(logger_name)
             if file_logger is None:
                 return Response(ResStatus.Failed,
                                 "file logger '" + logger_name + "' not found")
@@ -503,12 +503,12 @@ class YomkLogger(YomkService):
             return Response(ResStatus.Failed, r.error)
         if r.msg.value == "console":
             # 单读锁遍历 console 表：纯名清单，不再嵌套双锁
-            with self.m_consoleLoggersMutex.gen_rlock():
-                names = sorted(self.m_consoleLoggers)
+            with self._console_loggers_mutex.gen_rlock():
+                names = sorted(self._console_loggers)
         elif r.msg.value == "file":
             # 单读锁遍历 file 表：纯名清单，不再嵌套双锁
-            with self.m_fileLoggersMutex.gen_rlock():
-                names = sorted(self.m_fileLoggers)
+            with self._file_loggers_mutex.gen_rlock():
+                names = sorted(self._file_loggers)
         else:
             return Response(ResStatus.Failed,
                             "unknown logger type '" + r.msg.value + "'")
@@ -520,11 +520,11 @@ class YomkLogger(YomkService):
         # 原子读（组合本无原子快照保证），proxy 状态读侧与写侧互斥（叶子锁，
         # 独立作用域），不持任何表锁
         state = LoggerState(
-            bool(self.m_showConsoleTraceLog), bool(self.m_showConsoleDebugLog),
-            bool(self.m_showConsoleInfoLog), bool(self.m_showConsoleWarningLog),
-            bool(self.m_showConsoleErrorLog), bool(self.m_showConsoleFatalLog))
-        with self.m_consoleLogProxyMutex:
-            state.proxy_on = self.m_consoleLogProxy
+            bool(self._show_console_trace_log), bool(self._show_console_debug_log),
+            bool(self._show_console_info_log), bool(self._show_console_warning_log),
+            bool(self._show_console_error_log), bool(self._show_console_fatal_log))
+        with self._console_log_proxy_mutex:
+            state.proxy_on = self._console_log_proxy
         return state
 
     def named_console_state(self, console_logger, proxy_on):
@@ -544,11 +544,11 @@ class YomkLogger(YomkService):
         # 原子读（组合本无原子快照保证），与控制台主闸相互独立，不持任何表锁；
         # proxy 状态读侧与写侧互斥（叶子锁独立作用域，与控制台 proxyOn 各自独立）
         state = LoggerState(
-            bool(self.m_showFileTraceLog), bool(self.m_showFileDebugLog),
-            bool(self.m_showFileInfoLog), bool(self.m_showFileWarningLog),
-            bool(self.m_showFileErrorLog), bool(self.m_showFileFatalLog))
-        with self.m_fileLogProxyMutex:
-            state.proxy_on = self.m_fileLogProxy
+            bool(self._show_file_trace_log), bool(self._show_file_debug_log),
+            bool(self._show_file_info_log), bool(self._show_file_warning_log),
+            bool(self._show_file_error_log), bool(self._show_file_fatal_log))
+        with self._file_log_proxy_mutex:
+            state.proxy_on = self._file_log_proxy
         return state
 
     def named_file_state(self, file_logger, proxy_on):
@@ -572,15 +572,15 @@ class YomkLogger(YomkService):
         if r.msg.m_type == "console":
             # 锁内查找拷引用出锁外使用（与 console_log 双检锁同款模式）
             console_logger = None
-            with self.m_consoleLoggersMutex.gen_rlock():
-                console_logger = self.m_consoleLoggers.get(r.msg.m_logger_name)
+            with self._console_loggers_mutex.gen_rlock():
+                console_logger = self._console_loggers.get(r.msg.m_logger_name)
                 if console_logger is None:
                     return Response(ResStatus.Failed,
                                     "console logger '" + r.msg.m_logger_name +
                                     "' not found")
             # 状态段：条目报逐器门控层真值；proxyOn 在表锁外独立取（proxy 叶子锁独立作用域）
-            with self.m_consoleLogProxyMutex:
-                proxy_on = self.m_consoleLogProxy
+            with self._console_log_proxy_mutex:
+                proxy_on = self._console_log_proxy
             return Response(
                 ResStatus.Succeeded, "ok",
                 LoggerInfo(r.msg.m_logger_name, "console", "",
@@ -588,16 +588,16 @@ class YomkLogger(YomkService):
         if r.msg.m_type == "file":
             # 锁内查找拷引用出锁外使用（与 console 分支同款模式）
             file_logger = None
-            with self.m_fileLoggersMutex.gen_rlock():
-                file_logger = self.m_fileLoggers.get(r.msg.m_logger_name)
+            with self._file_loggers_mutex.gen_rlock():
+                file_logger = self._file_loggers.get(r.msg.m_logger_name)
                 if file_logger is None:
                     return Response(ResStatus.Failed,
                                     "file logger '" + r.msg.m_logger_name +
                                     "' not found")
             # 状态段：条目报文件逐器门控层真值；proxyOn 在表锁外独立取
             # （proxy 叶子锁独立作用域）
-            with self.m_fileLogProxyMutex:
-                proxy_on = self.m_fileLogProxy
+            with self._file_log_proxy_mutex:
+                proxy_on = self._file_log_proxy
             return Response(
                 ResStatus.Succeeded, "ok",
                 LoggerInfo(r.msg.m_logger_name, "file", file_logger.get_dir(),
@@ -611,26 +611,26 @@ class YomkLogger(YomkService):
         # （named_file_state 逐条求值）；
         # 全局主闸态迁出条目、由 /console_global_state 与 /file_global_state 承载
         # console/file 两个 proxyOn 各自独立取（两把 proxy 叶子锁独立作用域），随后传入逐条求值
-        with self.m_consoleLogProxyMutex:
-            proxy_on = self.m_consoleLogProxy
-        with self.m_fileLogProxyMutex:
-            file_proxy_on = self.m_fileLogProxy
+        with self._console_log_proxy_mutex:
+            proxy_on = self._console_log_proxy
+        with self._file_log_proxy_mutex:
+            file_proxy_on = self._file_log_proxy
         # 同 loggers：按锁序嵌套双读锁取跨段快照，逐条构造 LoggerInfo
         # （与 logger_info 命中分支同构；console 段在前、file 段在后，各段字典序）
-        with self.m_consoleLoggersMutex.gen_rlock():
-            with self.m_fileLoggersMutex.gen_rlock():
+        with self._console_loggers_mutex.gen_rlock():
+            with self._file_loggers_mutex.gen_rlock():
                 loggers = [
                     LoggerInfo(
                         name, "console", "",
                         self.named_console_state(
-                            self.m_consoleLoggers[name], proxy_on))
-                    for name in sorted(self.m_consoleLoggers)]
+                            self._console_loggers[name], proxy_on))
+                    for name in sorted(self._console_loggers)]
                 loggers += [
                     LoggerInfo(
-                        name, "file", self.m_fileLoggers[name].get_dir(),
-                        self.named_file_state(self.m_fileLoggers[name],
+                        name, "file", self._file_loggers[name].get_dir(),
+                        self.named_file_state(self._file_loggers[name],
                                               file_proxy_on))
-                    for name in sorted(self.m_fileLoggers)]
+                    for name in sorted(self._file_loggers)]
         # msg 恒 "ok"，数据走 data（清单本身即 data）
         return Response(ResStatus.Succeeded, "ok", LoggerInfoList(loggers))
 

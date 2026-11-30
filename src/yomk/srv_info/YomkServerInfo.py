@@ -30,7 +30,7 @@ class YomkServerInfo(YomkService):
         # 清除基类对 server 的强引用，仅保留弱引用：
         # 否则本实例存活会连带 server 永不销毁，weakref 判活契约失效
         self.server = None
-        self.m_weakServer = weakref.ref(server) if server else None
+        self._weak_server = weakref.ref(server) if server else None
         self.set_name("/YomkServerInfo")
 
     def init(self):
@@ -45,7 +45,7 @@ class YomkServerInfo(YomkService):
 
     def _locked_server(self):
         # server 已销毁时返回 None，由各端点统一走 destroyed 契约
-        return self.m_weakServer() if self.m_weakServer else None
+        return self._weak_server() if self._weak_server else None
 
     def list_services(self, msg):
         server = self._locked_server()

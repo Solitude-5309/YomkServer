@@ -8,28 +8,28 @@ from yomk.server import YomkService
 
 
 class YomkLogger(YomkService):
-    m_consoleLoggers: Dict[str, ConsoleLogger]
-    m_consoleLoggersMutex: Any
-    m_fileLoggers: Dict[str, FileLogger]
-    m_fileLoggersMutex: Any
-    m_showConsoleTraceLog: bool
-    m_showConsoleDebugLog: bool
-    m_showConsoleInfoLog: bool
-    m_showConsoleWarningLog: bool
-    m_showConsoleErrorLog: bool
-    m_showConsoleFatalLog: bool
-    m_showFileTraceLog: bool
-    m_showFileDebugLog: bool
-    m_showFileInfoLog: bool
-    m_showFileWarningLog: bool
-    m_showFileErrorLog: bool
-    m_showFileFatalLog: bool
-    m_consoleLogProxyMutex: Any
-    m_consoleLogProxy: bool
-    m_consoleLogProxyFunc: Any
-    m_fileLogProxyMutex: Any
-    m_fileLogProxy: bool
-    m_fileLogProxyFunc: Any
+    _console_loggers: Dict[str, ConsoleLogger]
+    _console_loggers_mutex: Any
+    _file_loggers: Dict[str, FileLogger]
+    _file_loggers_mutex: Any
+    _show_console_trace_log: bool
+    _show_console_debug_log: bool
+    _show_console_info_log: bool
+    _show_console_warning_log: bool
+    _show_console_error_log: bool
+    _show_console_fatal_log: bool
+    _show_file_trace_log: bool
+    _show_file_debug_log: bool
+    _show_file_info_log: bool
+    _show_file_warning_log: bool
+    _show_file_error_log: bool
+    _show_file_fatal_log: bool
+    _console_log_proxy_mutex: Any
+    _console_log_proxy: bool
+    _console_log_proxy_func: Any
+    _file_log_proxy_mutex: Any
+    _file_log_proxy: bool
+    _file_log_proxy_func: Any
 
     def __init__(self, server: Any) -> None: ...
     def init(self) -> None: ...
