@@ -6,7 +6,7 @@
 __all__ = [
     "LOOP_ALL",
     "LOOP_DESTROY",
-    "LOOP_LOOP",
+    "LOOP_ENTRY_INFO",
     "LOOP_LOOPS",
     "LOOP_POST",
     "LOOP_POST_WAIT",
@@ -14,7 +14,7 @@ __all__ = [
     "LOOP_STOP",
     "LOOP_ALL_DESC",
     "LOOP_DESTROY_DESC",
-    "LOOP_LOOP_DESC",
+    "LOOP_ENTRY_INFO_DESC",
     "LOOP_LOOPS_DESC",
     "LOOP_POST_DESC",
     "LOOP_POST_WAIT_DESC",
@@ -27,7 +27,7 @@ LOOP_POST = "/YomkEventLoop/post"
 LOOP_POST_WAIT = "/YomkEventLoop/post_wait"
 LOOP_DESTROY = "/YomkEventLoop/destroy"
 LOOP_LOOPS = "/YomkEventLoop/loops"
-LOOP_LOOP = "/YomkEventLoop/loop"
+LOOP_ENTRY_INFO = "/YomkEventLoop/entry_info"
 LOOP_ALL = "/YomkEventLoop/all"
 
 LOOP_START_DESC = """
@@ -126,7 +126,7 @@ data 为 StringArray 包（字典序），msg "ok"。
 # Notes
 stop 后循环仍保留在清单中（仅 /destroy 移除）。
 """
-LOOP_LOOP_DESC = """
+LOOP_ENTRY_INFO_DESC = """
 # Overview
 查询单个事件循环的内省快照：运行态、积压数、默认处理函数元信息与队列头 tag 采样。
 

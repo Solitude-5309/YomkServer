@@ -716,8 +716,8 @@ if resp.status == ResStatus.Succeeded:
     log().info("event result: ", resp.msg)
 
 # 内省：单循环状态 + 队列头 n 条 tag 采样（EventLoopInfo：loop_name/running/pending/has_default_func/msg_name/next_tags）
-event_loop().loop("worker_loop").tag_count(5).get_info()
-event_loop().list()              # 全部循环名
+event_loop().loop("worker_loop").tag_count(5).info()
+event_loop().loops()            # 全部循环名
 
 # 停止：停线程但保留队列事件 → 再次 start() 续跑（仅续跑停止前已在队列中的事件）；期间投递被拒（契约 Failed）：
 # "event loop '<名>' does not exist"（循环不存在）；"event loop '<名>' not running, post rejected" / "post wait rejected"（已停止）
@@ -852,7 +852,7 @@ srv_info().fn_url("/DemoService/not_exist").get_info()  # Failed
 resp = srv_info().all()
 ```
 
-说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().list()/loop(n).tag_count(n).get_info()/all()`、FunctionPool 的 `fn_pool().list()/fn_name(n).get_info()/all()`、Logger 的 `log_mgr().console()/file().list()/get_info()/status()/all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
+说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().list()/fn_name(n).get_info()/all()`、Logger 的 `log_mgr().console()/file().list()/get_info()/status()/all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
 
 ## 示例6：日志
 

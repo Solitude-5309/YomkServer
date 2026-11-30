@@ -289,7 +289,7 @@ def section_5():
         # 下限 50 次：高负载下轮询线程可能在投递完成前未被调度（启动饥饿），
         # 投递完成后补足最少轮询数；轮询窗口仍覆盖并发投递期
         while not stop_poll.is_set() or poll_count[0] < 50:
-            r = event_loop().loop("conc_loop").get_info()
+            r = event_loop().loop("conc_loop").info()
             with stat_lock:
                 poll_count[0] += 1
                 if r.status == ResStatus.Succeeded and r.data is not None and r.data.running:

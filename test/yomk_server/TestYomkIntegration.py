@@ -205,7 +205,7 @@ def test_s1_shutdown(N):
     post_loop = event_loop().loop("integration_loop").post()
     check(post_loop == ResStatus.Invalid,
           "shutdown 后 event_loop_post 回归 Invalid（写路径收敛为 ResStatus）")
-    check(event_loop().list().msg == "YomkServer is not initialized",
+    check(event_loop().loops().msg == "YomkServer is not initialized",
           "shutdown 后 event_loop_post 守卫契约消息同根（读路径 INFO_LOOPS）")
     post_ctx = ctx().key("drain_key").value(String("x")).set()
     check(post_ctx == ResStatus.Invalid,

@@ -8,7 +8,7 @@ ExampleYomkEventLoop —— YomkEventLoop 线程隔离事件循环示例：机�
 
 本示例用"机械臂产线一次班次"贯穿 8 个场景：每个场景是一个 show_arm_xxx
 小函数，形成独立小闭环（背景铺垫 -> 操作 -> 日志自证），允许组合多个接口；
-全部 8 个事件循环域终结动作（endpoints start/stop/post/post_wait/destroy/loops/loop/all）无一遗漏。
+全部 8 个事件循环域终结动作（endpoints start/stop/post/post_wait/destroy/loops/entry_info/all）无一遗漏。
 
 日志统一走 YomkLogger 并按 tag 分层（arm.demo 叙事与结果 / arm.motion 运动
 循环线程 / arm.teach 示教循环线程），日志流即执行序、顺着读就能明白：
@@ -18,11 +18,11 @@ ExampleYomkEventLoop —— YomkEventLoop 线程隔离事件循环示例：机�
 
 小示例清单（场景 / 函数 / 展示的接口 / 设计思路）：
 
-场景 1 show_arm_line_start      [/YomkEventLoop/start(loop+handle_fn+msg_name 全累积) / /YomkEventLoop/loop]
-       产线开班：启动运动指令循环（默认处理函数 + msg_name 元数据），/YomkEventLoop/loop
+场景 1 show_arm_line_start      [/YomkEventLoop/start(loop+handle_fn+msg_name 全累积) / /YomkEventLoop/entry_info]
+       产线开班：启动运动指令循环（默认处理函数 + msg_name 元数据），/YomkEventLoop/entry_info
        确认专用线程就绪；重复 START 同名循环为幂等重启（Succeeded 不报错）。
-场景 2 show_arm_motion_queue    [/YomkEventLoop/post / /YomkEventLoop/loop(tag_count=n)]
-       连续下发 5 条运动指令：POST 立即返回不阻塞；/YomkEventLoop/loop(tag_count=n) 观察队列
+场景 2 show_arm_motion_queue    [/YomkEventLoop/post / /YomkEventLoop/entry_info(tag_count=n)]
+       连续下发 5 条运动指令：POST 立即返回不阻塞；/YomkEventLoop/entry_info(tag_count=n) 观察队列
        积压与队首 tag 预览；第 1 条指令执行时递归投递 3 条微调指令排到
        队尾——消费顺序自证同循环 FIFO。
 场景 3 show_arm_dual_loop       [/YomkEventLoop/start(loop+handle_fn) / /YomkEventLoop/post]
@@ -39,7 +39,7 @@ ExampleYomkEventLoop —— YomkEventLoop 线程隔离事件循环示例：机�
 场景 6 show_arm_line_pause      [/YomkEventLoop/stop / /YomkEventLoop/start(同名续跑) / /YomkEventLoop/post]
        班中暂停：STOP 只停线程、保留队列事件；停止后投递被拒；
        再次 START 续跑消化保留事件。
-场景 7 show_arm_dashboard       [/YomkEventLoop/loops / /YomkEventLoop/loop / /YomkEventLoop/all]
+场景 7 show_arm_dashboard       [/YomkEventLoop/loops / /YomkEventLoop/entry_info / /YomkEventLoop/all]
        产线运维面板：循环名清单、单循环详情（含队列 tag 预览）、
        全量导出——框架只回结构化数据，展示格式由用户定义。
 场景 8 show_arm_line_off        [/YomkEventLoop/destroy]
@@ -101,14 +101,14 @@ def log_action(op, api, call):
     log_resp(api, resp)
     return resp
 
-# 操作开始行（返回值需要定制展开的动作，如 /YomkEventLoop/loop//YomkEventLoop/loops//YomkEventLoop/all）：
+# 操作开始行（返回值需要定制展开的动作，如 /YomkEventLoop/entry_info//YomkEventLoop/loops//YomkEventLoop/all）：
 # 由调用处随后打结果行
 def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
 # 自省结果展开：单循环 EventLoopInfo 的全部字段逐行展示（循环名行 + 字段行），
-# /YomkEventLoop/loop 与 /YomkEventLoop/all 共用；紧随其结果行输出，循环名行以 "-" 起头、字段行缩进对齐
-def log_loop_info(api, info):
+# /YomkEventLoop/entry_info 与 /YomkEventLoop/all 共用；紧随其结果行输出，循环名行以 "-" 起头、字段行缩进对齐
+def log_entry_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.loop_name}")
     log().tag("arm.demo").info(f"[{api}]     running: {'on' if info.running else 'off'}")
     log().tag("arm.demo").info(f"[{api}]     pending: {info.pending}")
@@ -174,7 +174,7 @@ def show_arm_line_start():
     log_scene(
         1,
         "产线开班启动运动循环",
-        "/YomkEventLoop/start(loop+handle_fn+msg_name 全累积) / /YomkEventLoop/loop",
+        "/YomkEventLoop/start(loop+handle_fn+msg_name 全累积) / /YomkEventLoop/entry_info",
         "开班时主控模块启动运动指令循环：START 为该名称新建一条专用线程并注册默认处理函数，"
         "msg_name 仅作内省元数据；对已存在名称再次 START 是幂等重启。")
 
@@ -182,10 +182,10 @@ def show_arm_line_start():
                lambda: event_loop().loop("motionLoop").handle_fn(motion_handle).msg_name(String.TYPE_NAME).start())
 
     log_action_start("查看循环运行状态")
-    resp = event_loop().loop("motionLoop").get_info()
-    log_resp("/YomkEventLoop/loop motionLoop", resp)
+    resp = event_loop().loop("motionLoop").info()
+    log_resp("/YomkEventLoop/entry_info motionLoop", resp)
     if resp.data is not None:
-        log_loop_info("/YomkEventLoop/loop", resp.data)
+        log_entry_info("/YomkEventLoop/entry_info", resp.data)
     log_verify("running=on、defaultFunc=on：专用线程已就绪，未指定函数的事件由 motion_handle 处理")
 
     # 重复启动同名循环：幂等重启，不报错也不影响线程与队列
@@ -198,7 +198,7 @@ def show_arm_motion_queue():
     log_scene(
         2,
         "连续下发运动指令",
-        "/YomkEventLoop/post / /YomkEventLoop/loop(tag_count=n)",
+        "/YomkEventLoop/post / /YomkEventLoop/entry_info(tag_count=n)",
         "插补运动连续下发：POST 把事件放进循环队列后立即返回，不阻塞运动控制线程；"
         "tag 仅内省可见，用于观察队列积压；同循环内事件按入队顺序（FIFO）执行。")
 
@@ -209,20 +209,20 @@ def show_arm_motion_queue():
                    lambda cmd=cmd: event_loop().msg(String(cmd)).loop("motionLoop").tag(cmd).post())
 
     log_action_start("立即观察队列积压")
-    resp = event_loop().loop("motionLoop").tag_count(5).get_info()
-    log_resp("/YomkEventLoop/loop motionLoop(5)", resp)
+    resp = event_loop().loop("motionLoop").tag_count(5).info()
+    log_resp("/YomkEventLoop/entry_info motionLoop(5)", resp)
     if resp.data is not None:
-        log_loop_info("/YomkEventLoop/loop", resp.data)
+        log_entry_info("/YomkEventLoop/entry_info", resp.data)
     log_verify("正在执行的事件不计入 pending，nextTags 列出待处理指令的 tag——POST 已返回而指令仍在排队")
 
     log().tag("arm.demo").info("等待队列排空，观察 arm.motion 日志的消费顺序：mv2..mv5 之后才是 fine1..fine3...")
     time.sleep(1.8)
 
     log_action_start("排空后复查")
-    resp = event_loop().loop("motionLoop").tag_count(5).get_info()
-    log_resp("/YomkEventLoop/loop motionLoop(5)", resp)
+    resp = event_loop().loop("motionLoop").tag_count(5).info()
+    log_resp("/YomkEventLoop/entry_info motionLoop(5)", resp)
     if resp.data is not None:
-        log_loop_info("/YomkEventLoop/loop", resp.data)
+        log_entry_info("/YomkEventLoop/entry_info", resp.data)
     log_verify("mv1 执行中触发的 fine1..fine3 排到已入队指令之后消费——同循环 FIFO，递归投递不插队")
 
 # 场景 3：双循环并行（示教器独立于主控）
@@ -313,10 +313,10 @@ def show_arm_line_pause():
                lambda: event_loop().loop("motionLoop").stop())
 
     log_action_start("查看暂停后状态")
-    resp = event_loop().loop("motionLoop").get_info()
-    log_resp("/YomkEventLoop/loop motionLoop", resp)
+    resp = event_loop().loop("motionLoop").info()
+    log_resp("/YomkEventLoop/entry_info motionLoop", resp)
     if resp.data is not None:
-        log_loop_info("/YomkEventLoop/loop", resp.data)
+        log_entry_info("/YomkEventLoop/entry_info", resp.data)
     log_verify("running=off 且积压事件保留在队列：STOP 只停线程不清队列，可续跑")
 
     log_action("停止态投递被拒", "/YomkEventLoop/post motionLoop (已停止)",
@@ -329,10 +329,10 @@ def show_arm_line_pause():
     time.sleep(0.6)
 
     log_action_start("确认积压已消化")
-    resp = event_loop().loop("motionLoop").get_info()
-    log_resp("/YomkEventLoop/loop motionLoop", resp)
+    resp = event_loop().loop("motionLoop").info()
+    log_resp("/YomkEventLoop/entry_info motionLoop", resp)
     if resp.data is not None:
-        log_loop_info("/YomkEventLoop/loop", resp.data)
+        log_entry_info("/YomkEventLoop/entry_info", resp.data)
     log_verify("续跑后保留事件按 FIFO 消化完毕，pending 归零：STOP/START 不丢事件")
 
 # 场景 7：产线运维面板巡检
@@ -340,13 +340,13 @@ def show_arm_dashboard():
     log_scene(
         7,
         "产线运维面板",
-        "/YomkEventLoop/loops / /YomkEventLoop/loop / /YomkEventLoop/all",
-        "运维面板巡检：/YomkEventLoop/loops 拉取循环名清单；/YomkEventLoop/loop 单查循环详情（含队列 tag "
+        "/YomkEventLoop/loops / /YomkEventLoop/entry_info / /YomkEventLoop/all",
+        "运维面板巡检：/YomkEventLoop/loops 拉取循环名清单；/YomkEventLoop/entry_info 单查循环详情（含队列 tag "
         "预览）；/YomkEventLoop/all 全量导出——框架只回结构化数据，展示格式由用户定义。")
 
     # 循环名清单（结构化列表）
     log_action_start("巡检循环名清单")
-    loops_resp = event_loop().list()
+    loops_resp = event_loop().loops()
     log_resp("/YomkEventLoop/loops", loops_resp)
     if loops_resp.data:
         for loop_name in loops_resp.data:
@@ -354,10 +354,10 @@ def show_arm_dashboard():
 
     # 单循环抽查：运动循环（含队列 tag 预览，队列空时 nextTags 为空表）
     log_action_start("抽查运动循环详情")
-    loop_resp = event_loop().loop("motionLoop").tag_count(3).get_info()
-    log_resp("/YomkEventLoop/loop motionLoop(3)", loop_resp)
+    loop_resp = event_loop().loop("motionLoop").tag_count(3).info()
+    log_resp("/YomkEventLoop/entry_info motionLoop(3)", loop_resp)
     if loop_resp.data is not None:
-        log_loop_info("/YomkEventLoop/loop", loop_resp.data)
+        log_entry_info("/YomkEventLoop/entry_info", loop_resp.data)
     log_verify("motionLoop：running=on、defaultFunc=on（场景 1 注册的默认处理函数仍在）")
 
     # 全量导出（结构化列表），逐循环展开全部字段
@@ -366,7 +366,7 @@ def show_arm_dashboard():
     log_resp("/YomkEventLoop/all", all_resp)
     if all_resp.data:
         for info in all_resp.data:
-            log_loop_info("/YomkEventLoop/all", info)
+            log_entry_info("/YomkEventLoop/all", info)
 
 # 场景 8：收班下线（DESTROY 与 not-found 惯例）
 def show_arm_line_off():
@@ -383,7 +383,7 @@ def show_arm_line_off():
                lambda: event_loop().loop("teachLoop").destroy())
 
     log_action_start("巡检清单确认已清空")
-    loops_resp = event_loop().list()
+    loops_resp = event_loop().loops()
     log_resp("/YomkEventLoop/loops", loops_resp)
     log_verify("循环清单已空：机械臂班次结束，全部专用线程已下线"
                if not loops_resp.data else "循环清单非空：存在未销毁循环")
@@ -393,8 +393,8 @@ def show_arm_line_off():
     log_action("已销毁循环停止被拒", "/YomkEventLoop/stop motionLoop (已销毁)",
                lambda: event_loop().loop("motionLoop").stop())
     log_action_start("已销毁循环查询被拒")
-    resp = event_loop().loop("motionLoop").get_info()
-    log_resp("/YomkEventLoop/loop motionLoop (已销毁)", resp)
+    resp = event_loop().loop("motionLoop").info()
+    log_resp("/YomkEventLoop/entry_info motionLoop (已销毁)", resp)
     log_verify("对已销毁循环的一切操作 -> Failed(event loop 'motionLoop' does not exist)：not-found 惯例，销毁不可续跑")
 
 def main():

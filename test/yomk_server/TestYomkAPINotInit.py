@@ -101,7 +101,7 @@ def main():
     check(resp == ResStatus.Invalid,
           "event_loop_start 未初始化返回 Invalid")
     # 写路径链式终结收敛为 ResStatus（无 msg）；契约消息同根改由读路径 Response 承载
-    check(event_loop().list().msg == "YomkServer is not initialized",
+    check(event_loop().loops().msg == "YomkServer is not initialized",
           "模块 API 守卫契约消息同根（读路径 event_loop_info_loops）")
 
     fallback = String("fallback")

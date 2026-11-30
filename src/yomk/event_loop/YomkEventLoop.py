@@ -10,7 +10,7 @@ from yomk.server import YomkService
 from yomk.url.event_loop import (
     LOOP_ALL_DESC,
     LOOP_DESTROY_DESC,
-    LOOP_LOOP_DESC,
+    LOOP_ENTRY_INFO_DESC,
     LOOP_LOOPS_DESC,
     LOOP_POST_DESC,
     LOOP_POST_WAIT_DESC,
@@ -40,14 +40,14 @@ class YomkEventLoop(YomkService):
                           LOOP_DESTROY_DESC)
         # 调试内省接口，端点挂在本服务 funcMap
         self.install_func("/loops", self.loops, "", LOOP_LOOPS_DESC)
-        self.install_func("/loop", self.loop_info, EventLoopQuery.TYPE_NAME,
-                          LOOP_LOOP_DESC)
+        self.install_func("/entry_info", self.entry_info, EventLoopQuery.TYPE_NAME,
+                          LOOP_ENTRY_INFO_DESC)
         self.install_func("/all", self.list_all, "", LOOP_ALL_DESC)
         return 0
 
     def _not_found(self, loop_name):
         # not-found 契约：WARN 携具体名 + 同串 Response（stop/destroy/post/
-        # post_wait/loopInfo 五处共用）
+        # post_wait/entryInfo 五处共用）
         diag_warn("event loop '" + loop_name + "' does not exist")
         return Response(ResStatus.Failed,
                         "event loop '" + loop_name + "' does not exist")
@@ -137,7 +137,7 @@ class YomkEventLoop(YomkService):
             loop_names = sorted(self._event_loop.keys())
         return Response(ResStatus.Succeeded, "ok", StringArray(loop_names))
 
-    def loop_info(self, msg):
+    def entry_info(self, msg):
         # 内省：单个事件循环元信息，收结构化 EventLoopQuery：unpack 失败返回
         # Failed；名称按字面量精确匹配、不做任何切分；采样数越界回退默认 3（不抛不崩）
         r = unpack(msg, EventLoopQuery)

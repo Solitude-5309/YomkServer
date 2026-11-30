@@ -244,7 +244,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `event_loop().loop(name)` | `.stop()` → `ResStatus`（停线程、**保留队列事件**）；`.destroy()` → `ResStatus`（停线程 + 清空队列 + 以 Failed 终结被丢弃事件的 on_done，移出循环表，不可续跑） |
 | `event_loop().msg(msg).loop(name).handle_fn(fn).tag(t)` | `.post()` → `ResStatus`（**仅入队结果，非执行结果**；执行结果经 `.on_done(cb)` 回调恰一次，未注册则丢弃）；`.post_wait()` → `Response`（阻塞至执行完成，**返回值即处理函数的执行结果**，语义同 `request()`；与 `.on_done()` 互斥）；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由处理函数自行 `unpack` / 守卫；`handle_fn`/`tag` 可省略 |
 | `event_loop().msg(m).loop(n).handle_fn(f).tag(t).on_done(cb)` | 仅 `post()` 生效：执行完毕回调恰一次，参数即处理函数返回的 `Response`（异常/丢弃事件同样经其以 `Failed` 终结）；worker 线程执行、不得阻塞、异常框架捕获、捕获对象须弱绑定；与 `post_wait()` 互斥（同设时不发请求返回 `Invalid`） |
-| `event_loop().loop(name).tag_count(n)` / — | `.get_info()` 单循环 `EventLoopInfo`（含队列头 n 条 tag 采样，n 省略 = 3）/ `.list()` 循环名清单 / `.all()` 全量，均 → `Response` |
+| `event_loop().loop(name).tag_count(n)` / — | `.info()` 单循环 `EventLoopInfo`（含队列头 n 条 tag 采样，n 省略 = 3）/ `.loops()` 循环名清单 / `.all()` 全量，均 → `Response` |
 
 语义注记：
 

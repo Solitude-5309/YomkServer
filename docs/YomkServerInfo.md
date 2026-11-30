@@ -40,7 +40,7 @@ srv_info().all()                                 # 全量服务拓扑（服务 �
 |---|---|
 | 日志 | `log_mgr().console()/file().list()`、`.console(name)/.file(name).get_info()`、`.status()`、`.all()`（见 [YomkLogger.md](YomkLogger.md)） |
 | 上下文 | `ctx().keys()`、`.key(k).info()`、`.groups()`、`.all()`（见 [YomkContext.md](YomkContext.md)） |
-| 事件循环 | `event_loop().list()`、`.loop(name).get_info()`、`.all()`（见 [YomkEventLoop.md](YomkEventLoop.md)） |
+| 事件循环 | `event_loop().loops()`、`.loop(name).info()`、`.all()`（见 [YomkEventLoop.md](YomkEventLoop.md)） |
 | 函数池 | `fn_pool().list()`、`.fn_name(name).get_info()`、`.all()`（见 [YomkFunctionPool.md](YomkFunctionPool.md)） |
 
 ## 完整示例

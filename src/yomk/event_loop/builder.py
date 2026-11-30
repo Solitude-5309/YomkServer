@@ -12,7 +12,7 @@ from yomk.server.YomkService import _yomk_weak_slot_fill
 from yomk.url.event_loop import (
     LOOP_ALL,
     LOOP_DESTROY,
-    LOOP_LOOP,
+    LOOP_ENTRY_INFO,
     LOOP_LOOPS,
     LOOP_POST,
     LOOP_POST_WAIT,
@@ -29,7 +29,7 @@ class EventLoopBuilder:
     Usage:
         Start:  event_loop().loop(n).handle_fn(fn).msg_name(m).start()
         Post:   event_loop().msg(d).loop(n).handle_fn(fn).tag(t).post() / .post_wait()
-        Query:  list() / loop(n).tag_count(k).get_info() / all()
+        Query:  loops() / loop(n).tag_count(k).info() / all()
 
         start 对同名循环只重启、不更换默认函数；post 异步入队并立即返回（执行
         结果经 on_done(cb) 回调一次，未注册则丢弃），post_wait 阻塞至执行完成
@@ -134,7 +134,7 @@ class EventLoopBuilder:
         return _facade.chain_status(
             _facade.api_request(LOOP_DESTROY, String(self._name)))
 
-    def list(self):
+    def loops(self):
         """Return all loop names as a plain list.
 
         返回全部循环名（裸 list）；未初始化返回 Invalid，类型不符返回 Failed。
@@ -147,13 +147,13 @@ class EventLoopBuilder:
             res.data = r.msg.items
         return res
 
-    def get_info(self):
+    def info(self):
         """Return introspection metadata of the target loop.
 
         返回指定循环的内省元信息；循环不存在返回 Failed。
         """
         return _facade.api_request(
-            LOOP_LOOP, EventLoopQuery(self._name, self._tag_count))
+            LOOP_ENTRY_INFO, EventLoopQuery(self._name, self._tag_count))
 
     def all(self):
         """Return introspection metadata of all loops as a plain list.

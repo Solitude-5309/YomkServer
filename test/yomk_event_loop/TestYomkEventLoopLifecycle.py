@@ -147,9 +147,9 @@ def line_of(loop, name, tag_count=3):
 
 def info_of_api(name, tag_count=None):
     if tag_count is not None:
-        r = event_loop().loop(name).tag_count(tag_count).get_info()
+        r = event_loop().loop(name).tag_count(tag_count).info()
     else:
-        r = event_loop().loop(name).get_info()
+        r = event_loop().loop(name).info()
     return r.data if r.status == ResStatus.Succeeded else None
 
 # ============ Section 1+2: stop 保留 + start 续跑（白盒）============
@@ -435,7 +435,7 @@ def section_9():
 
     # 越界数字 tagCount（D3 回归）：int 越界回退不再崩溃，回退默认 3；
     # 冻结窗口（队列 2 条）一并验证截断与原值保留（结构化 EventLoopQuery 字段投递）
-    oob = event_loop().loop("api_loop").tag_count(99999999999999999999).get_info()
+    oob = event_loop().loop("api_loop").tag_count(99999999999999999999).info()
     check(oob.status == ResStatus.Succeeded, "越界数字 tagCount 返回 Succeeded（不崩溃）")
     check(oob.msg == "ok", "越界数字 tagCount 命中 msg 恒为 ok")
     check(isinstance(oob.data, EventLoopInfo),
@@ -468,23 +468,23 @@ def section_9():
           "POST_WAIT 不存在循环返回 Failed")
     check(event_loop().loop("no_such").destroy() ==
           ResStatus.Failed, "DESTROY 不存在循环返回 Failed")
-    check(event_loop().loop("no_such").get_info().status ==
+    check(event_loop().loop("no_such").info().status ==
           ResStatus.Failed, "INFO_LOOP 不存在循环返回 Failed")
 
     # INFO_LOOP 数字 tagCount 路径（结构化 EventLoopQuery）：大数值（合法范围）与
     # 常规采样数均以 Succeeded + msg 恒 "ok" 承载，截断语义由冻结窗口断言覆盖
-    r5 = event_loop().loop("api_loop").tag_count(5).get_info()
+    r5 = event_loop().loop("api_loop").tag_count(5).info()
     check(r5.status == ResStatus.Succeeded and r5.msg == "ok",
           "结构化载荷解析 tagCount=5")
-    r7 = event_loop().loop("api_loop").tag_count(7).get_info()
+    r7 = event_loop().loop("api_loop").tag_count(7).info()
     check(r7.status == ResStatus.Succeeded and r7.msg == "ok",
           "结构化载荷解析 tagCount=7")
-    r1m = event_loop().loop("api_loop").tag_count(1000000).get_info()
+    r1m = event_loop().loop("api_loop").tag_count(1000000).info()
     check(r1m.status == ResStatus.Succeeded and r1m.msg == "ok",
           "大数值 tagCount 正常解析（合法范围内）")
 
     # INFO_LOOPS：api_loop 存活时列表包含其名（loops() 遍历路径；销毁后移除验证见段尾）
-    loops_alive_resp = event_loop().list()
+    loops_alive_resp = event_loop().loops()
     check(loops_alive_resp.status == ResStatus.Succeeded, "INFO_LOOPS 返回 Succeeded")
     loops_alive = loops_alive_resp.data
     check(loops_alive is not None and "api_loop" in loops_alive,
@@ -507,7 +507,7 @@ def section_9():
           "POST 空循环名返回 Succeeded")
     check(wait_until(lambda: bool(order_snapshot()) and order_snapshot()[-1] == "empty", 2.0),
           "空循环名事件正常执行")
-    check(event_loop().loop("").get_info().status ==
+    check(event_loop().loop("").info().status ==
           ResStatus.Succeeded, "INFO_LOOP 空循环名返回 Succeeded")
     check(event_loop().loop("").destroy() ==
           ResStatus.Succeeded, "DESTROY 空循环名返回 Succeeded")
@@ -516,7 +516,7 @@ def section_9():
     long_name = "L" * 65536
     check(event_loop().loop(long_name).start() ==
           ResStatus.Succeeded, "START 超长循环名返回 Succeeded")
-    long_info = event_loop().loop(long_name).get_info()
+    long_info = event_loop().loop(long_name).info()
     check(long_info.status == ResStatus.Succeeded, "INFO_LOOP 超长循环名返回 Succeeded")
     check(long_info.data is not None and long_info.data.loop_name == long_name,
           "INFO_LOOP 完整回显超长循环名")
@@ -526,7 +526,7 @@ def section_9():
     # 销毁移除条目
     check(event_loop().loop("api_loop").destroy() ==
           ResStatus.Succeeded, "DESTROY api_loop 返回 Succeeded")
-    loops_resp = event_loop().list()
+    loops_resp = event_loop().loops()
     check(loops_resp.status == ResStatus.Succeeded, "INFO_LOOPS 返回 Succeeded")
     loops_arr = loops_resp.data
     check(loops_arr is not None and "api_loop" not in loops_arr,
