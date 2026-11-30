@@ -85,8 +85,9 @@ server().srv(ExtensionService).create()   # 显式注册后 /ExtensionService/* 
 ## 安装与验证
 
 ```bash
-bash install.sh        # 交互输入框架安装路径（默认取 YOMK_PREFIX_PATH）
-python3 test/test_extension.py
+bash install.sh                        # 交互输入框架安装路径（默认取 YOMK_PREFIX_PATH），
+                                       # 结尾输出可直接复制的验证命令
+python3 test/test_extension.py         # 就地运行测试（退出码 0 = 通过）
 ```
 
 ## 使用示例

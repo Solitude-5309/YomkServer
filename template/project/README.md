@@ -51,8 +51,9 @@ TemplateProject/
 ## Linux 运行
 
 ```bash
-bash check_env.sh          # 检查 YomkServerPy 运行环境（PYTHONPATH 由框架安装环节配置）
-python main.py
+bash check_env.sh          # 检查 YomkServerPy 运行环境（PYTHONPATH 由框架安装环节配置），
+                           # 通过时输出可直接复制的启动命令
+python3 main.py
 ```
 
 `check_env.sh` 检查 python3 可用性并验证 `import yomk.server`（含命名空间锚点），输出框架版本；失败时提示 PYTHONPATH 应指向的 site-packages 路径。

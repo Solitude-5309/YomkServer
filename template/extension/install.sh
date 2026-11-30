@@ -88,4 +88,5 @@ else
 fi
 
 echo "安装完成，扩展已并入框架 yomk 命名空间，新开任意终端即可 import yomk.extension / yomk.msgs.extension / yomk.url.extension"
-echo "可运行验证: python3 ${SCRIPT_DIR}/test/test_extension.py"
+echo "运行以下命令验证："
+echo "    python3 ${SCRIPT_DIR}/test/test_extension.py"
