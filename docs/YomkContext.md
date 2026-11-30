@@ -9,6 +9,7 @@
 | 创建 | `ctx().key(k).group(g).value(msg)` | `.create()` → `ResStatus`（g 省略 = 缺省 `"main"`；`msg` 为具体消息实例） |
 | 设置（整体替换） | `ctx().key(k).group(g).value(msg)` | `.set()` → `ResStatus`（新值 TYPE_NAME 须与存量一致） |
 | 类型化读 | `ctx().key(k).group(g).msg(cls)` | `.with_default(d).get()` → 消息实例（字段经 `.value` / `.items` 读取）；`.with_default` 可省略（未命中回退 `None`）；`cls` **必填**且须为具体消息类（省略或体系外类 → `TypeError`）；`d` 须是同 `TYPE_NAME` 的消息实例或 `None`（违例 → `TypeError`）；`get()` 按 TYPE_NAME 精确比对（对齐 C++ `msg<T>()` 类型名语义）：不符记 WARN `typed read context key '<key>' type mismatch, expect '<期望>', got '<实际>', return default value` 并回退 `d` |
+| 读-改-写 | 同上（`msg(cls)`） | `.get_copy()` → 独立副本消息实例（`get()` 结果的 `clone()`，命中含 default 回退；无 default 未命中返回 `None`）：改副本不写穿存储，改完经 `.value(copy).set()` 提交 |
 | 销毁键 | `ctx().key(k).group(g)` | `.destroy()` → `ResStatus` |
 | 键级校验门控 | `ctx().key(k).group(g).checker_fn(fn)` | `.apply()` → `ResStatus` |
 | 键级变更监听 | `ctx().key(k).group(g).monitor_fn(fn).async_(on)` | `.apply()` → `ResStatus`；`.async_(on)` 可省略 = 同步 |
@@ -35,6 +36,16 @@ ctx().key("config").value(String("new_value")).set()
 # 2. 类型化读（只读快照；未命中/未初始化回退兜底消息）
 val = ctx().key("config").msg(String).with_default(String("fallback")).get()
 log().info("config:", val.value)
+
+# 2.1 读-改-写：get_copy() 取独立副本，改完 set 提交（改副本不写穿存储）
+copy = ctx().key("config").msg(String).get_copy()
+if copy:
+    copy.value = "patched"
+    ctx().key("config").value(copy).set()
+
+# > ℹ️ 读出口是只读快照（python 无 const 类型系统，框架以契约承载——对齐 C++
+# > shared_ptr<const T>）：get() 返回的是存储对象本体（零拷贝），原地修改即违约
+# > （写穿存储、绕过门控）；需要修改用 get_copy() 取独立副本（值语义）。
 
 # 3. 变更前校验门控：只能注册到已存在的键；组开关默认关，注册后须显式 enable
 ctx().key("config").checker_fn(
@@ -63,10 +74,11 @@ ctx().key("config").destroy()          # 删除键
 - **诊断契约**（经 `yomk._diag` 输出，与 C++ 对齐）：空组名/空键/空值/键不存在/类型错配/checker 拒绝/监控池停止后投递丢弃走 `WARN`（文案携具体键值与期望/实际类型名）；同步 monitor 回调异常 `ERROR`；端点收错类型包不打诊断，统一返 `Failed "msg is not Context/ContextGroupKey/String/ContextChecker/ContextMonitor, got '<type>'"`（调用入口传裸值则是 `TypeError`，见 [YomkMsg.md](YomkMsg.md#载荷契约任意载荷端点自守卫)）。
 - **URL 常量**：ctx 域 14 个端点常量与 C++ `YomkContextUrl.h` 一一对应，从 `yomk.url.ctx` 导入（`CTX_CREATE`/`CTX_GET`/`CTX_SET`/`CTX_DESTROY`/`CTX_KEYS`/`CTX_KEY`/`CTX_GROUPS`/`CTX_ALL`/`CTX_TURN_ON_CHECKER` 等）；builder 内部即用这些常量组链，用户自定义注册亦可直接复用。
 - **读终结未初始化守卫**：`get()`/`keys()`/`info()`/`groups()`/`all()` 在 server 未初始化时记 `ERROR` 诊断，`get()` 回退兜底消息（`with_default` 的值或 `None`）、其余返回 `Invalid "YomkServer is not initialized"`；写路径未初始化由请求域收敛（`Invalid "YomkServer is not initialized"`）。
-- **读取快照勿原地修改**：`get()` 返回存储的消息实例引用（非拷贝），改字段请构造新消息再 `.set()`；原地修改与并发读竞争、可能崩溃。
+- **值语义（写时 clone / 只读快照）**：`create`/`set` 在锁外 `clone()` 出独立快照存入表内，调用方提交后继续改写自己的句柄不影响存储，也不可能绕过 checker/monitor；checker/monitor 收到的 `ctx.value` 就是入库快照，与调用方句柄物理隔离（checker 与 monitor 所见为同一对象）。`get()` 返回存储对象本体（零拷贝，与存储同一对象），set 整体替换后先前 `get()`/monitor 持有者冻结为旧快照（无撕裂读）。
+- **只读契约（python 无 const，以约定承载）**：`get()` 出口按只读约定使用——python 无 `const` 类型系统（对齐 C++ `shared_ptr<const T>` 的语义而非机制），原地修改即违约（写穿存储、绕过门控）。合法修改路径是读-改-写三段式：`get()` 拿只读视图 → `get_copy()` 取独立副本并修改 → `.value(copy).set()` 提交；`get_copy()` 未命中回退 default 副本、无 default 时返回 `None`。
 - **键级回调注册前提**：`checker_fn`/`monitor_fn` 只能注册到**已存在**的键（键不存在返回 `Failed "context key '<key>' does not exist"`），即先 `create()` 再注册。
 - **Checker 生效条件**：组级开关 ON **且**该键已注册 checker 才参与门控；门控在写锁内执行，**回调内重入 set 会死锁**。
-- **Monitor 执行语义**：`.async_(True)` 经该组单线程池按 set 提交序保序送达；同步形态在写锁外即时执行，并发 set 下不保证跨线程序。仅通知"发生了一次 set"并回传该次键值快照（`Context` 包，`key/value/group` 字段，`value` 为消息实例），**不保证快照实时性**（读最新值请再走 `get()`）。
+- **Monitor 执行语义**：`.async_(True)` 经该组单线程池按 set 提交序保序送达；同步形态在写锁外即时执行，并发 set 下不保证跨线程序。仅通知"发生了一次 set"并回传该次键值快照（`Context` 包，`key/value/group` 字段，`value` 为**入库 clone 快照**，与调用方句柄物理隔离），**不保证快照实时性**（读最新值请再走 `get()`）。
 - 服务成员函数注册为 checker/monitor 时须用 `self.weak_func(...)` 弱绑定，`discard` 可省略——消费槽位注册期按 API 形态自动填充缺省（checker→`"check"`、monitor→`"none"`）；也可显式声明，误配注册期即诊断。见 [YomkServer.md](YomkServer.md) 弱绑定一节。
 
 ## 内部结构

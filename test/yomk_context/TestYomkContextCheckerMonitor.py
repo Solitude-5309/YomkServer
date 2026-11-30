@@ -353,6 +353,45 @@ def main():
     check(seq_ok, "每线程子序列严格递增且完整（入队序=提交序 + 单线程 FIFO）")
     ctx().monitor().disable()
 
+    # ============ 只读快照（对齐 main clone 快照契约）============
+    print("===== 只读快照：checker/monitor 收入库快照，与调用方句柄隔离 =====")
+
+    snap_handle = String("snap1")
+    resp = ctx().key("snap_key").value(snap_handle).create()
+    check(resp == ResStatus.Succeeded, "RS.1 创建 snap_key 成功")
+
+    seen = {}
+    resp = ctx().key("snap_key").checker_fn(
+        lambda c: (seen.__setitem__("checker", c.value), CheckStatus.eAccept)[1]).apply()
+    check(resp == ResStatus.Succeeded, "RS.2 注册 checker 成功")
+    resp = ctx().key("snap_key").monitor_fn(
+        lambda c: seen.__setitem__("monitor", c.value)).apply()
+    check(resp == ResStatus.Succeeded, "RS.3 注册 monitor 成功")
+    ctx().group().checker().enable()
+    ctx().group().monitor().enable()
+
+    snap_handle.value = "DIRTY-BEFORE-SUBMIT"   # 提交前改句柄
+    set_resp = ctx().key("snap_key").value(String("snap2")).set()
+    check(set_resp == ResStatus.Succeeded, "RS.4 set snap_key 成功")
+
+    check("checker" in seen and seen["checker"].value == "snap2",
+          "RS.5 checker 收到入库快照 snap2（非被污染句柄）")
+    check("monitor" in seen and seen["monitor"] is seen["checker"],
+          "RS.6 monitor 收到与 checker 同一入库快照")
+
+    snap_handle.value = "DIRTY-AFTER-SUBMIT"
+    got = ctx().key("snap_key").msg(String).get()
+    check(got.value == "snap2" and got is seen["checker"],
+          "RS.7 set 后改写句柄不影响存储；get 返回 == 入库快照（零拷贝同一对象）")
+
+    # 旧快照冻结：二次 set 后先前快照仍为旧内容
+    ctx().key("snap_key").value(String("snap3")).set()
+    frozen = got
+    check(frozen.value == "snap2" and frozen is not ctx().key("snap_key").msg(String).get(),
+          "RS.8 二次 set 后旧快照冻结（内容仍 snap2，整体替换非原地改）")
+
+    check(ctx().key("snap_key").destroy() == ResStatus.Succeeded, "RS.9 清理 snap_key")
+
     # ============ Section 13: 异步 monitor 排空（deinit），末尾调用 shutdown ============
     ctx().monitor().enable()
     resp = ctx().key("mon_drain").value(String("d0")).create()

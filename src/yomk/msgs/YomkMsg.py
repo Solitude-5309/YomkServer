@@ -2,8 +2,11 @@
 
 消息基类、类型化解包与失败文案：TYPE_NAME 继承即得、随重命名自动跟随；基类为抽象
 类不可直接实例化（对齐 C++ 纯虚基类），故 ``isinstance`` 即完备实例判据；unpack
-返回 UnpackResult（判真取 msg、判假取 error），标准不符文案经单一构造器生成。
+返回 UnpackResult（判真取 msg、判假取 error），标准不符文案经单一构造器生成；
+clone 提供值语义拷贝路径（写时拷入类契约的唯一合法复制途径）。
 """
+
+import copy
 
 _READ_ONLY = "TYPE_NAME is a read-only class constant"
 
@@ -75,6 +78,21 @@ class YomkMsg(metaclass=_YomkMsgMeta):
     """
 
     TYPE_NAME = _TypeNameValue("")   # 基类自身不参与比对
+
+    def clone(self):
+        """Return an independent copy of this message (value-semantics copy path).
+
+        返回本消息的独立副本（值语义拷贝路径，对齐 C++ ``clone()`` 拷贝构造口径）：
+        逐字段深拷贝（``__dict__`` deepcopy——消息字段为标量/list/嵌套消息，不含
+        线程原语与文件句柄，深拷贝安全），嵌套消息字段同样获得独立副本；``TYPE_NAME``
+        随 ``__dict__`` 拷贝携带，副本与本体恒同类型名。子类无需重写——字段即载荷。
+
+        框架收窄契约：调用方把消息移交给框架存储类槽位（如 ctx ``value()``）后，
+        改写自己句柄不影响存储；需要"取一份可改的副本"时 clone 是唯一合法途径。
+        """
+        new = object.__new__(type(self))
+        new.__dict__ = copy.deepcopy(self.__dict__)
+        return new
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

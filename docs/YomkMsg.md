@@ -39,6 +39,7 @@
 | 端点声明 | `self.install_func("/x", self.x, MyMsg.TYPE_NAME)` |
 | 端点体校验 | `r = unpack(msg, MyMsg)` → `if not r: return Response(Failed, r.error)`，命中字段取 `r.msg.<field>` |
 | 调用方解包返回 | `unpack(res.data, MyMsg)` → `UnpackResult`：判真取 `r.msg`、判假取 `r.error` |
+| 值语义拷贝 | `copy = msg.clone()` → 独立副本（逐字段深拷贝，子类零成本继承；TYPE_NAME 随拷携带）。框架收窄契约：移交框架存储类槽位后改写自己句柄不影响存储；需要"可改的副本"时 clone 是唯一合法途径 |
 | 请求负载 | `server().url(u).msg(MyMsg(...)).request()` |
 
 ## 标准内置集（std 类）

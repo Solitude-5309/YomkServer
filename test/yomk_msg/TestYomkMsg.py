@@ -478,6 +478,24 @@ def s7_structured_lists():
               f"{cls.__name__} 元素为 msg 类实例")
 
 
+
+# ============ S8. clone 值语义契约（对齐 main clone） ============
+def s8_clone():
+    print("===== S8. clone 值语义契约 =====")
+    m = String("v1")
+    c = m.clone()
+    check(c is not m and isinstance(c, String), "clone 返回同类型独立副本")
+    check(c.TYPE_NAME == m.TYPE_NAME and c.value == "v1", "clone 携带 TYPE_NAME 与字段值")
+    c.value = "v2"
+    check(m.value == "v1", "改副本不影响本体（独立存储）")
+
+    # 嵌套消息字段深拷贝
+    outer = ContextGroupKey("g", "k")
+    outer_clone = outer.clone()
+    check(outer_clone is not outer and outer_clone.group == "g"
+          and outer_clone.key == "k", "多字段消息 clone 字段透传")
+
+
 def main():
     s1_type_name_rules()
     s2_std_classes()
@@ -486,6 +504,7 @@ def main():
     s5_unpack_result()
     s6_framework_type_names()
     s7_structured_lists()
+    s8_clone()
 
     print("===== summary =====")
     if g_failed:

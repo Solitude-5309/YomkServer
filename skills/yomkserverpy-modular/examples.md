@@ -641,6 +641,11 @@ ctx().group("motion").key("state").value(String("running")).set()
 
 # 类型化读（msg(cls) 必填；with_default 传同 TYPE_NAME 消息或 None；不符记 WARN 回退兜底消息）
 val = ctx().key("config").msg(String).with_default(String("fallback")).get()
+# 读-改-写三段式：get_copy 取独立副本，改完 set 提交（改副本不写穿存储；ctx 写入为值语义——框架 clone 入表）
+copy = ctx().key("config").msg(String).get_copy()
+if copy:
+    copy.value = "patched"
+    ctx().key("config").value(copy).set()
 print(val.value)
 
 # 写路径失败契约（裸链可查 msg）：入参非法 Invalid——

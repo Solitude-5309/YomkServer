@@ -240,6 +240,54 @@ def main():
     check(resp.status == ResStatus.Succeeded, "keys 全部销毁后返回 Succeeded")
     check(resp.data == [], "keys 全部销毁后返回空数组")
 
+    # ============ 值语义（对齐 main clone 快照契约）============
+    print("===== 值语义：写时 clone / 只读快照 / get_copy 读-改-写 =====")
+
+    handle = String("first")
+    resp = ctx().key("vs_key").value(handle).create()
+    check(resp == ResStatus.Succeeded, "VS.1 创建 vs_key 成功")
+
+    g1 = ctx().key("vs_key").msg(String).get()
+    g2 = ctx().key("vs_key").msg(String).get()
+    check(g1 is g2, "VS.2 两次 get 返回同一只读快照（零拷贝）")
+
+    handle.value = "MUTATED-BY-CALLER"
+    g3 = ctx().key("vs_key").msg(String).get()
+    check(g3.value == "first" and g3 is not handle,
+          "VS.3 改写原句柄不影响存储（create 时 clone 隔离）")
+
+    set_handle = String("second")
+    ctx().key("vs_key").value(set_handle).set()
+    frozen = g3  # set 之前的读快照
+    after_set = ctx().key("vs_key").msg(String).get()
+    check(frozen.value == "first" and frozen is not after_set,
+          "VS.4 set 整体替换：先前 get 快照冻结为旧值（非新对象）")
+    set_handle.value = "MUTATED-AFTER-SET"
+    after_mutate = ctx().key("vs_key").msg(String).get()
+    check(after_mutate.value == "second",
+          "VS.5 set 后改写原句柄不影响存储（clone 隔离）")
+
+    copy = ctx().key("vs_key").msg(String).get_copy()
+    check(copy is not None and copy.value == "second" and copy is not after_mutate,
+          "VS.6 get_copy 返回当前值独立副本（非存储对象）")
+    copy.value = "patched-by-copy"
+    still = ctx().key("vs_key").msg(String).get()
+    check(still.value == "second", "VS.7 原地改副本不写穿存储")
+    resp = ctx().key("vs_key").value(copy).set()
+    check(resp == ResStatus.Succeeded, "VS.8 提交副本 set 成功")
+    submitted = ctx().key("vs_key").msg(String).get()
+    check(submitted.value == "patched-by-copy", "VS.9 提交后读取到新值")
+
+    miss_default = String("dflt")
+    miss1 = ctx().key("vs_missing").msg(String).with_default(miss_default).get()
+    miss2 = ctx().key("vs_missing").msg(String).with_default(miss_default).get()
+    check(miss1 is miss_default and miss2 is miss_default,
+          "VS.10 未命中恒返回同一默认对象")
+
+    check(ctx().key("vs_key").destroy() == ResStatus.Succeeded, "VS.11 清理 vs_key")
+    check(ctx().key("vs_missing").destroy() in (ResStatus.Succeeded, ResStatus.Failed),
+          "VS.12 清理 vs_missing（未创建过，Failed 亦可）")
+
     server().shutdown()
 
     print(("ALL PASSED" if g_failed == 0 else "SOME FAILED")

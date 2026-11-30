@@ -11,6 +11,9 @@ class YomkMsg:
 
     def __init__(self) -> None: ...
 
+    def clone(self) -> "YomkMsg": ...
+    # 值语义拷贝路径：返回独立副本（逐字段深拷贝），子类无需重写
+
 
 class UnpackResult(Generic[_U]):
     msg: Optional[_U]

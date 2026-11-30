@@ -264,6 +264,17 @@ def show_arm_update_status():
     log_get("arm.speed_ratio 新快照", fmt_f64(fresh.value), fresh is ratio_fallback)
     log_verify("/YomkContext/set 整体替换值对象：留存快照保持 0.5 不变，新读取得到 0.8——旧快照即冻结")
 
+    # 读-改-写三段式（值语义）：get_copy 取独立副本，改完 set 提交——改副本不写穿存储
+    log_action_start("读-改-写：get_copy 独立副本修改后提交")
+    patch = ctx().key("arm.speed_ratio").msg(Float).get_copy()
+    patch.value = 0.9
+    mid = ctx().key("arm.speed_ratio").msg(Float).with_default(ratio_fallback).get()
+    log_get("提交前存储值（未被副本写穿）", fmt_f64(mid.value), mid.value == 0.8)
+    ctx().key("arm.speed_ratio").value(patch).set()
+    final = ctx().key("arm.speed_ratio").msg(Float).with_default(ratio_fallback).get()
+    log_get("arm.speed_ratio 提交后", fmt_f64(final.value), final.value == 0.9)
+    log_verify("get_copy 副本独立（提交前存储仍 0.8），set 提交后读到 0.9——读-改-写三段式")
+
     # 强类型契约：arm.mode 是 String 消息，误用 Int 消息写入被拒
     log_action("误用类型改写运行模式", "/YomkContext/set arm.mode (Int)",
                lambda: ctx().key("arm.mode").value(Int(1)).set())

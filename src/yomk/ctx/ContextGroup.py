@@ -60,11 +60,15 @@ class ContextGroup:
             diag_warn("context create key '" + key + "' failed: value is empty")
             return 2
 
+        # 写时拷入（锁外 clone）：存储持独立快照，调用方后续改写自己句柄不影响
+        # 上下文，也不可能绕过 checker/monitor
+        staged = value.clone()
+
         with self.m_contextsMutex.gen_wlock():
             if key in self.m_contexts:
                 diag_warn("context key '" + key + "' already exists")
                 return 3
-            self.m_contexts[key] = ContextEntry(value)
+            self.m_contexts[key] = ContextEntry(staged)
 
         return 0
 
@@ -109,9 +113,12 @@ class ContextGroup:
             detail = "set context key '" + key + "' failed: value is empty"
             return 5, detail
 
-        # 本次提交的键值快照：checker 校验与 monitor 通知统一回传该临时对象
-        # group 携带本组真实组名（自定义组下不再误报 main）
-        data = Context(key, value, self.m_name)
+        # 写时拷入（锁外 clone）：checker 校验、monitor 通知与入库值统一使用该
+        # 独立快照，与调用方句柄物理隔离——之后改写原对象不经过框架，也不会
+        # 绕过 checker/monitor；整体替换值对象（非原地改），先前 get/monitor
+        # 持有者冻结为快照。data 携带本组真实组名（自定义组下不再误报 main）
+        staged = value.clone()
+        data = Context(key, staged, self.m_name)
 
         with self.m_contextsMutex.gen_wlock():
             entry = self.m_contexts.get(key)
@@ -121,8 +128,8 @@ class ContextGroup:
                 return 2, detail
 
             # 类型校验同名 key 的值类型名（TYPE_NAME）必须一致（新值为 None 时
-            # 已在入口拒绝）；判据经 unpack，未命中即为类型不符
-            hit = unpack(value, type(entry.value))
+            # 已在入口拒绝）；判据经 unpack 比对 staged，未命中即为类型不符
+            hit = unpack(staged, type(entry.value))
             if not hit:
                 detail = ("context type not match: key '" + key + "', "
                           + hit.error)
@@ -136,7 +143,7 @@ class ContextGroup:
                     detail = "set context key '" + key + "' rejected by checker"
                     return 4, detail
 
-            entry.value = value
+            entry.value = staged
             monitors_snapshot = list(entry.monitors)
 
             # 异步入队在写锁内完成：入队序 = 提交序；配合单线程 FIFO 池 ⇒

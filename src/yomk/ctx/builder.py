@@ -90,14 +90,17 @@ class ContextValueBuilder:
         raise TypeError("with_default: " + hit.error)
 
     def get(self):
-        """Return the stored value, or the accumulated default when the read misses.
+        """Return the stored value snapshot, or the accumulated default when the read misses.
 
-        返回存储值快照；未命中、未初始化或类型不匹配时回退累积的默认值，
-        类型不匹配额外记 WARN 并携带期望/实际类型名。
+        返回存储值快照（零拷贝：命中时返回的是存储对象本体，与后续 set 之前的
+        任何读线程共享同一对象）；未命中、未初始化或类型不匹配时回退累积的
+        默认值，类型不匹配额外记 WARN 并携带期望/实际类型名。
 
         Warning:
-            The snapshot is read-only; build a new value and set() instead of mutating it in place.
-            返回只读快照，改动请构造新值再 set()，勿原地修改。
+            只读契约：快照按只读约定使用（python 无 const 类型系统，框架以
+            契约承载——对齐 C++ ``shared_ptr<const T>``）；原地修改即违约
+            （写穿存储、绕过门控）。读-改-写请走 ``get_copy()`` 取独立副本，
+            改完经 ``.value(copy).set()`` 提交。
         """
         if _facade.current_server() is None:
             diag_error("YomkServer is not initialized")
@@ -116,6 +119,16 @@ class ContextValueBuilder:
             return self._default
         diag_error("get context failed: " + res.msg)
         return self._default
+
+    def get_copy(self):
+        """Return an independent copy of the stored value for read-modify-write.
+
+        返回存储值的独立副本（读-改-写三段式第二段，对齐 C++ ``get_copy()``）：
+        即 ``get()`` 结果的 ``clone()``——命中含 default 回退；无 default 且未命中
+        返回 ``None``。改副本不写穿存储，改完经 ``.value(copy).set()`` 提交。
+        """
+        view = self.get()
+        return view.clone() if view is not None else None
 
 
 class ContextBuilder:

@@ -129,56 +129,60 @@ class YomkLogger(YomkService):
         r = unpack(msg, Log)
         if not r:
             return Response(ResStatus.Failed, r.error)
-        if not r.msg.m_logger:
+        # 值语义：空名兜底在副本上进行（unpack 返回的是调用方对象本体，
+        # 原地改写会污染调用方句柄——对齐 main consoleLog clone 修复）
+        log_msg = r.msg.clone()
+        if not log_msg.m_logger:
             # 空名自愈：WARN + 兜底 main
             diag_warn("console logger name is empty, use main")
-            r.msg.m_logger = "main"
+            log_msg.m_logger = "main"
 
-        # 锁内拷贝 proxy 快照，锁外调用回调（避免用户回调持锁重入）
+        # 锁内拷贝 proxy 快照，锁外调用回调（避免用户回调持锁重入）；
+        # 代理收到的是值语义副本（对齐 main：框架只向外递交只读快照）
         with self.m_consoleLogProxyMutex:
             proxy_enabled = self.m_consoleLogProxy
             proxy_func = self.m_consoleLogProxyFunc
-        if proxy_enabled and proxy_func and not proxy_func(r.msg):
+        if proxy_enabled and proxy_func and not proxy_func(log_msg):
             return Response(ResStatus.Succeeded, "ok")
 
         # 双检锁：读锁 miss 后升级写锁二次查找，logger 引用拷出锁外使用
         console_logger = None
         with self.m_consoleLoggersMutex.gen_rlock():
-            found = self.m_consoleLoggers.get(r.msg.m_logger)
+            found = self.m_consoleLoggers.get(log_msg.m_logger)
             if found is not None:
                 console_logger = found
         if console_logger is None:
             with self.m_consoleLoggersMutex.gen_wlock():
-                console_logger = self.m_consoleLoggers.get(r.msg.m_logger)
+                console_logger = self.m_consoleLoggers.get(log_msg.m_logger)
                 if console_logger is None:
                     new_logger = ConsoleLogger()
-                    new_logger.set_name(r.msg.m_logger)
-                    self.m_consoleLoggers[r.msg.m_logger] = new_logger
+                    new_logger.set_name(log_msg.m_logger)
+                    self.m_consoleLoggers[log_msg.m_logger] = new_logger
                     console_logger = new_logger
 
-        if r.msg.m_level == Log.eTrace:
+        if log_msg.m_level == Log.eTrace:
             if self.m_showConsoleTraceLog:
-                console_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
-        elif r.msg.m_level == Log.eDebug:
+                console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
+        elif log_msg.m_level == Log.eDebug:
             if self.m_showConsoleDebugLog:
-                console_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
-        elif r.msg.m_level == Log.eInfo:
+                console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
+        elif log_msg.m_level == Log.eInfo:
             if self.m_showConsoleInfoLog:
-                console_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
-        elif r.msg.m_level == Log.eWarn:
+                console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
+        elif log_msg.m_level == Log.eWarn:
             if self.m_showConsoleWarningLog:
-                console_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
-        elif r.msg.m_level == Log.eError:
+                console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
+        elif log_msg.m_level == Log.eError:
             if self.m_showConsoleErrorLog:
-                console_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
-        elif r.msg.m_level == Log.eFatal:
+                console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
+        elif log_msg.m_level == Log.eFatal:
             if self.m_showConsoleFatalLog:
-                console_logger.log(r.msg.m_level, r.msg.m_tag, r.msg.m_log)
+                console_logger.log(log_msg.m_level, log_msg.m_tag, log_msg.m_log)
         else:
-            diag_warn("unknown log level " + str(r.msg.m_level) +
+            diag_warn("unknown log level " + str(log_msg.m_level) +
                       ", fallback to Info")
             if self.m_showConsoleInfoLog:
-                console_logger.log(Log.eInfo, r.msg.m_tag, r.msg.m_log)
+                console_logger.log(Log.eInfo, log_msg.m_tag, log_msg.m_log)
 
         # 成功文案不带尾句号（机器消费惯例）
         return Response(ResStatus.Succeeded, "success")

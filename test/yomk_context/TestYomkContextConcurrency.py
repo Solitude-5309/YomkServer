@@ -424,6 +424,51 @@ def main():
                    for t in range(t_cnt))
     check(tmp_gone, "8.5 压力后临时键全部销毁")
 
+    # ============ Section 9: 并发改句柄不撕裂（对齐 main clone 值语义）============
+    print("===== 9. 原句柄并发改写期间读到的一直是入库快照 =====")
+    resp = ctx().key("conc_snap").value(String("snap1")).create()
+    check(resp == ResStatus.Succeeded, "9.1 创建 conc_snap 成功")
+
+    live_handle = String("snap1")
+    resp = ctx().key("conc_snap").value(live_handle).set()
+    check(resp == ResStatus.Succeeded, "9.2 set live_handle 成功")
+
+    dirty_reads = [0]     # 读到的不是入库快照内容的次数（必须为 0）
+    read_count = [0]
+    stop = threading.Event()
+    stat_lock = threading.Lock()
+
+    def dirty_writer():
+        # 并发改写提交后的原句柄：值语义下存储持 clone 快照，句柄改写不经过框架
+        for _ in range(2000):
+            live_handle.value = "DIRTY-" + str(_)
+
+    def reader():
+        while not stop.is_set():
+            v = ctx().key("conc_snap").msg(String).with_default(String("")).get()
+            with stat_lock:
+                read_count[0] += 1
+                if v is None or v.value != "snap1":
+                    dirty_reads[0] += 1
+
+    writer_t = threading.Thread(target=dirty_writer)
+    reader_ts = [threading.Thread(target=reader) for _ in range(4)]
+    writer_t.start()
+    for rt in reader_ts:
+        rt.start()
+    time.sleep(1.0)
+    stop.set()
+    writer_t.join()
+    for rt in reader_ts:
+        rt.join()
+
+    check(read_count[0] > 0, "9.3 读线程完成若干次读取")
+    check(dirty_reads[0] == 0,
+          "9.4 原句柄并发改写期间读到的一直是入库快照（clone 隔离，dirty=%d）" % dirty_reads[0])
+    check(ctx().key("conc_snap").msg(String).get().value == "snap1",
+          "9.5 存储终值仍为入库快照内容")
+    check(ctx().key("conc_snap").destroy() == ResStatus.Succeeded, "9.6 清理 conc_snap")
+
     server().shutdown()
 
     print(("ALL PASSED" if g_failed == 0 else "SOME FAILED")
