@@ -63,4 +63,6 @@ source "${SCRIPT_DIR}/install/setup.bash"
 cd "${_ORIG_DIR}"
 unset _ORIG_DIR
 
-echo "编译完成"
+echo "编译完成，运行以下命令启动（新开终端需先 source setup.bash 加载环境）："
+echo "    source ${SCRIPT_DIR}/install/setup.bash"
+echo "    TemplateProject"
