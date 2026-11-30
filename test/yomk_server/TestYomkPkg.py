@@ -8,8 +8,8 @@ TestYomkPkg.py
 S3. Event / EventLoopOpts（start 配置消息类，闭环 4 定名 Opts）结构契约：
     默认构造字段、带参构造透传、handle() 有无 serviceFunc、m_eventId 初值
     （入队时由框架分配）、m_waitCallback 赋值执行、tag 透传
-S4. Response 契约：默认构造（eInvalid/空 msg/None data）、枚举值序
-    （eInvalid=-1/eOk=0/eNo=1）、双参构造、三参构造 data 透传
+S4. Response 契约：默认构造（Invalid/空 msg/None data）、枚举值序
+    （Invalid=-1/Succeeded=0/Failed=1）、双参构造、三参构造 data 透传
 S5. 框架结构体默认值：Function/CallFunction/Context/
     ContextChecker/ContextMonitor/FuncInfo/LogFile/Log/ConsoleLogProxy
     默认构造与字段
@@ -65,14 +65,14 @@ def s3_event_and_msg():
 
     def func(msg):
         handled["count"] += 1
-        return Response(ResStatus.eOk, "handled")
+        return Response(ResStatus.Succeeded, "handled")
 
     msg3 = String("p")
     ev3 = Event("/L1", msg3, func)  # 三参形态（tag 走默认参）
     check(ev3.m_eventLoopName == "/L1" and ev3.m_msg is msg3 and ev3.m_eventId == 0 and ev3.m_tag == "",
           "Event 三参构造：字段透传（msg 为消息实例），eventId 保持 0（入队时由框架分配）")
     ev3.handle()
-    check(handled["count"] == 1 and ev3.m_response.status == ResStatus.eOk and ev3.m_response.msg == "handled",
+    check(handled["count"] == 1 and ev3.m_response.status == ResStatus.Succeeded and ev3.m_response.msg == "handled",
           "Event handle：执行 serviceFunc 并填充 response")
 
     ev4 = Event("/L2", None, None, "tag1")  # 四参形态
@@ -106,16 +106,16 @@ def s3_event_and_msg():
 def s4_yomk_response():
     print("===== S4. Response 契约 =====")
     r = Response()
-    check(r.status == ResStatus.eInvalid and r.msg == "" and r.data is None,
-          "Response 默认构造：eInvalid/msg 空/data None")
-    check(ResStatus.eInvalid.value == -1 and ResStatus.eOk.value == 0 and ResStatus.eNo.value == 1,
-          "枚举值序契约：eInvalid=-1/eOk=0/eNo=1")
-    two = Response(ResStatus.eNo, "no msg")
-    check(two.status == ResStatus.eNo and two.msg == "no msg" and two.data is None,
+    check(r.status == ResStatus.Invalid and r.msg == "" and r.data is None,
+          "Response 默认构造：Invalid/msg 空/data None")
+    check(ResStatus.Invalid.value == -1 and ResStatus.Succeeded.value == 0 and ResStatus.Failed.value == 1,
+          "枚举值序契约：Invalid=-1/Succeeded=0/Failed=1")
+    two = Response(ResStatus.Failed, "no msg")
+    check(two.status == ResStatus.Failed and two.msg == "no msg" and two.data is None,
           "双参构造：status/msg 透传，data 默认 None")
     payload = {"k": "v"}
-    three = Response(ResStatus.eOk, "ok", payload)
-    check(three.status == ResStatus.eOk and three.msg == "ok" and three.data is payload,
+    three = Response(ResStatus.Succeeded, "ok", payload)
+    check(three.status == ResStatus.Succeeded and three.msg == "ok" and three.data is payload,
           "三参构造：status/msg/data 透传")
 
 

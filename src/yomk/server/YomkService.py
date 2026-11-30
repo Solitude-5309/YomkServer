@@ -191,13 +191,13 @@ class YomkService:
         """
         if not name or not name.startswith("/"):
             return Response(
-                ResStatus.eNo,
+                ResStatus.Failed,
                 "function name parse error: " +
                 str(name) + ", please start with /"
             )
         with self.rwlock_functions.gen_rlock():
             if (name not in self.functions):
-                return Response(ResStatus.eNo, "function not found: " + name)
+                return Response(ResStatus.Failed, "function not found: " + name)
             func = self.functions[name]
         return func(msg)
 
@@ -209,11 +209,11 @@ class YomkService:
         """
         if self._server_ref is None:
             diag_error("service is null, please check service")
-            return Response(ResStatus.eNo, "service is null")
+            return Response(ResStatus.Failed, "service is null")
         srv = self._server_ref()
         if srv is None:
             diag_error("server has been destroyed, request ignored")
-            return Response(ResStatus.eNo, "server has been destroyed")
+            return Response(ResStatus.Failed, "server has been destroyed")
         return srv.request(url, msg)
 
     def async_request(self, url, msg=None, callback=None):
@@ -249,11 +249,11 @@ def _yomk_weak_slot_fill(cb, slot, expected):
 
 
 def _yomk_weak_discard_result(discard):
-    # 丢弃契约："response" 返 eNo Response / "check" 放行 / "none" 返 None
+    # 丢弃契约："response" 返 Failed Response / "check" 放行 / "none" 返 None
     diag_error("service has been deleted or unregistered, callback ignored.")
     if discard == "response":
         return Response(
-            ResStatus.eNo,
+            ResStatus.Failed,
             "service has been deleted or unregistered, callback ignored.")
     if discard == "check":
         return CheckStatus.eAccept

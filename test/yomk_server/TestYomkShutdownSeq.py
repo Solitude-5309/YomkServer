@@ -72,10 +72,10 @@ class DrainSrv(YomkService):
         g_deinit_deleted = self.deleted()
 
     def ping(self, msg):
-        return Response(ResStatus.eOk, "pong")
+        return Response(ResStatus.Succeeded, "pong")
 
     def work(self, msg):
-        return Response(ResStatus.eOk, "work")
+        return Response(ResStatus.Succeeded, "work")
 
 
 class SpawnSrv(YomkService):
@@ -95,7 +95,7 @@ class SpawnSrv(YomkService):
         time.sleep(0.2)
         if g_spawn_exec < 50 and self.server:
             self.server.async_request("/SpawnSrv/spawn")
-        return Response(ResStatus.eOk, "spawn")
+        return Response(ResStatus.Succeeded, "spawn")
 
 
 def on_task(resp):
@@ -140,8 +140,8 @@ def test_reject_after_shutdown():
           "拒新：shutdown 后 async_request 回调永不触发（日志 async request ignored 实证）")
 
     resp = server.request("/DrainSrv/ping")
-    check(resp.status == ResStatus.eNo and "service not found" in resp.msg,
-          "现状文档化：shutdown 后同步 request 返回 eNo + service not found（表已清空，非专用文案）")
+    check(resp.status == ResStatus.Failed and "service not found" in resp.msg,
+          "现状文档化：shutdown 后同步 request 返回 Failed + service not found（表已清空，非专用文案）")
     check(server.service_names() == [], "shutdown 后服务表已清空")
 
 

@@ -40,7 +40,7 @@ EXEC_COUNT = []  # 计数 handler 执行总数
 def count_handler():
     def _handler(msg):
         EXEC_COUNT.append(1)
-        return Response(ResStatus.eOk, "counted")
+        return Response(ResStatus.Succeeded, "counted")
     return _handler
 
 # ---- 文件级阻塞门：占住工作线程使投递/消费速率解耦 ----
@@ -59,7 +59,7 @@ def gate_handler():
     def _handler(msg):
         GATE.started.set()
         GATE.release.wait()
-        return Response(ResStatus.eOk, "gate done")
+        return Response(ResStatus.Succeeded, "gate done")
     return _handler
 
 def wait_gate_started(timeout_s):
@@ -233,7 +233,7 @@ def section_5(n):
     server = server_api().instance()
     check(server is not None, "S5 server_api().init 返回非空服务器")
     check(event_loop().loop("stress_loop").start() ==
-          ResStatus.eOk, "S5 START 返回 eOk")
+          ResStatus.Succeeded, "S5 START 返回 Succeeded")
 
     t0 = time.perf_counter()
     for _k in range(n):
@@ -249,7 +249,7 @@ def section_5(n):
     record_baseline("S5 API-level end-to-end", n, int((t2 - t0) * 1000))
 
     check(event_loop().loop("stress_loop").destroy() ==
-          ResStatus.eOk, "S5 DESTROY 返回 eOk")
+          ResStatus.Succeeded, "S5 DESTROY 返回 Succeeded")
     server_api().shutdown()
 
 def main():

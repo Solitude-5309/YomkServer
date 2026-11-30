@@ -10,7 +10,7 @@ test_extension.py —— 第三方扩展示例的运行级验证（六用例）
 3. extension().echo(ExtEchoReq("hello")) 链式带参终结正常路径
 4. extension().echo(ExtEchoReq("世界")) 中文往返
 5. 裸 URL 异步 async_(cb).msg(...).request()（回调内判 PASS）
-6. 失败路径：错型 String / 裸值直传 → eNo + unpack 生成文案
+6. 失败路径：错型 String / 裸值直传 → Failed + unpack 生成文案
 退出码 0 = 通过。
 """
 
@@ -72,15 +72,15 @@ def main():
             and aresp.data.text == "async", aresp
         log().tag("test_extension").info("extension async OK:", aresp.data.text)
 
-        # 用例 6a：错型请求（标准消息 String 直发 echo）→ eNo + TYPE_NAME 双侧文案
+        # 用例 6a：错型请求（标准消息 String 直发 echo）→ Failed + TYPE_NAME 双侧文案
         bad = server().url(EXTENSION_ECHO).msg(String("wrong type")).request()
-        assert bad.status == ResStatus.eNo, (bad.status, bad.msg)
+        assert bad.status == ResStatus.Failed, (bad.status, bad.msg)
         assert bad.msg == ("msg is not yomk.msgs.extension.ExtEchoReq, "
                            "got 'yomk.msgs.String'"), bad.msg
 
-        # 用例 6b：裸值直传（发送侧载荷放行）→ 端点判假返回 eNo + 宿主类名文案
+        # 用例 6b：裸值直传（发送侧载荷放行）→ 端点判假返回 Failed + 宿主类名文案
         bad_raw = server().url(EXTENSION_ECHO).msg("wrong type").request()
-        assert bad_raw.status == ResStatus.eNo, (bad_raw.status, bad_raw.msg)
+        assert bad_raw.status == ResStatus.Failed, (bad_raw.status, bad_raw.msg)
         assert bad_raw.msg == ("msg is not yomk.msgs.extension.ExtEchoReq, "
                                "got 'str'"), bad_raw.msg
 

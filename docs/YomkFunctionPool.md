@@ -25,8 +25,8 @@ server().init()
 def calc_sum(msg):
     r = unpack(msg, IntArray)
     if not r:
-        return Response(ResStatus.eNo, r.error)
-    return Response(ResStatus.eOk, "ok", sum(r.msg.items))
+        return Response(ResStatus.Failed, r.error)
+    return Response(ResStatus.Succeeded, "ok", sum(r.msg.items))
 
 fn_pool().fn_name("calcSum").fn(calc_sum) \
     .msg_name(IntArray.TYPE_NAME).description("对整数列表求和").install()

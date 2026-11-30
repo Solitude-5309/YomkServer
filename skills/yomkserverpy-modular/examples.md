@@ -80,26 +80,26 @@ class MyBoot(YomkBoot):
 
     def after(self):
         resp = server().url("/ConfigService/load").request()
-        if resp.status != ResStatus.eOk:
+        if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("load config failed: ", resp.msg)
             return -1
         log().tag("MyBoot::after").info("started successfully.")
 
         resp = server().url("/ConfigService/get").msg(ConfigKey("name")).request()
-        if resp.status != ResStatus.eOk:
+        if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("get config name failed: ", resp.msg)
             return -1
         log().tag("MyBoot::after").info("config name: ", resp.data)
 
         # 测试版本号接口：获取并输出工程版本号（typedefine/TypeDefine.py 定义的 APP_VERSION 常量）
         resp = server().url("/ConfigService/version").request()
-        if resp.status != ResStatus.eOk:
+        if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("get version failed: ", resp.msg)
             return -1
         log().tag("MyBoot::after").info("project version: ", resp.data)
 
         resp = server().url("/ConfigService/get").msg(ConfigKey("description")).request()
-        if resp.status != ResStatus.eOk:
+        if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("get config description failed: ", resp.msg)
             return -1
         log().tag("MyBoot::after").info("config description: ", resp.data)
@@ -170,64 +170,64 @@ class ConfigService(YomkService):
         cfg = ctx().key(CTX_CONFIG_PATH).msg(String).with_default(String("")).get()
         self.config_path = cfg.value
         if not self.config_path:
-            return Response(ResStatus.eNo, "config_path not found in context")
+            return Response(ResStatus.Failed, "config_path not found in context")
         try:
             with open(self.config_path, 'r', encoding='utf-8') as f:
                 self.config_json = json.load(f)
         except Exception as e:
-            return Response(ResStatus.eNo, f"failed to open: {self.config_path}, {e}")
+            return Response(ResStatus.Failed, f"failed to open: {self.config_path}, {e}")
         log().tag("ConfigService::load_config").info("loaded: ", self.config_path)
-        return Response(ResStatus.eOk, "ok")
+        return Response(ResStatus.Succeeded, "ok")
 
     def get_config(self, msg):
         # 端点体内 unpack 判真取 r.msg、判假取 r.error（责任在端点作者，框架不做分发校验）
         r = unpack(msg, ConfigKey)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         tokens = r.msg.key.split('.')
         current = self.config_json
         for token in tokens:
             if not isinstance(current, dict) or token not in current:
-                return Response(ResStatus.eNo, "key not found: " + r.msg.key)
+                return Response(ResStatus.Failed, "key not found: " + r.msg.key)
             current = current[token]
 
         if isinstance(current, str):
             value = current
         else:
             value = json.dumps(current, ensure_ascii=False)
-        return Response(ResStatus.eOk, "ok", value)
+        return Response(ResStatus.Succeeded, "ok", value)
 
     def set_config(self, msg):
         r = unpack(msg, ConfigKeyValue)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         tokens = r.msg.key.split('.')
         current = self.config_json
         for token in tokens[:-1]:
             if not isinstance(current, dict):
-                return Response(ResStatus.eNo, "invalid key path: " + r.msg.key)
+                return Response(ResStatus.Failed, "invalid key path: " + r.msg.key)
             current = current.setdefault(token, {})
         current[tokens[-1]] = r.msg.value
         log().tag("ConfigService::set_config").info("set ", r.msg.key, " = ", r.msg.value)
-        return Response(ResStatus.eOk, "ok")
+        return Response(ResStatus.Succeeded, "ok")
 
     def reload_config(self, msg):
-        # reload 先回取 context 中的 config_path，缺失即 eNo
+        # reload 先回取 context 中的 config_path，缺失即 Failed
         cfg = ctx().key(CTX_CONFIG_PATH).msg(String).with_default(String("")).get()
         self.config_path = cfg.value
         if not self.config_path:
-            return Response(ResStatus.eNo, "config_path not found in context")
+            return Response(ResStatus.Failed, "config_path not found in context")
         try:
             with open(self.config_path, 'r', encoding='utf-8') as f:
                 self.config_json = json.load(f)
         except Exception as e:
-            return Response(ResStatus.eNo, f"failed to reload: {self.config_path}, {e}")
+            return Response(ResStatus.Failed, f"failed to reload: {self.config_path}, {e}")
         log().tag("ConfigService::reload_config").info("reloaded: ", self.config_path)
-        return Response(ResStatus.eOk, "ok")
+        return Response(ResStatus.Succeeded, "ok")
 
     def version(self, msg):
         # 版本号来自 typedefine/TypeDefine.py 定义的 APP_VERSION 常量
-        return Response(ResStatus.eOk, "ok", APP_VERSION)
+        return Response(ResStatus.Succeeded, "ok", APP_VERSION)
 ```
 
 ### config/config.json
@@ -387,17 +387,17 @@ class UserService(YomkService):
         # 端点体精确校验：unpack 判真取 r.msg、判假取 r.error（框架不做分发校验，责任在端点作者）
         r = unpack(msg, UserQuery)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         log().tag("UserService").info("query user: ", r.msg.user_id)   # 服务体内走日志通道，不用 print
         # 业务逻辑...
         info = UserInfo(r.msg.user_id, "Alice", 25)
-        return Response(ResStatus.eOk, "ok", info)
+        return Response(ResStatus.Succeeded, "ok", info)
 
     def create_user(self, msg):
         log().tag("UserService").info("create user: ", msg.name)
         # 跨服务调用示例：读取配置
         cfg_resp = server().url("/ConfigService/get").msg(ConfigKey("name")).request()
-        return Response(ResStatus.eOk, "user created")
+        return Response(ResStatus.Succeeded, "user created")
 ```
 
 > 服务体内的运行信息一律走日志链（`log().tag(...).info(...)`），`print` 只用于测试驱动程序与叙事横幅。
@@ -505,7 +505,7 @@ def task_handler(msg) -> Response:
     text = unpack(msg, String)
     log().tag("worker").info("processing: ", text.value if text else "<non-String>",
                              " in thread ", threading.get_ident())
-    return Response(ResStatus.eOk, "task done")
+    return Response(ResStatus.Succeeded, "task done")
 
 server().init()
 
@@ -518,12 +518,12 @@ event_loop().msg(String("task_1")).loop("worker_loop").tag("billing").post()
 
 # 单次事件临时 handler（优先于默认处理函数）+ 同步投递（阻塞至执行完成）
 (event_loop().msg(String("task_2")).loop("worker_loop")
-    .handle_fn(lambda msg: Response(ResStatus.eOk, "ad-hoc done")).post_wait())
+    .handle_fn(lambda msg: Response(ResStatus.Succeeded, "ad-hoc done")).post_wait())
 
 # 取回执行结果：链式 post_wait 终结仅收敛三态，需要 Event 回包时用裸链
 resp = (server().url("/YomkEventLoop/post_wait")
         .msg(Event("worker_loop", String("task_3"), task_handler, "tag3")).request())
-if resp.status == ResStatus.eOk:
+if resp.status == ResStatus.Succeeded:
     ev = resp.data                       # Event 对象：m_eventId / m_response 携带处理响应
     log().info("event result: ", ev.m_response.msg)
 
@@ -553,20 +553,20 @@ from yomk.msgs import IntArray, String, unpack
 def validate_amount(msg) -> Response:
     r = unpack(msg, String)
     if not r:
-        return Response(ResStatus.eNo, r.error)
+        return Response(ResStatus.Failed, r.error)
     try:
         amount = float(r.msg.value)
         if amount <= 0:
-            return Response(ResStatus.eNo, "invalid amount")
-        return Response(ResStatus.eOk, "valid")
+            return Response(ResStatus.Failed, "invalid amount")
+        return Response(ResStatus.Succeeded, "valid")
     except Exception:
-        return Response(ResStatus.eNo, "invalid amount")
+        return Response(ResStatus.Failed, "invalid amount")
 
 def calc_sum(msg) -> Response:
     r = unpack(msg, IntArray)
     if not r:
-        return Response(ResStatus.eNo, r.error)
-    return Response(ResStatus.eOk, "ok", sum(r.msg.items))
+        return Response(ResStatus.Failed, r.error)
+    return Response(ResStatus.Succeeded, "ok", sum(r.msg.items))
 
 def calc_sum_v2(msg) -> Response:      # 热替换后的新版本实现
     return calc_sum(msg)
@@ -603,7 +603,7 @@ class PoolUserService(YomkService):
         return 0
 
     def pool_task(self, msg):
-        return Response(ResStatus.eOk, "done")
+        return Response(ResStatus.Succeeded, "done")
 
     def deinit(self):
         # 服务删除后弱绑定自动失效（call 得 Failed + "service has been deleted or unregistered, callback ignored."）；
@@ -886,8 +886,8 @@ class ExtensionService(YomkService):
         # 返回框架 Response，强类型回包以 ExtensionResponse 承载在 data 位
         r = unpack(msg, ExtensionRequest)
         if not r:
-            return Response(ResStatus.eNo, r.error)
-        return Response(ResStatus.eOk, "echo",
+            return Response(ResStatus.Failed, r.error)
+        return Response(ResStatus.Succeeded, "echo",
                         ExtensionResponse("ok", "echo", r.msg.payload))
 
     def version(self, msg):
@@ -959,7 +959,7 @@ def main():
 
         # 统一请求接口（推荐优先）：扩展消息作请求包直发，端点经 yomk.url.extension 常量池
         resp = server().url(EXTENSION_ECHO).msg(ExtensionRequest("hello ext")).request()
-        assert resp.status == ResStatus.eOk, (resp.status, resp.msg)
+        assert resp.status == ResStatus.Succeeded, (resp.status, resp.msg)
         data = resp.data
         assert isinstance(data, ExtensionResponse) and data.msg == "echo" \
             and data.data == "hello ext", data

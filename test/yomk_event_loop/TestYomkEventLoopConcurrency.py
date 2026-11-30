@@ -43,7 +43,7 @@ EXEC_IDS = []     # S1 专用：事件执行时的 eventId（handler 闭包持�
 def count_handler():
     def _handler(msg):
         EXEC_COUNT.append(1)
-        return Response(ResStatus.eOk, "counted")
+        return Response(ResStatus.Succeeded, "counted")
     return _handler
 
 # ---- 文件级阻塞门：占住指定 loop 的工作线程制造确定性窗口 ----
@@ -62,7 +62,7 @@ def gate_handler():
     def _handler(msg):
         GATE.started.set()
         GATE.release.wait()
-        return Response(ResStatus.eOk, "gate done")
+        return Response(ResStatus.Succeeded, "gate done")
     return _handler
 
 def wait_gate_started(timeout_s):
@@ -176,7 +176,7 @@ def section_3():
 
     waiter_done = [0]     # 完成线程数
     wait_rc_ok = [0]      # postWait 返回 0 的次数
-    wait_resp_ok = [0]    # 返回时响应已填充 eOk 的次数
+    wait_resp_ok = [0]    # 返回时响应已填充 Succeeded 的次数
     stat_lock = threading.Lock()
 
     def waiter():
@@ -186,7 +186,7 @@ def section_3():
             with stat_lock:
                 if rc == 0:
                     wait_rc_ok[0] += 1
-                if ev.m_response is not None and ev.m_response.status == ResStatus.eOk:
+                if ev.m_response is not None and ev.m_response.status == ResStatus.Succeeded:
                     wait_resp_ok[0] += 1
         with stat_lock:
             waiter_done[0] += 1
@@ -201,7 +201,7 @@ def section_3():
         th.join()
 
     check(wait_rc_ok[0] == 80, "S3 全部 postWait 返回 0（80/80）")
-    check(wait_resp_ok[0] == 80, "S3 全部返回时响应已填充 eOk（80/80）")
+    check(wait_resp_ok[0] == 80, "S3 全部返回时响应已填充 Succeeded（80/80）")
     check(len(EXEC_COUNT) == 80, "S3 总执行数守恒（80/80）")
     check("pending:0" in _info_line(loop, "conc3", 0), "S3 完成后 pending:0")
 
@@ -265,7 +265,7 @@ def section_5():
     check(server is not None, "S5 server_api().init 返回非空服务器")
 
     check(event_loop().loop("conc_loop").start() ==
-          ResStatus.eOk, "S5 START conc_loop 返回 eOk")
+          ResStatus.Succeeded, "S5 START conc_loop 返回 Succeeded")
 
     api_post_ok = [0]
     poll_count = [0]
@@ -276,7 +276,7 @@ def section_5():
 
     def api_poster():
         for _k in range(25):
-            if event_loop().msg(String("x")).loop("conc_loop").handle_fn(count_handler()).post() == ResStatus.eOk:
+            if event_loop().msg(String("x")).loop("conc_loop").handle_fn(count_handler()).post() == ResStatus.Succeeded:
                 with stat_lock:
                     api_post_ok[0] += 1
 
@@ -287,7 +287,7 @@ def section_5():
             r = event_loop().loop("conc_loop").get_info()
             with stat_lock:
                 poll_count[0] += 1
-                if r.status == ResStatus.eOk and r.data is not None and r.data.running:
+                if r.status == ResStatus.Succeeded and r.data is not None and r.data.running:
                     poll_ok[0] += 1
                 elif len(poll_fail_samples) < 5:  # 诊断：留存首批失败样本
                     poll_fail_samples.append(
@@ -304,15 +304,15 @@ def section_5():
     stop_poll.set()
     poll_thread.join()
 
-    check(api_post_ok[0] == 100, "S5 并发 POST 全部 eOk（100/100）")
+    check(api_post_ok[0] == 100, "S5 并发 POST 全部 Succeeded（100/100）")
     check(poll_count[0] >= 50 and poll_ok[0] == poll_count[0],
-          "S5 并发轮询 INFO_LOOP 全部 eOk 且 running:on（polls=%d ok=%d 首个失败样本: %s）"
+          "S5 并发轮询 INFO_LOOP 全部 Succeeded 且 running:on（polls=%d ok=%d 首个失败样本: %s）"
           % (poll_count[0], poll_ok[0], poll_fail_samples[0] if poll_fail_samples else "无"))
     check(wait_until(lambda: len(EXEC_COUNT) ==
           100, 5.0), "S5 API 层事件全部执行（100/100）")
 
     check(event_loop().loop("conc_loop").destroy() ==
-          ResStatus.eOk, "S5 DESTROY conc_loop 返回 eOk")
+          ResStatus.Succeeded, "S5 DESTROY conc_loop 返回 Succeeded")
     server_api().shutdown()
 
 def main():

@@ -101,33 +101,33 @@ def main():
 
     # ============ Section 1: set_checker 边界 ============
     resp = ctx().key("ck_key").value(String("init")).create()
-    check(resp == ResStatus.eOk, "创建 ck_key 成功")
+    check(resp == ResStatus.Succeeded, "创建 ck_key 成功")
 
     resp = raw_ctx("set_checker", ContextChecker("", _accept, "main"))
-    check(resp.status == ResStatus.eInvalid, "set_checker 空 key 返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "set_checker 空 key 返回 Invalid")
     check(resp.msg == "set checker key is empty", "set_checker 空 key 消息一致")
 
     resp = raw_ctx("set_checker", ContextChecker("ck_key", None, "main"))
-    check(resp.status == ResStatus.eInvalid, "set_checker None checkFunc 返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "set_checker None checkFunc 返回 Invalid")
     check(resp.msg == "set checker key 'ck_key' failed: checkFunc is empty",
           "set_checker None checkFunc 消息一致")
 
     resp = raw_ctx("set_checker", ContextChecker("no_such_key", _accept, "main"))
-    check(resp.status == ResStatus.eNo, "set_checker 不存在 key 返回 eNo")
+    check(resp.status == ResStatus.Failed, "set_checker 不存在 key 返回 Failed")
     check(resp.msg == "context key 'no_such_key' does not exist",
           "set_checker 不存在 key 消息一致")
 
     resp = raw_ctx("set_checker", ContextChecker("ck_key", _accept, "main"))
-    check(resp.status == ResStatus.eOk, "set_checker 正常设置返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "set_checker 正常设置返回 Succeeded")
     check(resp.msg == "set checker success", "set_checker 成功消息一致")
 
     # ============ Section 2: checker 开关 ============
     resp = raw_ctx("turn_on_checker", String("main"))
-    check(resp.status == ResStatus.eOk, "turn_on_checker 返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "turn_on_checker 返回 Succeeded")
     check(resp.msg == "turn on checker success", "turn_on_checker 消息一致")
 
     resp = raw_ctx("turn_off_checker", String("main"))
-    check(resp.status == ResStatus.eOk, "turn_off_checker 返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "turn_off_checker 返回 Succeeded")
     check(resp.msg == "turn off checker success", "turn_off_checker 消息一致")
 
     # ============ Section 3: checker accept/reject ============
@@ -137,14 +137,14 @@ def main():
 
     g_checker_calls.clear()
     resp = ctx().key("ck_key").value(String("accepted")).set()
-    check(resp == ResStatus.eOk, "accept-checker 下 set 返回 eOk")
+    check(resp == ResStatus.Succeeded, "accept-checker 下 set 返回 Succeeded")
     check(len(g_checker_calls) == 1, "accept-checker 被调用 1 次")
 
     # reject-checker 覆盖
     ctx().key("ck_key").checker_fn(lambda c: (g_checker_calls.append(1), CheckStatus.eReject)[1]).apply()
     g_checker_calls.clear()
     resp = raw_ctx("set", Context("ck_key", String("rejected"), "main"))
-    check(resp.status == ResStatus.eNo, "reject-checker 下 set 返回 eNo")
+    check(resp.status == ResStatus.Failed, "reject-checker 下 set 返回 Failed")
     check(resp.msg == "set context key 'ck_key' rejected by checker",
           "reject-checker 消息一致")
     check(len(g_checker_calls) == 1, "reject-checker 被调用 1 次")
@@ -156,10 +156,10 @@ def main():
     # ============ Section 4: 空 checker 守卫（对应前置修复）============
     # checker 仍全局开启；ck_nochecker 从未设置 checker
     resp = ctx().key("ck_nochecker").value(String("v0")).create()
-    check(resp == ResStatus.eOk, "创建 ck_nochecker 成功")
+    check(resp == ResStatus.Succeeded, "创建 ck_nochecker 成功")
 
     resp = ctx().key("ck_nochecker").value(String("v1")).set()
-    check(resp == ResStatus.eOk,
+    check(resp == ResStatus.Succeeded,
           "全局开启 checker 但未设 checker 的 key set 视为 accept（不崩溃）")
 
     check(ctx().key("ck_nochecker").msg(String).with_default(String("default")).get().value == "v1",
@@ -169,7 +169,7 @@ def main():
     ctx().checker().disable()
     # ck_key 当前为 reject-checker，但 checker 已关闭，set 应成功
     resp = ctx().key("ck_key").value(String("after_off")).set()
-    check(resp == ResStatus.eOk,
+    check(resp == ResStatus.Succeeded,
           "checker 关闭后 reject-checker 不生效，set 成功")
 
     check(ctx().key("ck_key").msg(String).with_default(String("default")).get().value == "after_off",
@@ -177,38 +177,38 @@ def main():
 
     # ============ Section 6: set_monitor 边界 ============
     resp = ctx().key("mon_bound").value(String("m0")).create()
-    check(resp == ResStatus.eOk, "创建 mon_bound 成功")
+    check(resp == ResStatus.Succeeded, "创建 mon_bound 成功")
 
     resp = raw_ctx("set_monitor", ContextMonitor("", _noop, False, "main"))
-    check(resp.status == ResStatus.eInvalid, "set_monitor 空 key 返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "set_monitor 空 key 返回 Invalid")
     check(resp.msg == "set monitor key is empty", "set_monitor 空 key 消息一致")
 
     resp = raw_ctx("set_monitor", ContextMonitor("mon_bound", None, False, "main"))
-    check(resp.status == ResStatus.eInvalid, "set_monitor None func 返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "set_monitor None func 返回 Invalid")
     check(resp.msg == "set monitor key 'mon_bound' failed: monitor function is empty",
           "set_monitor None func 消息一致")
 
     resp = raw_ctx("set_monitor", ContextMonitor("no_such_key", _noop, False, "main"))
-    check(resp.status == ResStatus.eNo, "set_monitor 不存在 key 返回 eNo")
+    check(resp.status == ResStatus.Failed, "set_monitor 不存在 key 返回 Failed")
     check(resp.msg == "context key 'no_such_key' does not exist",
           "set_monitor 不存在 key 消息一致")
 
     resp = raw_ctx("set_monitor", ContextMonitor("mon_bound", _noop, False, "main"))
-    check(resp.status == ResStatus.eOk, "set_monitor 正常设置返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "set_monitor 正常设置返回 Succeeded")
     check(resp.msg == "set context monitor success", "set_monitor 成功消息一致")
 
     # ============ Section 7: monitor 开关 ============
     resp = raw_ctx("turn_on_monitor", String("main"))
-    check(resp.status == ResStatus.eOk, "turn_on_monitor 返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "turn_on_monitor 返回 Succeeded")
     check(resp.msg == "turn on monitor success", "turn_on_monitor 消息一致")
 
     resp = raw_ctx("turn_off_monitor", String("main"))
-    check(resp.status == ResStatus.eOk, "turn_off_monitor 返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "turn_off_monitor 返回 Succeeded")
     check(resp.msg == "turn off monitor success", "turn_off_monitor 消息一致")
 
     # ============ Section 8: 同步 monitor 触发 ============
     resp = ctx().key("mon_sync").value(String("s0")).create()
-    check(resp == ResStatus.eOk, "创建 mon_sync 成功")
+    check(resp == ResStatus.Succeeded, "创建 mon_sync 成功")
 
     def on_sync(ctx_obj):
         g_sync_monitor_calls.append(1)
@@ -221,21 +221,21 @@ def main():
     g_last_sync_value[0] = ""
 
     resp = ctx().key("mon_sync").value(String("s1")).set()
-    check(resp == ResStatus.eOk, "开启 monitor 后 set 返回 eOk")
+    check(resp == ResStatus.Succeeded, "开启 monitor 后 set 返回 Succeeded")
     check(len(g_sync_monitor_calls) == 1, "同步 monitor 被调用 1 次")
     check(g_last_sync_value[0] == "s1", "同步 monitor 拿到最新 value s1")
 
     ctx().monitor().disable()
     g_sync_monitor_calls.clear()
     resp = ctx().key("mon_sync").value(String("s2")).set()
-    check(resp == ResStatus.eOk, "关闭 monitor 后 set 仍返回 eOk")
+    check(resp == ResStatus.Succeeded, "关闭 monitor 后 set 仍返回 Succeeded")
     check(len(g_sync_monitor_calls) == 0, "关闭 monitor 后同步 monitor 不触发")
 
     # ============ Section 9: 同步 monitor 异常吞掉 ============
     # （非 Exception 变体说明见文件头）
     ctx().monitor().enable()
     resp = ctx().key("mon_throw").value(String("t0")).create()
-    check(resp == ResStatus.eOk, "创建 mon_throw 成功")
+    check(resp == ResStatus.Succeeded, "创建 mon_throw 成功")
 
     # monitor A：抛 RuntimeError
     ctx().key("mon_throw").monitor_fn(lambda c: (g_throw_a_calls.append(1),
@@ -251,7 +251,7 @@ def main():
     g_sync_monitor_calls.clear()
 
     resp = ctx().key("mon_throw").value(String("t1")).set()
-    check(resp == ResStatus.eOk, "同步 monitor 抛异常被吞掉，set 仍返回 eOk")
+    check(resp == ResStatus.Succeeded, "同步 monitor 抛异常被吞掉，set 仍返回 Succeeded")
     check(len(g_throw_a_calls) == 1, "抛 RuntimeError 的 monitor 被调用")
     check(len(g_throw_b_calls) == 1, "抛自定义异常的 monitor 被调用")
     check(len(g_sync_monitor_calls) == 1, "异常 monitor 之后的正常 monitor 继续执行")
@@ -260,7 +260,7 @@ def main():
     # ============ Section 10: 多同步 monitor 顺序 ============
     ctx().monitor().enable()
     resp = ctx().key("mon_multi").value(String("u0")).create()
-    check(resp == ResStatus.eOk, "创建 mon_multi 成功")
+    check(resp == ResStatus.Succeeded, "创建 mon_multi 成功")
 
     g_order.clear()
     ctx().key("mon_multi").monitor_fn(lambda c: g_order.append("1")).apply()
@@ -268,7 +268,7 @@ def main():
     ctx().key("mon_multi").monitor_fn(lambda c: g_order.append("3")).apply()
 
     resp = ctx().key("mon_multi").value(String("u1")).set()
-    check(resp == ResStatus.eOk, "多 monitor set 返回 eOk")
+    check(resp == ResStatus.Succeeded, "多 monitor set 返回 Succeeded")
     check(len(g_order) == 3, "3 个同步 monitor 全部触发")
     check(g_order == ["1", "2", "3"], "多同步 monitor 按注册顺序触发")
     ctx().monitor().disable()
@@ -276,7 +276,7 @@ def main():
     # ============ Section 11: 异步 monitor 触发与顺序 ============
     ctx().monitor().enable()
     resp = ctx().key("mon_async").value(String("a0")).create()
-    check(resp == ResStatus.eOk, "创建 mon_async 成功")
+    check(resp == ResStatus.Succeeded, "创建 mon_async 成功")
 
     g_async_calls.clear()
     g_async_order.clear()
@@ -300,7 +300,7 @@ def main():
     # ============ Section 12: 并发 set 异步保序（末条收敛真值，C1 回归）============
     ctx().monitor().enable()
     resp = ctx().key("mon_conc").value(String("c_init")).create()
-    check(resp == ResStatus.eOk, "创建 mon_conc 成功")
+    check(resp == ResStatus.Succeeded, "创建 mon_conc 成功")
 
     g_async_calls.clear()
     g_async_order.clear()
@@ -356,7 +356,7 @@ def main():
     # ============ Section 13: 异步 monitor 排空（deinit），末尾调用 shutdown ============
     ctx().monitor().enable()
     resp = ctx().key("mon_drain").value(String("d0")).create()
-    check(resp == ResStatus.eOk, "创建 mon_drain 成功")
+    check(resp == ResStatus.Succeeded, "创建 mon_drain 成功")
 
     g_drain_calls.clear()
     ctx().key("mon_drain").monitor_fn(lambda c: g_drain_calls.append(1)).async_(True).apply()

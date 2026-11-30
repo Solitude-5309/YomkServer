@@ -120,7 +120,7 @@ class UmbrellaBoot(YomkBoot):
 
 def umb_echo(msg):
     # 注册函数约定返回 Response（与 TestYomkFunctionPoolLifecycle.echo_func 同形）
-    return Response(ResStatus.eOk, "echo", msg)
+    return Response(ResStatus.Succeeded, "echo", msg)
 
 
 def main():
@@ -177,7 +177,7 @@ def main():
     ver = server().version()
     check(isinstance(ver, str) and ver and ver != "unknown", f"S1: version() = {ver}")
     res = server().url("/YomkServerInfo/services").request()
-    check(res.status == ResStatus.eOk and res.data, "S1: 裸请求 services 非空")
+    check(res.status == ResStatus.Succeeded and res.data, "S1: 裸请求 services 非空")
 
     # ============ S2 服务管理 ============
     ret = server().create()
@@ -209,7 +209,7 @@ def main():
     check(got is not None and got.value == "v2",
           f"S4: 类型化读回 == v2（实际 {got!r}）")
     res = ctx().group("main").keys()
-    check(res.status == ResStatus.eOk and "umb_k" in (res.data or []),
+    check(res.status == ResStatus.Succeeded and "umb_k" in (res.data or []),
           f"S4: keys() 含 umb_k（实际 {res.data!r}）")
     ret = ctx().group("main").checker().enable()
     check(ret == Succeeded, "S4: 组 checker enable Succeeded")
@@ -228,20 +228,20 @@ def main():
     check(ret == Succeeded, "S6: install Succeeded")
     res = fn_pool().fn_name("/umb_echo").get_info()
     info = res.data
-    check(res.status == ResStatus.eOk and info is not None and
+    check(res.status == ResStatus.Succeeded and info is not None and
           info.func_name == "/umb_echo" and info.msg_name == String.TYPE_NAME and
           info.description == "umbrella s6",
           f"S6: get_info 三字段对表（实际 {info}）")
     res = fn_pool().list()
-    check(res.status == ResStatus.eOk and "/umb_echo" in (res.data or []),
+    check(res.status == ResStatus.Succeeded and "/umb_echo" in (res.data or []),
           f"S6: list 含 /umb_echo（实际 {res.data!r}）")
     res = fn_pool().fn_name("/umb_echo").msg(String("ping")).call()
     hit = unpack(res.data, String)
-    check(res.status == ResStatus.eOk and res.msg == "echo" and hit
+    check(res.status == ResStatus.Succeeded and res.msg == "echo" and hit
           and hit.msg.value == "ping",
           f"S6: call 阻塞返回 msg==echo/data 透传（实际 {res.msg!r}/{res.data!r}）")
     res = fn_pool().all()
-    check(res.status == ResStatus.eOk and res.data, "S6: all 非空")
+    check(res.status == ResStatus.Succeeded and res.data, "S6: all 非空")
     ret = fn_pool().fn_name("/umb_echo").uninstall()
     check(ret == Succeeded, "S6: uninstall Succeeded")
 
@@ -251,7 +251,7 @@ def main():
     ret = event_loop().loop("umb_loop").msg(String("hi")).post_wait()
     check(ret == Succeeded, "S7: post_wait Succeeded（无 handler 静默出队）")
     res = event_loop().list()
-    check(res.status == ResStatus.eOk and "umb_loop" in (res.data or []),
+    check(res.status == ResStatus.Succeeded and "umb_loop" in (res.data or []),
           f"S7: list 含 umb_loop（实际 {res.data!r}）")
     ret = event_loop().loop("umb_loop").destroy()
     check(ret == Succeeded, "S7: destroy Succeeded")

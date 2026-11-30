@@ -39,10 +39,10 @@ arm.watch 通知 / arm.telemetry 上报），日志流即执行序、顺着读�
        数字孪生异步上报末端位姿：单线程池按 set 提交序保序送达，
        执行线程是池线程——上报不阻塞运动控制回路。
 场景 7 show_arm_dashboard        [/YomkContext/keys / /YomkContext/key / /YomkContext/all]
-       产线运维面板：键名清单、单键结构化元信息（含未命中 eNo 分支）、
+       产线运维面板：键名清单、单键结构化元信息（含未命中 Failed 分支）、
        全量导出——框架只回结构化数据，展示格式由用户定义。
 场景 8 show_arm_task_cleanup     [/YomkContext/destroy]
-       下电流程逐键销毁；销毁后 GET 回落兜底默认值、重复销毁返回 eNo；
+       下电流程逐键销毁；销毁后 GET 回落兜底默认值、重复销毁返回 Failed；
        /YomkContext/keys 确认键值表已空，会话闭环。
 
 共享键规划（跨场景流转，模拟多模块共享同一份状态；值一律为标准消息包）：
@@ -86,17 +86,17 @@ def log_scene(n, title, apis, explain):
     log().tag("arm.demo").info("场景背景：" + explain)
 
 # API 结果行：打印 Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
-# status 三态：0=eOk 成功；1=eNo 名字不存在或被拒绝；-1=eInvalid 参数无效或未初始化
+# status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg），只打 status 行；
     # 读路径终结给 Response，status+msg 照旧
     status = resp if isinstance(resp, ResStatus) else resp.status
-    if status == ResStatus.eOk:
-        note = "(eOk 成功)"
-    elif status == ResStatus.eNo:
-        note = "(eNo 拒绝或不存在)"
+    if status == ResStatus.Succeeded:
+        note = "(Succeeded 成功)"
+    elif status == ResStatus.Failed:
+        note = "(Failed 拒绝或不存在)"
     else:
-        note = "(eInvalid 未初始化或参数无效)"
+        note = "(Invalid 未初始化或参数无效)"
     if isinstance(resp, ResStatus):
         log().tag("arm.demo").info(f"[{api}] status={status.value}{note}")
     else:
@@ -138,15 +138,15 @@ def log_key_info(api, info):
     log().tag("arm.demo").info(f"[{api}]     async: {info.async_monitor_count}")
     log().tag("arm.demo").info(f"[{api}]     group: {info.group}")
 
-# CREATE 幂等化封装：键已存在（eNo "key already exists"）视为就绪跳过。
-# 本身即 /YomkContext/create 的工程化用法：排他 eNo 在正式代码中按"已初始化"
+# CREATE 幂等化封装：键已存在（Failed "key already exists"）视为就绪跳过。
+# 本身即 /YomkContext/create 的工程化用法：排他 Failed 在正式代码中按"已初始化"
 # 处理而非错误——后启动的模块靠它安全补建自己关心的键。
 def ensure_key(op, key, value):
     # 写路径终结收敛为 ResStatus（不带 msg）；排他文案经裸链可查
     ret = log_action(op, "/YomkContext/create " + key, lambda: ctx().key(key).value(value).create())
-    if ret != ResStatus.eOk:
+    if ret != ResStatus.Succeeded:
         log().tag("arm.demo").info(f"[ensureKey] {key} 未新建（status={ret.value}，"
-                                   "eNo 即 key already exists），跳过创建")
+                                   "Failed 即 key already exists），跳过创建")
 
 # ---------------------------------------------------------------------------
 # Checker / Monitor 回调：用户代码，框架在 set 调用链的固定时机调用。
@@ -211,10 +211,10 @@ def show_arm_boot_create():
     log_action("写入初始伺服电源状态", "/YomkContext/create arm.servo_power",
                lambda: ctx().key("arm.servo_power").value(Bool(False)).create())
 
-    # 重复创建同名键：eNo "context key '<key>' already exists"，排他语义——更新请走 SET（见场景 3）
+    # 重复创建同名键：Failed "context key '<key>' already exists"，排他语义——更新请走 SET（见场景 3）
     log_action("重复创建同名键", "/YomkContext/create arm.mode (重复)",
                lambda: ctx().key("arm.mode").value(String("auto")).create())
-    log_verify("重复创建同名键 -> eNo(context key 'arm.mode' already exists)：创建排他，更新请用 SET")
+    log_verify("重复创建同名键 -> Failed(context key 'arm.mode' already exists)：创建排他，更新请用 SET")
 
 # 场景 2：示教器 HMI 读取机械臂状态
 def show_arm_read_status():
@@ -267,7 +267,7 @@ def show_arm_update_status():
     # 强类型契约：arm.mode 是 String 消息，误用 Int 消息写入被拒
     log_action("误用类型改写运行模式", "/YomkContext/set arm.mode (Int)",
                lambda: ctx().key("arm.mode").value(Int(1)).set())
-    log_verify("误用类型改写运行模式 -> eNo(context type not match: key 'arm.mode', "
+    log_verify("误用类型改写运行模式 -> Failed(context type not match: key 'arm.mode', "
                "msg is not yomk.msgs.String, got 'yomk.msgs.Int')：强类型防误写")
 
 # 场景 4：速度倍率安全门控（速度倍率是安全关键参数）
@@ -297,7 +297,7 @@ def show_arm_guard_speed_ratio():
     ratio_fallback = Float(0.0)
     ratio = ctx().key("arm.speed_ratio").msg(Float).with_default(ratio_fallback).get()
     log_get("arm.speed_ratio", fmt_f64(ratio.value), ratio is ratio_fallback)
-    log_verify("超限写入 -> eNo(checker reject set context) 且值保持 0.9 未变；arm.guard 日志给出拒绝理由")
+    log_verify("超限写入 -> Failed(checker reject set context) 且值保持 0.9 未变；arm.guard 日志给出拒绝理由")
 
     # 关闭全局门控（现场调试模式）：门控旁路，checker 仍在键上
     log_action("现场调试关闭门控", "/YomkContext/turn_off_checker", lambda: ctx().checker().disable())
@@ -411,10 +411,10 @@ def show_arm_dashboard():
         log_key_info("/YomkContext/key", pose_resp.data)
     log_verify("arm.tcp_pose：monitors=1、async=1（场景 6 的异步上报仍在，async 是 monitors 中异步的数量）")
 
-    # 未命中惯例：查询未注册键返回 eNo
+    # 未命中惯例：查询未注册键返回 Failed
     log_action("查询未注册键", "/YomkContext/key arm.ghost",
                lambda: ctx().key("arm.ghost").info())
-    log_verify("查询未注册的键 -> eNo(context key 'arm.ghost' does not exist)")
+    log_verify("查询未注册的键 -> Failed(context key 'arm.ghost' does not exist)")
 
     # 全量导出（组 → 键元信息两层结构化列表），逐组逐键展开全部字段
     all_resp = log_action("全量导出键值表", "/YomkContext/all", lambda: ctx().all())
@@ -429,7 +429,7 @@ def show_arm_task_cleanup():
         8,
         "下电清理",
         "/YomkContext/destroy",
-        "下电流程逐键销毁共享状态；销毁后一切操作按 not-found 惯例返回 eNo，"
+        "下电流程逐键销毁共享状态；销毁后一切操作按 not-found 惯例返回 Failed，"
         "/YomkContext/get 回落兜底默认值。")
 
     log_action("销毁末端位姿键", "/YomkContext/destroy arm.tcp_pose",
@@ -451,7 +451,7 @@ def show_arm_task_cleanup():
     # 重复销毁：not-found 惯例
     log_action("重复销毁运行模式键", "/YomkContext/destroy arm.mode (重复)",
                lambda: ctx().key("arm.mode").destroy())
-    log_verify("重复销毁同名键 -> eNo(context key 'arm.mode' does not exist)")
+    log_verify("重复销毁同名键 -> Failed(context key 'arm.mode' does not exist)")
 
     # 收尾确认：键值表已空，会话闭环
     keys_resp = log_action("收尾确认键值表已空", "/YomkContext/keys", lambda: ctx().keys())

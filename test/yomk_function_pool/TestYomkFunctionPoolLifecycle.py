@@ -2,17 +2,17 @@
 TestYomkFunctionPoolLifecycle.py —— FunctionPool 模块生命周期与 CRUD 测试
 
 （9 节 57 断言）：
-1. CRUD 闭环：REGISTER echo 函数 → CALL 回传消息 → UNREGISTER → CALL eNo
-2. 注册边界：空函数名 / None func 均 eInvalid；重复注册为热替换语义（CALL 走新实现，msg 含 hot-swap）
-3. 注销边界：空名 eInvalid / 未注册名 eNo
-4. 调用边界：空名 eInvalid / 未注册 eNo / msg=None 原样透传给函数（探针计数）
+1. CRUD 闭环：REGISTER echo 函数 → CALL 回传消息 → UNREGISTER → CALL Failed
+2. 注册边界：空函数名 / None func 均 Invalid；重复注册为热替换语义（CALL 走新实现，msg 含 hot-swap）
+3. 注销边界：空名 Invalid / 未注册名 Failed
+4. 调用边界：空名 Invalid / 未注册 Failed / msg=None 原样透传给函数（探针计数）
 5. 内省：info_names 存活列表包含注册名（注意空表陷阱：须在有存活条目时调用）/ info_name 命中返回结构化 FuncInfo 包
-   （msg 恒 ok）与未注册 eNo、空名 eInvalid / info_all 结构化 FuncInfoList 相对计数与字段断言
+   （msg 恒 ok）与未注册 Failed、空名 Invalid / info_all 结构化 FuncInfoList 相对计数与字段断言
 6. 无类型/声明类型/类型+说明三种安装形态分发映射：无类型（字段空）vs 声明类型（msg_name 字段）vs
    附函数说明（description 字段）；无声明形态同名覆盖清除类型与说明
 7. 异常契约：CALL 链（request→invoke→callFunction→用户函数）无 try/catch，
    用户函数异常穿透直达调用方——测试侧捕获验证 what；随后正常 CALL 验证池存活
-8. 超长名：65536 字符函数名全生命周期（REGISTER/CALL/INFO_NAME/UNREGISTER）eOk 且完整回显
+8. 超长名：65536 字符函数名全生命周期（REGISTER/CALL/INFO_NAME/UNREGISTER）Succeeded 且完整回显
 9. 载荷契约：发送侧不设门槛（裸值 / 原生对象原样透传给被调函数）；裸链传错类型消息包统一 Failed +
    "msg is not X, got '<TYPE_NAME>'"（register/call/unregister/name 四端点）
 
@@ -58,7 +58,7 @@ def check(cond, name):
 
 def echo_func(msg):
     # echo：回传入参 msg（验证 CALL 消息透传）
-    return Response(ResStatus.eOk, "echo", msg)
+    return Response(ResStatus.Succeeded, "echo", msg)
 
 null_msg_seen = []  # 探针观测容器（list.append GIL 原子）
 
@@ -66,15 +66,15 @@ def null_probe_func(msg):
     # probe：记录是否收到 None 入参（验证 msg=None 原样透传）
     if msg is None:
         null_msg_seen.append(1)
-    return Response(ResStatus.eOk, "probe")
+    return Response(ResStatus.Succeeded, "probe")
 
 def v1_func(msg):
     # 版本函数：区分重复注册更新前的实现
-    return Response(ResStatus.eOk, "v1")
+    return Response(ResStatus.Succeeded, "v1")
 
 def v2_func(msg):
     # 版本函数：区分重复注册更新后的实现
-    return Response(ResStatus.eOk, "v2")
+    return Response(ResStatus.Succeeded, "v2")
 
 def throw_func(msg):
     # 抛异常函数：验证 CALL 链异常穿透契约
@@ -82,12 +82,12 @@ def throw_func(msg):
 
 def alive_func(msg):
     # 正常存活函数
-    return Response(ResStatus.eOk, "alive")
+    return Response(ResStatus.Succeeded, "alive")
 
 def pool_count():
     # 从 info_all 结构化列表取当前函数总数（列表长度承载）；失败返回 None（哨兵值）
     r = fn_pool().all()
-    if r.status != ResStatus.eOk or not isinstance(r.data, list):
+    if r.status != ResStatus.Succeeded or not isinstance(r.data, list):
         return None
     return len(r.data)
 
@@ -97,75 +97,75 @@ check(server is not None, "init 返回非空服务器")
 
 # ============ Section 1: CRUD 闭环 ============
 r = fn_pool().fn_name("fp_echo").fn(echo_func).install()
-check(r == ResStatus.eOk, "REGISTER 注册函数返回 eOk")
+check(r == ResStatus.Succeeded, "REGISTER 注册函数返回 Succeeded")
 r = fn_pool().fn_name("fp_echo").msg(String("hello_fp")).call()
-check(r.status == ResStatus.eOk, "CALL 已注册函数返回 eOk")
+check(r.status == ResStatus.Succeeded, "CALL 已注册函数返回 Succeeded")
 hit = unpack(r.data, String)
 check(hit and hit.msg.value == "hello_fp" and r.msg == "echo",
       "CALL 回传消息一致（echo 语义）")
 r = fn_pool().fn_name("fp_echo").uninstall()
-check(r == ResStatus.eOk, "UNREGISTER 注销函数返回 eOk")
+check(r == ResStatus.Succeeded, "UNREGISTER 注销函数返回 Succeeded")
 r = fn_pool().fn_name("fp_echo").msg(String("x")).call()
-check(r.status == ResStatus.eNo, "注销后 CALL 返回 eNo（not-found 统一 eNo）")
+check(r.status == ResStatus.Failed, "注销后 CALL 返回 Failed（not-found 统一 Failed）")
 
 # ============ Section 2: 注册边界与重复注册更新语义 ============
 r = fn_pool().fn_name("").fn(echo_func).install()
-check(r == ResStatus.eInvalid, "REGISTER 空函数名返回 eInvalid")
+check(r == ResStatus.Invalid, "REGISTER 空函数名返回 Invalid")
 r = fn_pool().fn_name("fp_null").fn(None).install()
-check(r == ResStatus.eInvalid, "REGISTER null 函数返回 eInvalid")
+check(r == ResStatus.Invalid, "REGISTER null 函数返回 Invalid")
 
 # 重复注册 = 更新：CALL 走新实现
 r = fn_pool().fn_name("fp_upd").fn(v1_func).install()
-check(r == ResStatus.eOk, "REGISTER v1 返回 eOk")
+check(r == ResStatus.Succeeded, "REGISTER v1 返回 Succeeded")
 r = fn_pool().fn_name("fp_upd").call()
 check(r.msg == "v1", "CALL 走 v1 实现")
 # C-5 已采纳：热替换即覆盖既有注册，诊断级别 WARN（默认门控下可见）
 buf = io.StringIO()
 with contextlib.redirect_stdout(buf):
     r = raw_fn("register", Function("fp_upd", v2_func, "", ""))
-check(r.status == ResStatus.eOk, "重复 REGISTER 返回 eOk（热替换语义）")
+check(r.status == ResStatus.Succeeded, "重复 REGISTER 返回 Succeeded（热替换语义）")
 check("hot-swap" in r.msg, "重复 REGISTER 消息说明热替换语义（对齐 C++ 0032fc7 文案）")
 check("function 'fp_upd' already exists, hot-swap to current function" in buf.getvalue(),
       "重复 REGISTER 记 WARN（C-5）")
 r = fn_pool().fn_name("fp_upd").call()
 check(r.msg == "v2", "更新后 CALL 走 v2 实现")
 r = fn_pool().fn_name("fp_upd").uninstall()
-check(r == ResStatus.eOk, "清理 fp_upd")
+check(r == ResStatus.Succeeded, "清理 fp_upd")
 
 # ============ Section 3: 注销边界 ============
 r = fn_pool().fn_name("").uninstall()
-check(r == ResStatus.eInvalid, "UNREGISTER 空函数名返回 eInvalid")
+check(r == ResStatus.Invalid, "UNREGISTER 空函数名返回 Invalid")
 r = fn_pool().fn_name("fp_never_registered").uninstall()
-check(r == ResStatus.eNo, "UNREGISTER 未注册名返回 eNo（not-found 统一 eNo）")
+check(r == ResStatus.Failed, "UNREGISTER 未注册名返回 Failed（not-found 统一 Failed）")
 
 # ============ Section 4: 调用边界与 msg=None 透传 ============
 r = fn_pool().fn_name("").msg(String("x")).call()
-check(r.status == ResStatus.eInvalid, "CALL 空函数名返回 eInvalid")
+check(r.status == ResStatus.Invalid, "CALL 空函数名返回 Invalid")
 r = fn_pool().fn_name("fp_never_registered").msg(String("x")).call()
-check(r.status == ResStatus.eNo, "CALL 未注册名返回 eNo（not-found 统一 eNo）")
+check(r.status == ResStatus.Failed, "CALL 未注册名返回 Failed（not-found 统一 Failed）")
 
 del null_msg_seen[:]
 r = fn_pool().fn_name("fp_probe").fn(null_probe_func).install()
-check(r == ResStatus.eOk, "REGISTER 探针函数返回 eOk")
+check(r == ResStatus.Succeeded, "REGISTER 探针函数返回 Succeeded")
 r = fn_pool().fn_name("fp_probe").call()
-check(r.status == ResStatus.eOk, "CALL msg=None 正常执行")
+check(r.status == ResStatus.Succeeded, "CALL msg=None 正常执行")
 check(len(null_msg_seen) == 1, "函数收到 None 入参（msg 原样透传）")
 r = fn_pool().fn_name("fp_probe").uninstall()
-check(r == ResStatus.eOk, "清理 fp_probe")
+check(r == ResStatus.Succeeded, "清理 fp_probe")
 
 # ============ Section 5: 内省三接口 ============
 r = fn_pool().fn_name("fp_plain").fn(alive_func).install()
-check(r == ResStatus.eOk, "REGISTER 无类型函数 fp_plain")
+check(r == ResStatus.Succeeded, "REGISTER 无类型函数 fp_plain")
 
 # info_names：存活列表包含已注册名（空表陷阱：必须有存活条目时调用）
 r = fn_pool().list()
-check(r.status == ResStatus.eOk, "INFO_NAMES 返回 eOk")
+check(r.status == ResStatus.Succeeded, "INFO_NAMES 返回 Succeeded")
 check(isinstance(r.data, list) and "fp_plain" in r.data,
       "INFO_NAMES 列表包含 fp_plain")
 
 # info_name：结构化返回（FuncInfo 包恒挂）与未注册/空名
 r = fn_pool().fn_name("fp_plain").get_info()
-check(r.status == ResStatus.eOk, "INFO_NAME 已注册名返回 eOk")
+check(r.status == ResStatus.Succeeded, "INFO_NAME 已注册名返回 Succeeded")
 check(r.msg == "ok", "INFO_NAME 命中 msg 恒为 ok")
 check(isinstance(r.data, FuncInfo), "INFO_NAME 数据为 FuncInfo 包")
 check(r.data is not None and r.data.func_name == "fp_plain",
@@ -173,15 +173,15 @@ check(r.data is not None and r.data.func_name == "fp_plain",
 check(r.data is not None and r.data.msg_name == "" and r.data.description == "",
       "无声明安装 msg_name/description 均为空")
 r = fn_pool().fn_name("fp_never_registered").get_info()
-check(r.status == ResStatus.eNo, "INFO_NAME 未注册名返回 eNo（与 unregister/call 全接口统一）")
+check(r.status == ResStatus.Failed, "INFO_NAME 未注册名返回 Failed（与 unregister/call 全接口统一）")
 r = fn_pool().fn_name("").get_info()
-check(r.status == ResStatus.eInvalid, "INFO_NAME 空函数名返回 eInvalid")
+check(r.status == ResStatus.Invalid, "INFO_NAME 空函数名返回 Invalid")
 
 # info_all：结构化 FuncInfoList 相对计数（新注册一个 → 长度 +1）与字段断言
 before = pool_count()
 check(before is not None, "INFO_ALL FuncInfoList 可解包")
 r = fn_pool().fn_name("fp_count_probe").fn(alive_func).install()
-check(r == ResStatus.eOk, "REGISTER 计数探针函数")
+check(r == ResStatus.Succeeded, "REGISTER 计数探针函数")
 after = pool_count()
 check(after == before + 1, "INFO_ALL 计数随注册 +1（共享池相对计数）")
 r = fn_pool().all()
@@ -190,11 +190,11 @@ all_found = any(isinstance(i, FuncInfo) and i.func_name == "fp_plain"
                 and i.msg_name == "" and i.description == "" for i in r.data)
 check(all_found, "INFO_ALL 列表包含 fp_plain（msg_name/description 均空）")
 r = fn_pool().fn_name("fp_count_probe").uninstall()
-check(r == ResStatus.eOk, "清理 fp_count_probe")
+check(r == ResStatus.Succeeded, "清理 fp_count_probe")
 
 # ============ Section 6: 三种安装形态分发映射 ============
 r = fn_pool().fn_name("fp_two").fn(alive_func).install()
-check(r == ResStatus.eOk, "安装无类型声明的函数返回 eOk")
+check(r == ResStatus.Succeeded, "安装无类型声明的函数返回 Succeeded")
 r = fn_pool().fn_name("fp_two").get_info()
 check(r.msg == "ok" and isinstance(r.data, FuncInfo)
       and r.data.func_name == "fp_two" and r.data.msg_name == ""
@@ -202,16 +202,16 @@ check(r.msg == "ok" and isinstance(r.data, FuncInfo)
       "无声明安装 INFO_NAME 结构化字段（纯名无类型无说明）")
 
 r = fn_pool().fn_name("fp_three").fn(echo_func).msg_name(String.TYPE_NAME).install()
-check(r == ResStatus.eOk, "声明 String 类型安装返回 eOk")
+check(r == ResStatus.Succeeded, "声明 String 类型安装返回 Succeeded")
 r = fn_pool().fn_name("fp_three").get_info()
 check(r.msg == "ok" and r.data is not None and r.data.msg_name == String.TYPE_NAME,
       "声明类型安装 INFO_NAME 字段 msg_name == yomk.msgs.String")
 
 # 类型+说明：追加函数说明，结构化包恒挂、说明走 description 字段
 r = fn_pool().fn_name("fp_desc").fn(echo_func).msg_name(String.TYPE_NAME).description("fp description").install()
-check(r == ResStatus.eOk, "声明类型+说明安装返回 eOk")
+check(r == ResStatus.Succeeded, "声明类型+说明安装返回 Succeeded")
 r = fn_pool().fn_name("fp_desc").get_info()
-check(r.status == ResStatus.eOk and r.msg == "ok",
+check(r.status == ResStatus.Succeeded and r.msg == "ok",
       "类型+说明安装 INFO_NAME 命中 msg 恒为 ok")
 check(r.data is not None and r.data.func_name == "fp_desc"
       and r.data.msg_name == String.TYPE_NAME,
@@ -224,23 +224,23 @@ check(r.data is not None and r.data.description == "",
 
 # 覆盖语义：无声明形态同名覆盖 → 类型与说明均清除
 r = fn_pool().fn_name("fp_desc").fn(alive_func).install()
-check(r == ResStatus.eOk, "以无声明形态覆盖带声明安装返回 eOk")
+check(r == ResStatus.Succeeded, "以无声明形态覆盖带声明安装返回 Succeeded")
 r = fn_pool().fn_name("fp_desc").get_info()
-check(r.status == ResStatus.eOk and r.msg == "ok" and r.data is not None
+check(r.status == ResStatus.Succeeded and r.msg == "ok" and r.data is not None
       and r.data.func_name == "fp_desc" and r.data.msg_name == ""
       and r.data.description == "",
       "无声明形态覆盖清除类型与说明（结构化字段为空）")
 
 r = fn_pool().fn_name("fp_two").uninstall()
-check(r == ResStatus.eOk, "清理 fp_two")
+check(r == ResStatus.Succeeded, "清理 fp_two")
 r = fn_pool().fn_name("fp_three").uninstall()
-check(r == ResStatus.eOk, "清理 fp_three")
+check(r == ResStatus.Succeeded, "清理 fp_three")
 r = fn_pool().fn_name("fp_desc").uninstall()
-check(r == ResStatus.eOk, "清理 fp_desc")
+check(r == ResStatus.Succeeded, "清理 fp_desc")
 
 # ============ Section 7: CALL 异常穿透契约 ============
 r = fn_pool().fn_name("fp_throw").fn(throw_func).install()
-check(r == ResStatus.eOk, "REGISTER 抛异常函数返回 eOk")
+check(r == ResStatus.Succeeded, "REGISTER 抛异常函数返回 Succeeded")
 
 # CALL 链（request→invoke→callFunction→用户函数）无 try/catch：
 # 异常穿透直达调用方（区别于 EventLoop run() 的吞噬设计）——契约行为
@@ -253,60 +253,60 @@ check(caught, "用户函数异常穿透 CALL 链直达调用方（what 一致）
 
 # 穿透后池存活：正常注册与调用不受影响
 r = fn_pool().fn_name("fp_alive").fn(alive_func).install()
-check(r == ResStatus.eOk, "异常穿透后 REGISTER 仍正常")
+check(r == ResStatus.Succeeded, "异常穿透后 REGISTER 仍正常")
 r = fn_pool().fn_name("fp_alive").call()
 check(r.msg == "alive", "异常穿透后 CALL 正常函数执行")
 r = fn_pool().fn_name("fp_throw").uninstall()
-check(r == ResStatus.eOk, "清理 fp_throw")
+check(r == ResStatus.Succeeded, "清理 fp_throw")
 r = fn_pool().fn_name("fp_alive").uninstall()
-check(r == ResStatus.eOk, "清理 fp_alive")
+check(r == ResStatus.Succeeded, "清理 fp_alive")
 
 # ============ Section 8: 超长函数名边界 ============
 long_name = "F" * 65536
 r = fn_pool().fn_name(long_name).fn(alive_func).install()
-check(r == ResStatus.eOk, "REGISTER 65536 字节函数名返回 eOk")
+check(r == ResStatus.Succeeded, "REGISTER 65536 字节函数名返回 Succeeded")
 r = fn_pool().fn_name(long_name).call()
-check(r.status == ResStatus.eOk, "CALL 超长函数名返回 eOk")
+check(r.status == ResStatus.Succeeded, "CALL 超长函数名返回 Succeeded")
 r = fn_pool().fn_name(long_name).get_info()
-check(r.status == ResStatus.eOk, "INFO_NAME 超长函数名返回 eOk")
+check(r.status == ResStatus.Succeeded, "INFO_NAME 超长函数名返回 Succeeded")
 check(r.data is not None and r.data.func_name == long_name,
       "INFO_NAME 完整回显超长函数名")
 r = fn_pool().fn_name(long_name).uninstall()
-check(r == ResStatus.eOk, "UNREGISTER 超长函数名返回 eOk")
+check(r == ResStatus.Succeeded, "UNREGISTER 超长函数名返回 Succeeded")
 
 # ============ Section 9: 载荷契约（任意载荷透传 / 端点类型不符 Failed） ============
 # 请求侧不守卫：裸值与原生对象原样进入被调函数（是否 unpack 由函数自己决定）
 r = fn_pool().fn_name("fp_echo").fn(echo_func).install()
-check(r == ResStatus.eOk, "Section 9 重注册 fp_echo")
+check(r == ResStatus.Succeeded, "Section 9 重注册 fp_echo")
 r = fn_pool().fn_name("fp_echo").msg("bare").call()
-check(r.status == ResStatus.eOk and r.data == "bare",
+check(r.status == ResStatus.Succeeded and r.data == "bare",
       "CALL 裸值载荷原样透传给被调函数")
 r = fn_pool().fn_name("fp_echo").msg(123).call()
-check(r.status == ResStatus.eOk and r.data == 123,
+check(r.status == ResStatus.Succeeded and r.data == 123,
       "CALL 原生对象载荷原样透传")
 r = fn_pool().fn_name("fp_echo").uninstall()
-check(r == ResStatus.eOk, "Section 9 注销 fp_echo")
+check(r == ResStatus.Succeeded, "Section 9 注销 fp_echo")
 
 r = raw_fn("register", String("not_a_Function"))
-check(r.status == ResStatus.eNo
+check(r.status == ResStatus.Failed
       and r.msg == "msg is not yomk.msgs.fn_pool.Function, got 'yomk.msgs.String'",
-      "REGISTER 错类型消息包返回 eNo + got 侧为全限定 TYPE_NAME")
+      "REGISTER 错类型消息包返回 Failed + got 侧为全限定 TYPE_NAME")
 r = raw_fn("call", String("not_a_CallFunction"))
-check(r.status == ResStatus.eNo
+check(r.status == ResStatus.Failed
       and r.msg == "msg is not yomk.msgs.fn_pool.CallFunction, got 'yomk.msgs.String'",
-      "CALL 错类型消息包返回 eNo + got 侧为全限定 TYPE_NAME")
+      "CALL 错类型消息包返回 Failed + got 侧为全限定 TYPE_NAME")
 r = raw_fn("unregister", Function("fp_x", alive_func))
-check(r.status == ResStatus.eNo
+check(r.status == ResStatus.Failed
       and r.msg == "msg is not yomk.msgs.String, got 'yomk.msgs.fn_pool.Function'",
-      "UNREGISTER 错类型消息包返回 eNo + got 侧为全限定 TYPE_NAME")
+      "UNREGISTER 错类型消息包返回 Failed + got 侧为全限定 TYPE_NAME")
 r = raw_fn("name", Function("fp_x", alive_func))
-check(r.status == ResStatus.eNo
+check(r.status == ResStatus.Failed
       and r.msg == "msg is not yomk.msgs.String, got 'yomk.msgs.fn_pool.Function'",
-      "INFO_NAME 错类型消息包返回 eNo + got 侧为全限定 TYPE_NAME")
+      "INFO_NAME 错类型消息包返回 Failed + got 侧为全限定 TYPE_NAME")
 
 # ============ 收尾清理（不污染后续测试的共享池）============
 r = fn_pool().fn_name("fp_plain").uninstall()
-check(r == ResStatus.eOk, "清理 fp_plain")
+check(r == ResStatus.Succeeded, "清理 fp_plain")
 
 print()
 if FAIL == 0:

@@ -31,7 +31,7 @@ data 为 ExtEchoRsp 包（text 为请求 text 原样），msg "echo"；msg 非 E
 同步纯读无副作用，请求载荷不落任何存储；幂等，任意次调用结果一致。
 
 # Notes
-msg 非 ExtEchoReq → Failed（unpack 判假，返回 eNo + r.error 文案，零手写报文名）；text 本身不校验内容（任意对象透传）。
+msg 非 ExtEchoReq → Failed（unpack 判假，返回 Failed + r.error 文案，零手写报文名）；text 本身不校验内容（任意对象透传）。
 """
 EXTENSION_VERSION_DESC = """
 # Overview

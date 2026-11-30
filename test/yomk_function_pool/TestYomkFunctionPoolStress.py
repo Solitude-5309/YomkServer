@@ -53,13 +53,13 @@ def record_baseline(section, ops, elapsed_ms):
 # ============================================================================
 
 def stress_noop_func(msg):
-    return Response(ResStatus.eOk, "ok")
+    return Response(ResStatus.Succeeded, "ok")
 
 s2_exec = []  # 跨线程计数用 list.append（GIL 原子）
 
 def stress_count_func(msg):
     s2_exec.append(1)
-    return Response(ResStatus.eOk, "ok")
+    return Response(ResStatus.Succeeded, "ok")
 
 def make_name(prefix, index):
     """生成唯一函数名（前缀 + 序号）。"""
@@ -86,7 +86,7 @@ def main():
     t0 = time.perf_counter()
     for i in range(n):
         resp = fn_pool().fn_name(make_name("s1_func_", i)).fn(stress_noop_func).install()
-        if resp == ResStatus.eOk:
+        if resp == ResStatus.Succeeded:
             reg_ok += 1
     t1 = time.perf_counter()
     reg_ms = (t1 - t0) * 1000.0
@@ -99,7 +99,7 @@ def main():
     t2 = time.perf_counter()
     for _ in range(n):
         resp = fn_pool().fn_name("s1_func_0").call()
-        if resp.status == ResStatus.eOk:
+        if resp.status == ResStatus.Succeeded:
             call_ok += 1
     t3 = time.perf_counter()
     call_ms = (t3 - t2) * 1000.0
@@ -112,7 +112,7 @@ def main():
     t4 = time.perf_counter()
     for i in range(n):
         resp = fn_pool().fn_name(make_name("s1_func_", i)).uninstall()
-        if resp == ResStatus.eOk:
+        if resp == ResStatus.Succeeded:
             unreg_ok += 1
     t5 = time.perf_counter()
     unreg_ms = (t5 - t4) * 1000.0
@@ -153,7 +153,7 @@ def main():
     fn_pool().fn_name("s2_hot").uninstall()
 
     # ========================================================================
-    # S3: 全生命周期 churn（register→call→unregister→call(eNo) x N）
+    # S3: 全生命周期 churn（register→call→unregister→call(Failed) x N）
     # ========================================================================
     print("\n--- S3: 全生命周期 churn ---")
 
@@ -165,13 +165,13 @@ def main():
     t0 = time.perf_counter()
     for i in range(n):
         name = make_name("s3_churn_", i)
-        if fn_pool().fn_name(name).fn(stress_noop_func).install() == ResStatus.eOk:
+        if fn_pool().fn_name(name).fn(stress_noop_func).install() == ResStatus.Succeeded:
             reg_ok += 1
-        if fn_pool().fn_name(name).call().status == ResStatus.eOk:
+        if fn_pool().fn_name(name).call().status == ResStatus.Succeeded:
             call_ok += 1
-        if fn_pool().fn_name(name).uninstall() == ResStatus.eOk:
+        if fn_pool().fn_name(name).uninstall() == ResStatus.Succeeded:
             unreg_ok += 1
-        if fn_pool().fn_name(name).call().status == ResStatus.eNo:
+        if fn_pool().fn_name(name).call().status == ResStatus.Failed:
             post_no += 1
     t1 = time.perf_counter()
     elapsed = (t1 - t0) * 1000.0
@@ -180,7 +180,7 @@ def main():
     check(reg_ok == n, f"S3: churn register 守恒 {reg_ok}/{n}")
     check(call_ok == n, f"S3: churn call 守恒 {call_ok}/{n}")
     check(unreg_ok == n, f"S3: churn unregister 守恒 {unreg_ok}/{n}")
-    check(post_no == n, f"S3: churn post-unregister eNo 守恒 {post_no}/{n}")
+    check(post_no == n, f"S3: churn post-unregister Failed 守恒 {post_no}/{n}")
 
     # ========================================================================
     # S4: 超大函数名压力（65536 字节）
@@ -196,11 +196,11 @@ def main():
 
     t0 = time.perf_counter()
     for _ in range(rounds):
-        if fn_pool().fn_name(big_name).fn(stress_noop_func).install() == ResStatus.eOk:
+        if fn_pool().fn_name(big_name).fn(stress_noop_func).install() == ResStatus.Succeeded:
             reg_ok += 1
-        if fn_pool().fn_name(big_name).call().status == ResStatus.eOk:
+        if fn_pool().fn_name(big_name).call().status == ResStatus.Succeeded:
             call_ok += 1
-        if fn_pool().fn_name(big_name).uninstall() == ResStatus.eOk:
+        if fn_pool().fn_name(big_name).uninstall() == ResStatus.Succeeded:
             unreg_ok += 1
     t1 = time.perf_counter()
     elapsed = (t1 - t0) * 1000.0
@@ -212,7 +212,7 @@ def main():
 
     # 最终确认已清理
     r = fn_pool().fn_name(big_name).call()
-    check(r.status == ResStatus.eNo, "S4: 大名最终已注销（eNo）")
+    check(r.status == ResStatus.Failed, "S4: 大名最终已注销（Failed）")
 
     # ========================================================================
     # S5: API 端到端混合负载
@@ -233,22 +233,22 @@ def main():
         # register 10
         for k in range(k_group_size):
             resp = fn_pool().fn_name(make_name("s5_mix_", g * k_group_size + k)).fn(stress_noop_func).install()
-            if resp == ResStatus.eOk:
+            if resp == ResStatus.Succeeded:
                 reg_ok += 1
         # call 10
         for k in range(k_group_size):
             resp = fn_pool().fn_name(make_name("s5_mix_", g * k_group_size + k)).call()
-            if resp.status == ResStatus.eOk:
+            if resp.status == ResStatus.Succeeded:
                 call_ok += 1
         # introspect
-        if fn_pool().list().status == ResStatus.eOk:
+        if fn_pool().list().status == ResStatus.Succeeded:
             info_names_ok += 1
-        if fn_pool().all().status == ResStatus.eOk:
+        if fn_pool().all().status == ResStatus.Succeeded:
             info_all_ok += 1
         # unregister 10
         for k in range(k_group_size):
             resp = fn_pool().fn_name(make_name("s5_mix_", g * k_group_size + k)).uninstall()
-            if resp == ResStatus.eOk:
+            if resp == ResStatus.Succeeded:
                 unreg_ok += 1
     t1 = time.perf_counter()
     elapsed = (t1 - t0) * 1000.0

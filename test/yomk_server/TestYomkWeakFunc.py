@@ -6,7 +6,7 @@ TestYomkWeakFunc.py —— YomkService.weak_func 弱绑定生命周期语义测�
    install_func 自动弱绑定经 invoke 命中执行
 2. 销毁丢弃（引用计数路径）：服务实例失去引用（del + gc.collect()）后回调丢弃——
    "none" 不执行且返回 None（默认返回值形态映射为 None）、"response" 返回
-   eNo+契约消息、"check" 默认放行 eAccept
+   Failed+契约消息、"check" 默认放行 eAccept
 3. 删除即停（注销标志路径）：持引用不释放经框架 del_service 置位注销标志，回调与
    自动弱绑定 invoke 立即丢弃（双层判活标志层独立于引用计数生效）
 4. 槽位适配（U-08 落点）：discard 未声明时由消费槽位按 API 形态填充缺省
@@ -70,11 +70,11 @@ class BindSrv(YomkService):
         return 0
 
     def work_resp(self, msg):
-        return Response(ResStatus.eOk, "alive")
+        return Response(ResStatus.Succeeded, "alive")
 
     def macro_work(self, msg):
         self.macro_count += 1
-        return Response(ResStatus.eOk, "macro")
+        return Response(ResStatus.Succeeded, "macro")
 
     def make_macro_cb(self):
         # weak_func 显式成员绑定（外流注册主路径）
@@ -90,7 +90,7 @@ def test_alive_callbacks(server):
                             discard="none")
     cb_resp = srv.weak_func(
         lambda msg: (counts.__setitem__("resp", counts["resp"] + 1),
-                     Response(ResStatus.eOk, "alive"))[1])
+                     Response(ResStatus.Succeeded, "alive"))[1])
     cb_check = srv.weak_func(
         lambda ctx: (counts.__setitem__("check", counts["check"] + 1),
                      CheckStatus.eReject)[1],
@@ -108,12 +108,12 @@ def test_alive_callbacks(server):
     macro_resp = cb_macro(None)
 
     check(counts["void"] == 1, "存活：void 形态回调真实执行")
-    check(counts["resp"] == 1 and resp.status == ResStatus.eOk and resp.msg == "alive",
+    check(counts["resp"] == 1 and resp.status == ResStatus.Succeeded and resp.msg == "alive",
           "存活：response 形态回调正常执行")
     check(counts["check"] == 1 and status == CheckStatus.eReject,
           "存活：check 形态回调返回真实值")
     check(counts["int"] == 1 and int_ret == 42, "存活：默认丢弃形态回调返回真实值")
-    check(srv.macro_count == 1 and macro_resp.status == ResStatus.eOk
+    check(srv.macro_count == 1 and macro_resp.status == ResStatus.Succeeded
           and macro_resp.msg == "macro",
           "存活：weak_func 成员绑定回调真实执行")
 
@@ -127,7 +127,7 @@ def test_destroy_discard(server):
                             discard="none")
     cb_resp = srv.weak_func(
         lambda msg: (counts.__setitem__("resp", counts["resp"] + 1),
-                     Response(ResStatus.eOk, "alive"))[1])
+                     Response(ResStatus.Succeeded, "alive"))[1])
     cb_check = srv.weak_func(
         lambda ctx: (counts.__setitem__("check", counts["check"] + 1),
                      CheckStatus.eReject)[1],
@@ -147,14 +147,14 @@ def test_destroy_discard(server):
     macro_resp = cb_macro(None)
 
     check(counts["void"] == 0, "销毁：void 形态回调丢弃，副作用计数未变化")
-    check(counts["resp"] == 0 and resp.status == ResStatus.eNo
+    check(counts["resp"] == 0 and resp.status == ResStatus.Failed
           and DISCARD_MSG in resp.msg,
-          "销毁：response 形态回调丢弃，返回 eNo + 契约消息")
+          "销毁：response 形态回调丢弃，返回 Failed + 契约消息")
     check(counts["check"] == 0 and status == CheckStatus.eAccept,
           "销毁：check 形态回调丢弃，默认放行 eAccept")
     check(counts["int"] == 0 and int_ret is None,
           "销毁：默认丢弃形态回调丢弃，int 形态调用返回 None（丢弃调用无返回值，默认 None）")
-    check(macro_resp.status == ResStatus.eNo and DISCARD_MSG in macro_resp.msg,
+    check(macro_resp.status == ResStatus.Failed and DISCARD_MSG in macro_resp.msg,
           "销毁：weak_func 绑定回调丢弃")
 
 
@@ -168,14 +168,14 @@ def test_mark_deleted_discard(server):
 
     # 注销前：自动弱绑定 invoke 命中执行
     alive_resp = srv.invoke("/installed", None)
-    check(alive_resp.status == ResStatus.eOk and alive_resp.msg == "alive",
+    check(alive_resp.status == ResStatus.Succeeded and alive_resp.msg == "alive",
           "注销前：install_func 自动弱绑定 invoke 命中执行")
 
     cb_void = srv.weak_func(lambda: counts.__setitem__("void", counts["void"] + 1),
                             discard="none")
     cb_resp = srv.weak_func(
         lambda msg: (counts.__setitem__("resp", counts["resp"] + 1),
-                     Response(ResStatus.eOk, "alive"))[1])
+                     Response(ResStatus.Succeeded, "alive"))[1])
 
     # 测试持 srv 引用不释放，经框架删除置位注销标志（标志层独立于引用计数）；
     # C-3 已采纳：删除时点框架补 WARN，不再静默
@@ -190,10 +190,10 @@ def test_mark_deleted_discard(server):
     invoke_resp = srv.invoke("/installed", None)
 
     check(counts["void"] == 0, "删除即停：void 形态回调立即丢弃，副作用计数未变化")
-    check(counts["resp"] == 0 and resp.status == ResStatus.eNo
+    check(counts["resp"] == 0 and resp.status == ResStatus.Failed
           and DISCARD_MSG in resp.msg,
           "删除即停：response 形态回调立即丢弃（注销标志层独立生效）")
-    check(invoke_resp.status == ResStatus.eNo and DISCARD_MSG in invoke_resp.msg,
+    check(invoke_resp.status == ResStatus.Failed and DISCARD_MSG in invoke_resp.msg,
           "删除即停：自动弱绑定 invoke 返回丢弃契约消息")
     check(srv.deleted() is True, "删除即停：deleted() 查询返回 True")
 
@@ -212,11 +212,11 @@ def test_slot_fill(server):
     ContextBuilder().key("k").monitor_fn(cb_monitor)
     check(cb_monitor.__yomk_discard__ == "none", "槽位适配：monitor 槽未声明填充 'none'")
 
-    cb_fn = srv.weak_func(lambda p: Response(ResStatus.eOk, "ok"))
+    cb_fn = srv.weak_func(lambda p: Response(ResStatus.Succeeded, "ok"))
     FnPoolBuilder().fn(cb_fn)
     check(cb_fn.__yomk_discard__ == "response", "槽位适配：fn_pool 槽未声明填充 'response'")
 
-    cb_el = srv.weak_func(lambda p: Response(ResStatus.eOk, "ok"))
+    cb_el = srv.weak_func(lambda p: Response(ResStatus.Succeeded, "ok"))
     EventLoopBuilder().handle_fn(cb_el)
     check(cb_el.__yomk_discard__ == "response", "槽位适配：event_loop 槽未声明填充 'response'")
 
@@ -260,11 +260,11 @@ def test_slot_fill(server):
 
     # 兼容性：未过槽位直调的未声明回调兜底 "response"（旧默认不变）
     srv2 = BindSrv(server)
-    cb_direct = srv2.weak_func(lambda p: Response(ResStatus.eOk, "alive"))
+    cb_direct = srv2.weak_func(lambda p: Response(ResStatus.Succeeded, "alive"))
     del srv2
     gc.collect()
     resp = cb_direct(None)
-    check(resp.status == ResStatus.eNo and DISCARD_MSG in resp.msg,
+    check(resp.status == ResStatus.Failed and DISCARD_MSG in resp.msg,
           "槽位适配：未过槽位直调兜底 'response'（旧默认兼容）")
 
 

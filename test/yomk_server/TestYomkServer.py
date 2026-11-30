@@ -109,14 +109,14 @@ class RouteSrv(YomkService):
     def ping(self, msg):
         global g_ping_count
         g_ping_count += 1
-        return Response(ResStatus.eOk, "pong")
+        return Response(ResStatus.Succeeded, "pong")
 
     def echo(self, msg):
-        # DemoPkg 解包回显：判假（含空包）在函数内守卫返回 eNo，文案取 r.error
+        # DemoPkg 解包回显：判假（含空包）在函数内守卫返回 Failed，文案取 r.error
         r = unpack(msg, DemoPkg)
         if not r:
-            return Response(ResStatus.eNo, r.error)
-        return Response(ResStatus.eOk, "echo:" + r.msg.d)
+            return Response(ResStatus.Failed, r.error)
+        return Response(ResStatus.Succeeded, "echo:" + r.msg.d)
 
 
 # 1. URL 解析全边界与路由（经公开 request 路径）
@@ -127,42 +127,42 @@ def test_url_parse_boundaries():
 
     # 空串 / 无 / 开头：please start with / 契约
     resp = server.request("")
-    check(resp.status == ResStatus.eNo and "please start with /" in resp.msg,
-          "request 空 url 返回 eNo + please start with /")
+    check(resp.status == ResStatus.Failed and "please start with /" in resp.msg,
+          "request 空 url 返回 Failed + please start with /")
     resp = server.request("no_slash/ping")
-    check(resp.status == ResStatus.eNo and "please start with /" in resp.msg,
-          "request 无 / 开头 url 返回 eNo + please start with /")
+    check(resp.status == ResStatus.Failed and "please start with /" in resp.msg,
+          "request 无 / 开头 url 返回 Failed + please start with /")
 
     # 无第二 /：no service name 契约（对齐 C++ 0032fc7 文案）
     resp = server.request("/")
-    check(resp.status == ResStatus.eNo and "no service name" in resp.msg,
-          "request \"/\" 返回 eNo + no service name")
+    check(resp.status == ResStatus.Failed and "no service name" in resp.msg,
+          "request \"/\" 返回 Failed + no service name")
     resp = server.request("/Only")
-    check(resp.status == ResStatus.eNo and "no service name" in resp.msg,
-          "request \"/Only\"（无第二 /）返回 eNo + no service name")
+    check(resp.status == ResStatus.Failed and "no service name" in resp.msg,
+          "request \"/Only\"（无第二 /）返回 Failed + no service name")
 
     # 多段路径：srv_name="/RouteSrv"、func_name="/b/c" 未安装 -> not found（语义现状）
     resp = server.request("/RouteSrv/b/c")
-    check(resp.status == ResStatus.eNo and "not found" in resp.msg,
-          "request 多段路径 func_name=\"/b/c\" 未安装返回 eNo + not found")
+    check(resp.status == ResStatus.Failed and "not found" in resp.msg,
+          "request 多段路径 func_name=\"/b/c\" 未安装返回 Failed + not found")
 
     # 服务未注册：service not found 契约
     resp = server.request("/NoSuch/ping")
-    check(resp.status == ResStatus.eNo and "service not found" in resp.msg,
-          "request 未注册服务返回 eNo + service not found")
+    check(resp.status == ResStatus.Failed and "service not found" in resp.msg,
+          "request 未注册服务返回 Failed + service not found")
 
     # 合法命中 + msg 透传端到端
     resp = server.request("/RouteSrv/ping")
-    check(resp.status == ResStatus.eOk and resp.msg == "pong",
-          "request 合法 url 命中返回 eOk + pong")
+    check(resp.status == ResStatus.Succeeded and resp.msg == "pong",
+          "request 合法 url 命中返回 Succeeded + pong")
     resp = server.request("/RouteSrv/echo", DemoPkg("hi"))
-    check(resp.status == ResStatus.eOk and resp.msg == "echo:hi",
+    check(resp.status == ResStatus.Succeeded and resp.msg == "echo:hi",
           "request 携 msg 路由透传，回显往返正确")
 
     # 超长 URL（4096 级服务名）：不崩溃，走 service not found
     resp = server.request("/" + "x" * 4096 + "/ping")
-    check(resp.status == ResStatus.eNo and "service not found" in resp.msg,
-          "request 超长 url 不崩溃，返回 eNo + service not found")
+    check(resp.status == ResStatus.Failed and "service not found" in resp.msg,
+          "request 超长 url 不崩溃，返回 Failed + service not found")
 
 
 # 2. async_request 解析边界与到达（排空/关闭语义归 shutdown 序列测试）
@@ -182,7 +182,7 @@ def test_async_request_parse():
     time.sleep(0.2)
     check(bad_cb_count == 0, "async_request 非法 url：回调永不触发")
 
-    # 合法 url：回调到达并收到 eOk（Event + 容器 + 超时保护）
+    # 合法 url：回调到达并收到 Succeeded（Event + 容器 + 超时保护）
     result_holder = {}
     arrived = threading.Event()
 
@@ -195,8 +195,8 @@ def test_async_request_parse():
     check(ready, "async_request 合法 url：回调在超时窗口内到达")
     if ready:
         resp = result_holder["resp"]
-        check(resp.status == ResStatus.eOk and resp.msg == "pong",
-              "async_request 回调收到 eOk + pong")
+        check(resp.status == ResStatus.Succeeded and resp.msg == "pong",
+              "async_request 回调收到 Succeeded + pong")
 
     # callback 为空分支：请求仍被执行（fire-and-forget）
     ping_before = g_ping_count
@@ -263,7 +263,7 @@ def test_replace_same_name():
     check(g_deinit_count == 1, "替换：旧服务 deinit 被调用")
 
     resp = server.request("/Dup/ping")
-    check(resp.status == ResStatus.eOk and resp.msg == "pong", "替换：新服务可路由")
+    check(resp.status == ResStatus.Succeeded and resp.msg == "pong", "替换：新服务可路由")
     check(name_count(server.service_names(), "/Dup")
           == 1, "替换：service_names 中该名仅一条")
 
@@ -274,8 +274,8 @@ def test_replace_same_name():
     check(server.add_service(bad_srv) == -1, "替换 + 新服务 init 失败：返回 -1")
     check(not name_in(server.service_names(), "/Dup"), "替换失败后该名为空（旧服务不恢复，语义文档化）")
     resp = server.request("/Dup/ping")
-    check(resp.status == ResStatus.eNo and "service not found" in resp.msg,
-          "替换失败后请求返回 eNo + service not found")
+    check(resp.status == ResStatus.Failed and "service not found" in resp.msg,
+          "替换失败后请求返回 Failed + service not found")
     g_init_ret = 0
 
 
@@ -291,8 +291,8 @@ def test_del_service():
     check(g_deinit_count == 1, "del_service 触发 deinit（锁外清理）")
 
     resp = server.request("/Del/ping")
-    check(resp.status == ResStatus.eNo and "service not found" in resp.msg,
-          "删除后请求返回 eNo + service not found")
+    check(resp.status == ResStatus.Failed and "service not found" in resp.msg,
+          "删除后请求返回 Failed + service not found")
     check(not name_in(server.service_names(), "/Del"), "删除后 service_names 不含该名")
     check(server.del_service("/Del") == -1, "重复删除返回 -1")
 
@@ -325,7 +325,7 @@ def test_new_service_template():
 
     check(server.new_service(RouteSrv, "/Tpl") == 0, "new_service 有名注册返回 0")
     check(server.request("/Tpl/ping").status ==
-          ResStatus.eOk, "new_service 有名注册可路由")
+          ResStatus.Succeeded, "new_service 有名注册可路由")
 
     # 无名：以空名注册。URL 解析保证 srv_name 至少含 /，空名服务永不可达——按现状断言
     check(server.new_service(RouteSrv) == 0, "new_service 无名返回 0（以空名注册，现状文档化）")

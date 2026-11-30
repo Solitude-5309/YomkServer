@@ -26,7 +26,7 @@ ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景�
        ERROR 告警递进；默认 tag 与自定义 tag 双填兼容，[行号] 随行定位。
 场景 2 show_arm_silent_mode  [/YomkLogger/on·off_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + logger]
        产线静默模式：全局静默四级别逐级全关（空窗由 WARN/ERROR 锚点桥接，调用
-       仍返回 eOk）；逐级恢复后单查 main 状态段复查四级别全 on；随后
+       仍返回 Succeeded）；逐级恢复后单查 main 状态段复查四级别全 on；随后
        逐器静默——具名关断 arm.joint 仅其报文消失（arm.demo 对照不受影响），
        console_global_state 报主闸全 on 与条目 info_off 两层归因唯一。
 场景 3 show_arm_blackbox     [/YomkLogger/set_console_log_proxy / set_file_log_proxy / create_file_logger / write_file_log]
@@ -39,7 +39,7 @@ ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景�
        缺席归因逐器门控层）——文件开关与控制台开关两套相互独立。
 场景 5 show_arm_logger_dashboard [/YomkLogger/loggers / logger / all / console·file_global_state]
        运维面板：console/file 清单（字典序）、单查结构化 LoggerInfo（含未
-       注册 eNo）、全量导出——条目各自报逐器门控层真值与对应侧代理态，
+       注册 Failed）、全量导出——条目各自报逐器门控层真值与对应侧代理态，
        console·file 两个 global_state 端点分别单查两套主闸态，两层一起看全。
 场景 6 show_arm_log_cleanup  [/YomkLogger/delete_logger + 惰性重建]
        收班清档：DELETE 同名清 console+file 两表（返回清了几张表）、磁盘
@@ -76,17 +76,17 @@ def log_scene(n, title, apis, explain):
 
 # API 结果行：打印 Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
 # 日志门面的结果行自带流向证据：代理消费 msg="ok"（短路）、放行 msg="success"。
-# status 三态：0=eOk 成功；1=eNo 名字不存在或被拒绝；-1=eInvalid 参数无效或未初始化
+# status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg），只打 status 行；
     # 读路径终结给 Response，status+msg 照旧
     status = resp if isinstance(resp, ResStatus) else resp.status
-    if status == ResStatus.eOk:
-        note = "(eOk 成功)"
-    elif status == ResStatus.eNo:
-        note = "(eNo 拒绝或不存在)"
+    if status == ResStatus.Succeeded:
+        note = "(Succeeded 成功)"
+    elif status == ResStatus.Failed:
+        note = "(Failed 拒绝或不存在)"
     else:
-        note = "(eInvalid 未初始化或参数无效)"
+        note = "(Invalid 未初始化或参数无效)"
     if isinstance(resp, ResStatus):
         log().tag("arm.demo").info(f"[{api}] status={status.value}{note}")
     else:
@@ -218,13 +218,13 @@ def show_arm_silent_mode():
         2,
         "产线静默模式",
         "/YomkLogger/on·off_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + logger",
-        "夜间无人值守降噪：四级别逐级全关（调用仍返回 eOk，仅输出被抑制），"
+        "夜间无人值守降噪：四级别逐级全关（调用仍返回 Succeeded，仅输出被抑制），"
         "空窗段无任何控制台输出；恢复后单查状态段复查四级别全 on。")
 
     # 先关 DEBUG 详单（最常用的降噪手段）
     log_action("关闭 DEBUG 详单（产线静默）", "console().level(Debug).disable()",
                lambda: log_mgr().console().level(Log.eDebug).disable())
-    log_verify("随后的 DEBUG 调用（静默段）仍返回 eOk 但不再输出：级别开关只抑制输出、不影响调用成功")
+    log_verify("随后的 DEBUG 调用（静默段）仍返回 Succeeded 但不再输出：级别开关只抑制输出、不影响调用成功")
 
     log().tag("arm.demo").warn("继续降噪：INFO/WARN/ERROR 也将逐级关闭，空窗期间操作照常执行")
     log().tag("arm.demo").error("最后一条可见日志：ERROR 关闭后全静默，恢复后汇报空窗详情")
@@ -236,7 +236,7 @@ def show_arm_silent_mode():
     log_action("关闭 ERROR 故障告警", "console().level(Error).disable()",
                lambda: log_mgr().console().level(Log.eError).disable())
 
-    # 全静默段：以下 4 条调用成功返回 eOk，控制台一行都不出现
+    # 全静默段：以下 4 条调用成功返回 Succeeded，控制台一行都不出现
     log().info("你看不到我：INFO 已关闭")
     log().warn("你看不到我：WARN 已关闭")
     log().error("你看不到我：ERROR 已关闭")
@@ -245,7 +245,7 @@ def show_arm_silent_mode():
     # 恢复：ERROR/INFO 先裸调恢复（INFO 回归后叙事锚点可见），随后逐级恢复
     log_mgr().console().level(Log.eError).enable()
     log_mgr().console().level(Log.eInfo).enable()
-    log().tag("arm.demo").info("静默解除：空窗期间已按序执行 OFF_INFO/WARN/ERROR 与 4 条演示调用，全部返回 eOk——恢复 WARN/DEBUG 后复查")
+    log().tag("arm.demo").info("静默解除：空窗期间已按序执行 OFF_INFO/WARN/ERROR 与 4 条演示调用，全部返回 Succeeded——恢复 WARN/DEBUG 后复查")
     log_action("恢复 WARN 隐患预警", "console().level(Warn).enable()",
                lambda: log_mgr().console().level(Log.eWarn).enable())
     log_action("恢复 DEBUG 详单", "console().level(Debug).enable()",
@@ -448,7 +448,7 @@ def show_arm_logger_dashboard():
     log_action_start("单查未注册日志器 ghost")
     resp = log_mgr().console("ghost").get_info()
     log_resp("/YomkLogger/logger ghost(console)", resp)
-    log_verify("未注册名字 -> eNo(console logger 'ghost' not found)：not-found 携带具体名，是框架统一惯例")
+    log_verify("未注册名字 -> Failed(console logger 'ghost' not found)：not-found 携带具体名，是框架统一惯例")
 
     log_action_start("全量导出日志器状态")
     resp = log_mgr().all()
@@ -490,7 +490,7 @@ def show_arm_log_cleanup(log_dir):
 
     log_action("清档未注册日志器 ghost", "file(ghost).remove()",
                lambda: log_mgr().file("ghost").remove())
-    log_verify("两表均未命中 -> eNo(logger 'ghost' not found)：not-found 携带具体名，是框架统一惯例")
+    log_verify("两表均未命中 -> Failed(logger 'ghost' not found)：not-found 携带具体名，是框架统一惯例")
 
     log_action("清档默认日志器 main", "file(main).remove()",
                lambda: log_mgr().file("main").remove())

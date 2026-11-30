@@ -30,62 +30,62 @@ class ConfigService(YomkService):
         cfg = ctx().key(CTX_CONFIG_PATH).msg(String).with_default(String("")).get()
         self.config_path = cfg.value
         if not self.config_path:
-            return Response(ResStatus.eNo, "config_path not found in context")
+            return Response(ResStatus.Failed, "config_path not found in context")
         try:
             with open(self.config_path, 'r', encoding='utf-8') as f:
                 self.config_json = json.load(f)
         except Exception as e:
-            return Response(ResStatus.eNo, f"failed to open: {self.config_path}, {e}")
+            return Response(ResStatus.Failed, f"failed to open: {self.config_path}, {e}")
         log().tag("ConfigService::load_config").info("loaded: ", self.config_path)
-        return Response(ResStatus.eOk, "ok")
+        return Response(ResStatus.Succeeded, "ok")
 
     def get_config(self, msg):
         # 端点体内 unpack 判真取消息、判假取 r.error（责任在端点作者，框架不做分发校验）；
         # 失败文案由 unpack 生成——期望/实际双侧均为 TYPE_NAME，零手写报文名
         r = unpack(msg, ConfigKey)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         tokens = r.msg.key.split('.')
         current = self.config_json
         for token in tokens:
             if not isinstance(current, dict) or token not in current:
-                return Response(ResStatus.eNo, "key not found: " + r.msg.key)
+                return Response(ResStatus.Failed, "key not found: " + r.msg.key)
             current = current[token]
 
         if isinstance(current, str):
             value = current
         else:
             value = json.dumps(current, ensure_ascii=False)
-        return Response(ResStatus.eOk, "ok", value)
+        return Response(ResStatus.Succeeded, "ok", value)
 
     def set_config(self, msg):
         r = unpack(msg, ConfigKeyValue)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         tokens = r.msg.key.split('.')
         current = self.config_json
         for token in tokens[:-1]:
             if not isinstance(current, dict):
-                return Response(ResStatus.eNo, "invalid key path: " + r.msg.key)
+                return Response(ResStatus.Failed, "invalid key path: " + r.msg.key)
             current = current.setdefault(token, {})
         current[tokens[-1]] = r.msg.value
         log().tag("ConfigService::set_config").info("set ", r.msg.key, " = ", r.msg.value)
-        return Response(ResStatus.eOk, "ok")
+        return Response(ResStatus.Succeeded, "ok")
 
     def reload_config(self, msg):
-        # reload 先回取 context 中的 config_path，缺失即 eNo
+        # reload 先回取 context 中的 config_path，缺失即 Failed
         cfg = ctx().key(CTX_CONFIG_PATH).msg(String).with_default(String("")).get()
         self.config_path = cfg.value
         if not self.config_path:
-            return Response(ResStatus.eNo, "config_path not found in context")
+            return Response(ResStatus.Failed, "config_path not found in context")
         try:
             with open(self.config_path, 'r', encoding='utf-8') as f:
                 self.config_json = json.load(f)
         except Exception as e:
-            return Response(ResStatus.eNo, f"failed to reload: {self.config_path}, {e}")
+            return Response(ResStatus.Failed, f"failed to reload: {self.config_path}, {e}")
         log().tag("ConfigService::reload_config").info("reloaded: ", self.config_path)
-        return Response(ResStatus.eOk, "ok")
+        return Response(ResStatus.Succeeded, "ok")
 
     def version(self, msg):
         # 版本号来自 typedefine/TypeDefine.py 定义的 APP_VERSION 常量
-        return Response(ResStatus.eOk, "ok", APP_VERSION)
+        return Response(ResStatus.Succeeded, "ok", APP_VERSION)

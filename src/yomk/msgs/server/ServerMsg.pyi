@@ -4,9 +4,6 @@ from yomk.msgs.YomkMsg import YomkMsg
 
 
 class ResStatus(Enum):
-    eInvalid = -1
-    eOk = 0
-    eNo = 1
     Succeeded = 0
     Failed = 1
     Invalid = -1
@@ -19,7 +16,7 @@ class Response(YomkMsg):
 
     def __init__(
         self,
-        status: ResStatus = ResStatus.eInvalid,
+        status: ResStatus = ResStatus.Invalid,
         msg: str = "",
         data: Any = None,
     ) -> None: ...

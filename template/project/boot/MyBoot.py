@@ -41,26 +41,26 @@ class MyBoot(YomkBoot):
 
     def after(self):
         resp = server().url("/ConfigService/load").request()
-        if resp.status != ResStatus.eOk:
+        if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("load config failed: ", resp.msg)
             return -1
         log().tag("MyBoot::after").info("started successfully.")
 
         resp = server().url("/ConfigService/get").msg(ConfigKey("name")).request()
-        if resp.status != ResStatus.eOk:
+        if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("get config name failed: ", resp.msg)
             return -1
         log().tag("MyBoot::after").info("config name: ", resp.data)
 
         # 测试版本号接口：获取并输出工程版本号（typedefine/TypeDefine.py 定义的 APP_VERSION 常量）
         resp = server().url("/ConfigService/version").request()
-        if resp.status != ResStatus.eOk:
+        if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("get version failed: ", resp.msg)
             return -1
         log().tag("MyBoot::after").info("project version: ", resp.data)
 
         resp = server().url("/ConfigService/get").msg(ConfigKey("description")).request()
-        if resp.status != ResStatus.eOk:
+        if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("get config description failed: ", resp.msg)
             return -1
         log().tag("MyBoot::after").info("config description: ", resp.data)

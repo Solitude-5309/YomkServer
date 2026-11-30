@@ -25,16 +25,16 @@ ExampleYomkFunctionPool —— YomkFunctionPool 动态函数池示例：机械�
        带元数据登记班次握手工具：msg_name 与说明仅作内省元数据，调用时框架
        不做类型校验；/YomkFunctionPool/name 单查逐字段确认。
 场景 3 show_arm_tool_null_guard [/YomkFunctionPool/call(None)]
-       空参守卫：CALL 传 None，函数入口判空守卫自动返回 eNo——统一契约，
+       空参守卫：CALL 传 None，函数入口判空守卫自动返回 Failed——统一契约，
        arm.tool 无日志自证函数体未执行。
 场景 4 show_arm_tool_hot_swap   [/YomkFunctionPool/register(name+fn+msg_name) / /YomkFunctionPool/name / /YomkFunctionPool/call]
        班中工具升级：同名再注册即热替换（无需注销），CALL 走新实现；msg_name
        与说明元数据随新注册整体刷新（未传说明则清空）。
 场景 5 show_arm_tool_dashboard [/YomkFunctionPool/names / /YomkFunctionPool/name / /YomkFunctionPool/all]
-       运维面板：函数名清单（字典序）、单查未注册名字演示 eNo not-found、
+       运维面板：函数名清单（字典序）、单查未注册名字演示 Failed not-found、
        全量逐字段导出——框架只回结构化数据，展示格式由用户定义。
 场景 6 show_arm_tool_cleanup   [/YomkFunctionPool/unregister / /YomkFunctionPool/call / /YomkFunctionPool/all]
-       收班清柜：注销后调用、重复注销均返回 eNo（not-found 惯例）；
+       收班清柜：注销后调用、重复注销均返回 Failed（not-found 惯例）；
        /YomkFunctionPool/all 确认清单已空，班次闭环。
 
 工具函数规划（跨场景流转，模拟多模块共享同一批无状态工具；载荷一律消息包）：
@@ -67,22 +67,22 @@ def log_scene(n, title, apis, explain):
 # API 结果行：打印 Response 三要素中的 status/msg。
 # CALL 的返回值即被调函数的返回值——结果数据若为 str 则随行展示（如负载合计值）；
 # 其余内省数据（list/FuncInfo/FuncInfoList）形态各异，类型不匹配时静默不展示。
-# status 三态：0=eOk 成功；1=eNo 名字不存在或被拒绝；-1=eInvalid 参数无效或未初始化
+# status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg/data），只打 status 行；
     # 读路径终结给 Response，status+msg（字符串负载并打 data）照旧
     status = resp if isinstance(resp, ResStatus) else resp.status
-    if status == ResStatus.eOk:
-        note = "(eOk 成功)"
-    elif status == ResStatus.eNo:
-        note = "(eNo 拒绝或不存在)"
+    if status == ResStatus.Succeeded:
+        note = "(Succeeded 成功)"
+    elif status == ResStatus.Failed:
+        note = "(Failed 拒绝或不存在)"
     else:
-        note = "(eInvalid 未初始化或参数无效)"
+        note = "(Invalid 未初始化或参数无效)"
     if isinstance(resp, ResStatus):
         log().tag("arm.demo").info(f"[{api}] status={status.value}{note}")
     else:
         line = f'[{api}] status={status.value}{note}, msg="{resp.msg}"'
-        if status == ResStatus.eOk and isinstance(resp.data, str):
+        if status == ResStatus.Succeeded and isinstance(resp.data, str):
             line += f', data="{resp.data}"'
         log().tag("arm.demo").info(line)
 
@@ -127,11 +127,11 @@ def log_verify(text):
 # 负载合计工具：跨模块共享的无状态计算函数（场景 1 以无元数据形态登记）。
 # 入参为各轴负载消息（StringArray），合计结果同时放进 msg 与 data——调用方两者都能拿到
 def payload_sum(msg) -> Response:
-    # 入参守卫：按期望类型解包，判真取 msg、判假取 r.error 并返回 eNo
+    # 入参守卫：按期望类型解包，判真取 msg、判假取 r.error 并返回 Failed
     # （守卫置于函数入口，判空/类型不符与拒绝文案同处一地，调用方空参只会收到拒绝不会异常中断，见场景 3）
     r = unpack(msg, StringArray)
     if not r:
-        return Response(ResStatus.eNo, r.error)
+        return Response(ResStatus.Failed, r.error)
 
     log().tag("arm.tool").info(f"负载合计工具执行：收到 {len(r.msg.items)} 轴负载（调用方线程同步执行）")
 
@@ -141,15 +141,15 @@ def payload_sum(msg) -> Response:
 
     # msg 描述结果，data 携带结果数据——调用方两者都能拿到
     return Response(
-        ResStatus.eOk, f"payload={total_kg}kg", str(total_kg))
+        ResStatus.Succeeded, f"payload={total_kg}kg", str(total_kg))
 
 # 班次握手工具：演示带元数据的登记与调用（场景 2 以类型+说明形态登记，场景 4 被热替换）
 def handshake(msg) -> Response:
     r = unpack(msg, String)
     if not r:
-        return Response(ResStatus.eNo, r.error)
+        return Response(ResStatus.Failed, r.error)
     log().tag("arm.tool").info(f"班次握手工具执行：向 {r.msg.value} 回执问候")
-    return Response(ResStatus.eOk, "shift hello, " + r.msg.value)
+    return Response(ResStatus.Succeeded, "shift hello, " + r.msg.value)
 
 # ---------------------------------------------------------------------------
 # 6 个场景小示例：每个函数独立小闭环，可单独阅读；main 按产线班次顺序编排。
@@ -203,11 +203,11 @@ def show_arm_tool_null_guard():
         "空参调用统一守卫",
         "/YomkFunctionPool/call(None)",
         "误传空参调用握手工具：CALL 的入参可为 None，被调函数入口的判空守卫"
-        "自动返回 eNo——空参守卫是框架统一契约，调用方无需预处理。")
+        "自动返回 Failed——空参守卫是框架统一契约，调用方无需预处理。")
 
     log_action("空参调用握手工具 tool.handshake", "/YomkFunctionPool/call tool.handshake (None)",
                lambda: fn_pool().fn_name("tool.handshake").call())
-    log_verify("开始行与结果行之间无 arm.tool 日志：函数体未执行——eNo 来自函数入口判空守卫，统一契约")
+    log_verify("开始行与结果行之间无 arm.tool 日志：函数体未执行——Failed 来自函数入口判空守卫，统一契约")
 
 # 场景 4：同名热替换（班中工具升级）
 def show_arm_tool_hot_swap():
@@ -221,13 +221,13 @@ def show_arm_tool_hot_swap():
     def handshake_v2(msg) -> Response:
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         log().tag("arm.tool").info(f"班次握手工具 V2 执行：向 {r.msg.value} 升级问候")
-        return Response(ResStatus.eOk, "shift hello V2, " + r.msg.value)
+        return Response(ResStatus.Succeeded, "shift hello V2, " + r.msg.value)
 
     log_action("热替换班次握手工具 tool.handshake（V2）", "/YomkFunctionPool/register tool.handshake (V2, 带声明类型)",
                lambda: fn_pool().fn_name("tool.handshake").fn(handshake_v2).msg_name(String.TYPE_NAME).install())
-    log_verify("hot-swap 提示 + eOk：同名重复注册即运行时热替换，无需先注销")
+    log_verify("hot-swap 提示 + Succeeded：同名重复注册即运行时热替换，无需先注销")
 
     log_action_start("复查握手工具元信息")
     resp = fn_pool().fn_name("tool.handshake").get_info()
@@ -247,7 +247,7 @@ def show_arm_tool_dashboard():
         "工具柜运维面板",
         "/YomkFunctionPool/names / /YomkFunctionPool/name / /YomkFunctionPool/all",
         "运维面板巡检：names 端点拉取函数名清单；name 端点单查工具元信息"
-        "（未注册名字演示 eNo）；all 端点全量导出——框架只回结构化数据，"
+        "（未注册名字演示 Failed）；all 端点全量导出——框架只回结构化数据，"
         "展示格式由用户定义。")
 
     log_action_start("巡检函数名清单")
@@ -261,7 +261,7 @@ def show_arm_tool_dashboard():
     log_action_start("单查未注册工具 tool.ghost")
     resp = fn_pool().fn_name("tool.ghost").get_info()
     log_resp("/YomkFunctionPool/name tool.ghost", resp)
-    log_verify("未注册名字 -> eNo(function '...' is not registered)：not-found 是框架统一惯例")
+    log_verify("未注册名字 -> Failed(function '...' is not registered)：not-found 是框架统一惯例")
 
     log_action_start("全量导出工具元信息")
     resp = fn_pool().all()
@@ -277,18 +277,18 @@ def show_arm_tool_cleanup():
         "收班清柜注销",
         "/YomkFunctionPool/unregister / /YomkFunctionPool/call / /YomkFunctionPool/all",
         "收班下线全部工具：UNREGISTER 把函数移出池子；注销后调用、重复注销均"
-        "返回 eNo（not-found 惯例）——eInvalid 仅用于参数无效；all 端点确认清柜。")
+        "返回 Failed（not-found 惯例）——Invalid 仅用于参数无效；all 端点确认清柜。")
 
     log_action("注销负载合计工具 tool.payloadSum", "/YomkFunctionPool/unregister tool.payloadSum",
                lambda: fn_pool().fn_name("tool.payloadSum").uninstall())
 
     log_action("调用已注销工具 tool.payloadSum", "/YomkFunctionPool/call tool.payloadSum (已注销)",
                lambda: fn_pool().fn_name("tool.payloadSum").call())
-    log_verify("已注销名字 -> eNo(function '...' is not registered)：开始行与结果行之间无 arm.tool 日志，函数已不在池中")
+    log_verify("已注销名字 -> Failed(function '...' is not registered)：开始行与结果行之间无 arm.tool 日志，函数已不在池中")
 
     log_action("重复注销负载合计工具 tool.payloadSum", "/YomkFunctionPool/unregister tool.payloadSum (重复)",
                lambda: fn_pool().fn_name("tool.payloadSum").uninstall())
-    log_verify("重复注销同样 -> eNo：not-found 是框架统一惯例，不报错也不崩溃")
+    log_verify("重复注销同样 -> Failed：not-found 是框架统一惯例，不报错也不崩溃")
 
     log_action("注销班次握手工具 tool.handshake", "/YomkFunctionPool/unregister tool.handshake",
                lambda: fn_pool().fn_name("tool.handshake").uninstall())

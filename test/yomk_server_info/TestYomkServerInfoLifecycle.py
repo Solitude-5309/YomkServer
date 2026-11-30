@@ -3,11 +3,11 @@ TestYomkServerInfoLifecycle.py —— ServerInfo 模块生命周期与四端点�
 
 （8 节）：
 S0. server destroyed 分支（白盒直连）：测试自持 YomkServerInfo 实例（不经 add_service），
-    server 释放后 4 端点 invoke 逐一返回 eNo + "server has been destroyed"
+    server 释放后 4 端点 invoke 逐一返回 Failed + "server has been destroyed"
     （m_weakServer 判活失败分支，invoke 为 YomkService public 方法可直连）
-S1. /services：eOk + "ok" + 服务名列表含 4 内置服务；FmtSrv 注册后出现、删除后消失、重注册后出现
+S1. /services：Succeeded + "ok" + 服务名列表含 4 内置服务；FmtSrv 注册后出现、删除后消失、重注册后出现
 S2. /functions：FuncInfo 结构化清单（func_name/msg_name/description 三字段，四参
-    安装 msg_name 承载类型、两参为空）；空 srvName eInvalid；不存在服务 eOk 空表；
+    安装 msg_name 承载类型、两参为空）；空 srvName Invalid；不存在服务 Succeeded 空表；
     内置 /YomkContext 与 /YomkServerInfo 自身清单
 S3. /function：命中返回结构化 FuncInfo 包（msg 恒 "ok"，func_name/msg_name/description）；
     四参函数 description 承载说明、无说明函数 description 为空（包恒挂）；
@@ -15,7 +15,7 @@ S3. /function：命中返回结构化 FuncInfo 包（msg 恒 "ok"，func_name/ms
 S4. /all：ServerServiceInfo 层级列表（按 service_name 查条目；funcs 字典序
     /echo 在 /ping 前，字段断言替代缩进行精确串）
 S5. 轻量并发快照一致性：3 churn 线程 add/del × 3 内省线程轮询 4 端点（服务表读写竞争），
-    恒 eOk、/services 恒含存活服务、churn 后无残留
+    恒 Succeeded、/services 恒含存活服务、churn 后无残留
 S6. 内置服务删除/重注册自举契约（对齐 Context Lifecycle S4/S5 模式）：删除后 4 端点不可路由、
     服务表快照反映删除；new_service 无参重注册（构造函数固定名生效）后自举恢复
 S7. 超长名内省边界（65536 字符服务名，对齐 FPC1-S8）：/services 行完整、/functions 字段完整、
@@ -67,13 +67,13 @@ def name_in(names, srv_name):
 
 def unpack_string_array(resp):
     # srv_info().services() 门面已 unwrap（闭环 3 List msg 在端点边界），data 为裸 list[str]
-    if resp.status != ResStatus.eOk or resp.data is None:
+    if resp.status != ResStatus.Succeeded or resp.data is None:
         return []
     return list(resp.data)
 
 def unpack_func_info_list(resp):
     # /functions 的 data 为 FuncInfo 结构化列表（三字段与 /function 单查同族）
-    if resp.status != ResStatus.eOk or resp.data is None:
+    if resp.status != ResStatus.Succeeded or resp.data is None:
         return []
     return list(resp.data)
 
@@ -116,10 +116,10 @@ class FmtSrv(YomkService):
         return 0
 
     def ping(self, msg):
-        return Response(ResStatus.eOk, "pong")
+        return Response(ResStatus.Succeeded, "pong")
 
     def echo(self, msg):
-        return Response(ResStatus.eOk, msg)
+        return Response(ResStatus.Succeeded, msg)
 
 class ChurnSrv(YomkService):
     # churn 压力服务：最小 /hit 函数，供 S5 并发增删使用
@@ -128,7 +128,7 @@ class ChurnSrv(YomkService):
         return 0
 
     def hit(self, msg):
-        return Response(ResStatus.eOk, "hit")
+        return Response(ResStatus.Succeeded, "hit")
 
 # ---- S5 并发观测容器（list.append GIL 原子收集，节末单线程 check）----
 g_add_fail = []     # churn add_service 失败数（应恒为 0）
@@ -149,22 +149,22 @@ def main():
     gc.collect()      # CPython 引用计数遇环不归零，显式触发（docstring 差异记录）
 
     r = info.invoke("/services", None)
-    check(r.status == ResStatus.eNo and r.msg == "server has been destroyed",
-          "/services server destroyed: eNo + 契约消息: " + r.msg)
+    check(r.status == ResStatus.Failed and r.msg == "server has been destroyed",
+          "/services server destroyed: Failed + 契约消息: " + r.msg)
 
     # /functions 先做 unpack 校验，须传非空 String 越过前置校验到达判活失败点
     r = info.invoke("/functions", String("/Any"))
-    check(r.status == ResStatus.eNo and r.msg == "server has been destroyed",
-          "/functions server destroyed: eNo + 契约消息")
+    check(r.status == ResStatus.Failed and r.msg == "server has been destroyed",
+          "/functions server destroyed: Failed + 契约消息")
 
     # /function 先做 unpack 与 URL 解析校验，须传合法 String url 越过前置校验
     r = info.invoke("/function", String("/Any/f"))
-    check(r.status == ResStatus.eNo and r.msg == "server has been destroyed",
-          "/function server destroyed: eNo + 契约消息")
+    check(r.status == ResStatus.Failed and r.msg == "server has been destroyed",
+          "/function server destroyed: Failed + 契约消息")
 
     r = info.invoke("/all", None)
-    check(r.status == ResStatus.eNo and r.msg == "server has been destroyed",
-          "/all server destroyed: eNo + 契约消息")
+    check(r.status == ResStatus.Failed and r.msg == "server has been destroyed",
+          "/all server destroyed: Failed + 契约消息")
 
     del info
     check(True, "destroyed 实例释放无崩溃（弱引用悬垂路径安全收尾）")
@@ -178,8 +178,8 @@ def main():
     # ============ S1. /services ============
     print("===== S1. /services 端点 =====")
     resp = srv_info().services()
-    check(resp.status == ResStatus.eOk and resp.msg ==
-          "ok", "/services 返回 eOk + ok")
+    check(resp.status == ResStatus.Succeeded and resp.msg ==
+          "ok", "/services 返回 Succeeded + ok")
 
     names = unpack_string_array(resp)
     check(name_in(names, "/YomkFunctionPool"),
@@ -205,7 +205,7 @@ def main():
     # ============ S2. /functions ============
     print("===== S2. /functions 端点 =====")
     resp = srv_info().srv_name("/FmtSrv").functions()
-    check(resp.status == ResStatus.eOk, "/functions(FmtSrv) 返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "/functions(FmtSrv) 返回 Succeeded")
     funcs = unpack_func_info_list(resp)
     check(len(funcs) == 2, f"FmtSrv 恰 2 个功能函数: {len(funcs)}")
     check(find_func(funcs, "/echo") is not None and
@@ -216,16 +216,16 @@ def main():
           "两参安装元数据 \"/ping\" msg_name 为空")
 
     empty = srv_info().srv_name("").functions()
-    check(empty.status == ResStatus.eInvalid and empty.msg == "srvName is empty",
-          "空 srvName 返回 eInvalid + 契约消息: " + empty.msg)
+    check(empty.status == ResStatus.Invalid and empty.msg == "srvName is empty",
+          "空 srvName 返回 Invalid + 契约消息: " + empty.msg)
 
     no_srv = srv_info().srv_name("/NoSuchSrv").functions()
-    check(no_srv.status == ResStatus.eOk and unpack_func_info_list(no_srv) == [],
-          "不存在服务返回 eOk + 空列表（现状契约）")
+    check(no_srv.status == ResStatus.Succeeded and unpack_func_info_list(no_srv) == [],
+          "不存在服务返回 Succeeded + 空列表（现状契约）")
 
     ctx = srv_info().srv_name("/YomkContext").functions()
     ctx_funcs = unpack_func_info_list(ctx)
-    check(ctx.status == ResStatus.eOk and
+    check(ctx.status == ResStatus.Succeeded and
           find_func(ctx_funcs, "/create") is not None and
           find_func(ctx_funcs, "/create").msg_name == "yomk.msgs.ctx.Context",
           "内置 /YomkContext 含 \"/create\" 且 msg_name == Context.TYPE_NAME（全限定）")
@@ -235,7 +235,7 @@ def main():
 
     self_resp = srv_info().srv_name("/YomkServerInfo").functions()
     self_funcs = unpack_func_info_list(self_resp)
-    check(self_resp.status == ResStatus.eOk and len(self_funcs) == 4,
+    check(self_resp.status == ResStatus.Succeeded and len(self_funcs) == 4,
           "/YomkServerInfo 自身恰 4 个端点")
     check(find_func(self_funcs, "/function") is not None and
           find_func(self_funcs, "/function").msg_name == "yomk.msgs.String" and
@@ -245,8 +245,8 @@ def main():
     # ============ S3. /function ============
     print("===== S3. /function 端点 =====")
     hit_typed = srv_info().fn_url("/FmtSrv/echo").get_info()
-    check(hit_typed.status == ResStatus.eOk and hit_typed.msg == "ok",
-          "命中四参函数：eOk 且 msg 恒为 ok")
+    check(hit_typed.status == ResStatus.Succeeded and hit_typed.msg == "ok",
+          "命中四参函数：Succeeded 且 msg 恒为 ok")
     check(isinstance(hit_typed.data, FuncInfo),
           "命中四参函数：数据为 FuncInfo 包")
     check(hit_typed.data is not None and hit_typed.data.func_name == "/echo"
@@ -256,8 +256,8 @@ def main():
           "四参函数 description 承载函数说明")
 
     hit_plain = srv_info().fn_url("/FmtSrv/ping").get_info()
-    check(hit_plain.status == ResStatus.eOk and hit_plain.msg == "ok",
-          "命中两参函数：eOk 且 msg 恒为 ok")
+    check(hit_plain.status == ResStatus.Succeeded and hit_plain.msg == "ok",
+          "命中两参函数：Succeeded 且 msg 恒为 ok")
     check(hit_plain.data is not None and hit_plain.data.func_name == "/ping"
           and hit_plain.data.msg_name == "",
           "命中两参函数字段 func_name 一致且 msg_name 为空")
@@ -265,35 +265,35 @@ def main():
           "无说明函数 description 为空（结构化包恒挂）")
 
     empty_url = srv_info().fn_url("").get_info()
-    check(empty_url.status == ResStatus.eNo and "please start with /" in empty_url.msg,
-          "空 url 返回 eNo + please start with /: " + empty_url.msg)
+    check(empty_url.status == ResStatus.Failed and "please start with /" in empty_url.msg,
+          "空 url 返回 Failed + please start with /: " + empty_url.msg)
 
     no_slash = srv_info().fn_url("abc").get_info()
-    check(no_slash.status == ResStatus.eNo and "please start with /" in no_slash.msg,
-          "无 / 开头返回 eNo + please start with /")
+    check(no_slash.status == ResStatus.Failed and "please start with /" in no_slash.msg,
+          "无 / 开头返回 Failed + please start with /")
 
     no_func_part = srv_info().fn_url("/FmtSrv").get_info()
-    check(no_func_part.status == ResStatus.eNo
+    check(no_func_part.status == ResStatus.Failed
           and no_func_part.msg == "url parse error: /FmtSrv, no function name",
-          "无第二个 / 返回 eNo + url parse error（no function name）: " + no_func_part.msg)
+          "无第二个 / 返回 Failed + url parse error（no function name）: " + no_func_part.msg)
 
     no_srv = srv_info().fn_url("/NoSuchSrv/f").get_info()
-    check(no_srv.status == ResStatus.eNo and no_srv.msg == "service not found: /NoSuchSrv",
+    check(no_srv.status == ResStatus.Failed and no_srv.msg == "service not found: /NoSuchSrv",
           "服务不存在契约消息精确匹配: " + no_srv.msg)
 
     no_func = srv_info().fn_url("/FmtSrv/nope").get_info()
-    check(no_func.status == ResStatus.eNo and no_func.msg == "function not found: /FmtSrv/nope",
+    check(no_func.status == ResStatus.Failed and no_func.msg == "function not found: /FmtSrv/nope",
           "函数不存在契约消息精确匹配: " + no_func.msg)
 
     null_msg = server().url("/YomkServerInfo/function").request()
-    check(null_msg.status == ResStatus.eNo
+    check(null_msg.status == ResStatus.Failed
           and null_msg.msg == "msg is not yomk.msgs.String, got 'null'",
-          "null msg 返回 eNo + unpack 契约消息（体系外对象报 null）")
+          "null msg 返回 Failed + unpack 契约消息（体系外对象报 null）")
 
     # ============ S4. /all ============
     print("===== S4. /all 端点 =====")
     resp = srv_info().all()
-    check(resp.status == ResStatus.eOk and resp.msg == "ok", "/all 返回 eOk + ok")
+    check(resp.status == ResStatus.Succeeded and resp.msg == "ok", "/all 返回 Succeeded + ok")
 
     all_list = resp.data
     check(isinstance(all_list, list) and len(all_list) > 0 and
@@ -333,19 +333,19 @@ def main():
     def introspect_fn():
         for _ in range(200):
             services = srv_info().services()
-            if services.status != ResStatus.eOk:
+            if services.status != ResStatus.Succeeded:
                 g_bad_status.append(1)
             elif not name_in(unpack_string_array(services), "/FmtSrv"):
                 g_miss_fmt.append(1)   # FmtSrv 恒存活，快照不得丢失
 
             functions = srv_info().srv_name("/FmtSrv").functions()
-            if functions.status != ResStatus.eOk or len(unpack_func_info_list(functions)) != 2:
+            if functions.status != ResStatus.Succeeded or len(unpack_func_info_list(functions)) != 2:
                 g_bad_funcs.append(1)
 
-            if srv_info().fn_url("/FmtSrv/ping").get_info().status != ResStatus.eOk:
+            if srv_info().fn_url("/FmtSrv/ping").get_info().status != ResStatus.Succeeded:
                 g_bad_status.append(1)
 
-            if srv_info().all().status != ResStatus.eOk:
+            if srv_info().all().status != ResStatus.Succeeded:
                 g_bad_status.append(1)
 
     threads = [threading.Thread(target=churn_fn, args=(tid,))
@@ -366,7 +366,7 @@ def main():
     names = unpack_string_array(srv_info().services())
     churn_left = [n for n in names if n.startswith("/Churn")]
     check(not churn_left, "churn 后服务表无 /Churn 残留")
-    check(server().url("/FmtSrv/ping").request().status == ResStatus.eOk,
+    check(server().url("/FmtSrv/ping").request().status == ResStatus.Succeeded,
           "并发结束后 FmtSrv 仍可正常调用")
 
     # ============ S6. 内置服务删除/重注册自举契约 ============
@@ -374,7 +374,7 @@ def main():
     check(server().srv_name("/YomkServerInfo").remove() == 0, "删除内置 /YomkServerInfo 返回 0")
 
     deleted = srv_info().services()
-    check(deleted.status == ResStatus.eNo and deleted.msg == "service not found: /YomkServerInfo",
+    check(deleted.status == ResStatus.Failed and deleted.msg == "service not found: /YomkServerInfo",
           "删除后内省端点不可路由: " + deleted.msg)
 
     check(not name_in(srv_ref.service_names(), "/YomkServerInfo"),
@@ -385,8 +385,8 @@ def main():
           "new_service 无参重注册返回 0（构造函数固定名生效）")
 
     restored = srv_info().services()
-    check(restored.status == ResStatus.eOk and name_in(unpack_string_array(restored), "/YomkServerInfo"),
-          "重注册后自举恢复：/services eOk 且含自身")
+    check(restored.status == ResStatus.Succeeded and name_in(unpack_string_array(restored), "/YomkServerInfo"),
+          "重注册后自举恢复：/services Succeeded 且含自身")
     check(find_service_info(srv_info().all().data, "/YomkServerInfo") is not None,
           "重注册后 /all 含自身段（自举查询成功）")
 
@@ -401,7 +401,7 @@ def main():
 
     long_funcs = srv_info().srv_name(long_name).functions()
     long_func_list = unpack_func_info_list(long_funcs)
-    check(long_funcs.status == ResStatus.eOk and len(long_func_list) == 2,
+    check(long_funcs.status == ResStatus.Succeeded and len(long_func_list) == 2,
           "超长名服务 /functions 返回 2 条")
     check(find_func(long_func_list, "/echo") is not None and
           find_func(long_func_list, "/echo").msg_name == "yomk.msgs.String" and
@@ -409,7 +409,7 @@ def main():
           "超长名下函数元数据字段完整")
 
     long_function = srv_info().fn_url(long_name + "/ping").get_info()
-    check(long_function.status == ResStatus.eOk and long_function.msg == "ok",
+    check(long_function.status == ResStatus.Succeeded and long_function.msg == "ok",
           "超长名下 /function URL 二段解析正确（msg 恒为 ok）")
     check(long_function.data is not None and long_function.data.func_name == "/ping",
           "超长名下 URL 二段解析正确（func_name == \"/ping\"）")

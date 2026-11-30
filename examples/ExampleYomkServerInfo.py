@@ -27,11 +27,11 @@ xxx"——操作是用户视角的业务动作，随后结果行标注本次接�
 场景 2 show_arm_station_functions [srv_info().functions()]
        工位职能清单：FuncInfo 结构化清单（4 参注册的 /quality_check
        带 QualityCheckReq 元数据与函数说明，2 参注册的 /report 双空）；
-       不存在的工位返回空清单 eOk，空服务名返回 eInvalid。
+       不存在的工位返回空清单 Succeeded，空服务名返回 Invalid。
 场景 3 show_arm_func_lookup      [srv_info().fn_url().get_info()]
        函数名片单查：命中返回结构化 FuncInfo 包（msg 恒 "ok"，
        msg_name=期望消息类型名、description=函数说明）；4 种坏 URL 均
-       返回 eNo（url 解析失败 / 目标不存在），是普通返回值不崩溃。
+       返回 Failed（url 解析失败 / 目标不存在），是普通返回值不崩溃。
 场景 4 show_arm_plant_topology   [srv_info().all()]
        全厂拓扑总览：层级列表逐服务逐函数导出——排障时一次看清
        "哪些工位在册、各自能干什么"。
@@ -40,7 +40,7 @@ xxx"——操作是用户视角的业务动作，随后结果行标注本次接�
        注销不存在的服务返回 -1——自省读的是运行期服务表。
 场景 6 show_arm_power_off        [server().shutdown() / srv_info().services()]
        收班断电：server().shutdown() 排空在途请求并释放全部服务，关闭后任何自省调用
-       统一返回 eInvalid "YomkServer is not initialized"；日志门面随之静默——
+       统一返回 Invalid "YomkServer is not initialized"；日志门面随之静默——
        静默即演示效果，收班预告已提前说明，示例日志到此为止。
 
 演示服务规划（机械臂产线装配工位，跨场景流转）：
@@ -73,22 +73,22 @@ def log_scene(n, title, apis, explain):
 
 # API 结果行：打印 Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
 # 字符串 data（如 server().url().request() 回执）随行展示；结构化清单/拓扑形态各异，由调用处专项展开
-# status 三态：0=eOk 成功；1=eNo 名字不存在或被拒绝；-1=eInvalid 参数无效或未初始化
+# status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg/data），只打 status 行；
     # 读路径终结给 Response，status+msg（字符串负载并打 data）照旧
     status = resp if isinstance(resp, ResStatus) else resp.status
-    if status == ResStatus.eOk:
-        note = "(eOk 成功)"
-    elif status == ResStatus.eNo:
-        note = "(eNo 拒绝或不存在)"
+    if status == ResStatus.Succeeded:
+        note = "(Succeeded 成功)"
+    elif status == ResStatus.Failed:
+        note = "(Failed 拒绝或不存在)"
     else:
-        note = "(eInvalid 未初始化或参数无效)"
+        note = "(Invalid 未初始化或参数无效)"
     if isinstance(resp, ResStatus):
         log().tag("arm.demo").info(f"[{api}] status={status.value}{note}")
     else:
         line = f'[{api}] status={status.value}{note}, msg="{resp.msg}"'
-        if status == ResStatus.eOk and isinstance(resp.data, str):
+        if status == ResStatus.Succeeded and isinstance(resp.data, str):
             line += f', data="{resp.data}"'
         log().tag("arm.demo").info(line)
 
@@ -188,20 +188,20 @@ class ArmStationService(YomkService):
     def report(self, msg) -> Response:
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         log().tag("arm.station").info(f'工位状态上报：收到 "{r.msg.value}"')
         return Response(
-            ResStatus.eOk, "station report received: " + r.msg.value)
+            ResStatus.Succeeded, "station report received: " + r.msg.value)
 
     # 质量抽检：按件抽检并回执结论
     def quality_check(self, msg) -> Response:
         r = unpack(msg, QualityCheckReq)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         req = r.msg
         log().tag("arm.station").info(f"质量抽检执行：工位 {req.station} 抽检 {req.count} 件")
         return Response(
-            ResStatus.eOk,
+            ResStatus.Succeeded,
             f"quality check passed: {req.station}, {req.count} pcs")
 
 # ---------------------------------------------------------------------------
@@ -265,12 +265,12 @@ def show_arm_station_functions():
     log_action_start("查阅不存在工位 /GhostStation 的职能清单")
     funcs_resp = srv_info().srv_name("/GhostStation").functions()
     log_resp("srv_info().functions() /GhostStation", funcs_resp)
-    log_verify("服务不存在 -> 空清单 eOk：查询失败不崩溃，仍是普通返回值")
+    log_verify("服务不存在 -> 空清单 Succeeded：查询失败不崩溃，仍是普通返回值")
 
     log_action_start("以空服务名查阅职能清单")
     funcs_resp = srv_info().srv_name("").functions()
     log_resp("srv_info().functions() (空服务名)", funcs_resp)
-    log_verify("空服务名 -> eInvalid(srvName is empty)：参数无效与目标不存在是两种不同状态")
+    log_verify("空服务名 -> Invalid(srvName is empty)：参数无效与目标不存在是两种不同状态")
 
 # 场景 3：功能函数名片单查（srv_info().fn_url().get_info() 命中契约 + 4 种坏 URL）
 def show_arm_func_lookup():
@@ -280,7 +280,7 @@ def show_arm_func_lookup():
         "srv_info().fn_url().get_info()",
         "按 URL 调阅单个函数的名片：命中返回结构化 FuncInfo 包（msg 恒 ok），"
         "msgName 与 description 承载注册时声明的元数据；url 解析失败与目标"
-        "不存在均为 eNo。")
+        "不存在均为 Failed。")
 
     log_action_start("调阅质量抽检函数名片")
     resp = srv_info().fn_url("/ArmStation/quality_check").get_info()
@@ -305,7 +305,7 @@ def show_arm_func_lookup():
                lambda: srv_info().fn_url("/GhostStation/hi").get_info())
     log_action("以函数不存在的 url 单查", "srv_info().fn_url().get_info() /ArmStation/ghost (函数不存在)",
                lambda: srv_info().fn_url("/ArmStation/ghost").get_info())
-    log_verify("4 种坏 URL 均为 eNo 且 msg 说明原因：url 解析失败 / 目标不存在是普通返回值，不报错不崩溃")
+    log_verify("4 种坏 URL 均为 Failed 且 msg 说明原因：url 解析失败 / 目标不存在是普通返回值，不报错不崩溃")
 
 # 场景 4：全厂拓扑总览（srv_info().all()）
 def show_arm_plant_topology():
@@ -363,15 +363,15 @@ def show_arm_power_off():
         "收班断电",
         "server().shutdown() / srv_info().services()",
         "收班断电前先预告：server().shutdown() 排空在途请求并释放全部服务（幂等），"
-        "关闭后框架单例清空，任何自省调用统一返回 eInvalid——本条守卫演示"
+        "关闭后框架单例清空，任何自省调用统一返回 Invalid——本条守卫演示"
         "将在静默中完成，静默即演示效果。")
 
-    log().tag("arm.demo").info('收班预告：shutdown 后框架已关闭，此后任何自省调用统一返回 eInvalid "YomkServer is not initialized"；')
+    log().tag("arm.demo").info('收班预告：shutdown 后框架已关闭，此后任何自省调用统一返回 Invalid "YomkServer is not initialized"；')
     log().tag("arm.demo").info("本示例所有日志门面随之静默——下面的静默段正是演示效果，示例日志至此结束，程序停在 input 等待回车退出")
 
     def shutdown_and_guard():
         server().shutdown()
-        return srv_info().services()  # eInvalid：结果行随日志门面静默，行为已由收班预告说明
+        return srv_info().services()  # Invalid：结果行随日志门面静默，行为已由收班预告说明
 
     log_action("收班断电：优雅关闭框架", "server().shutdown() + srv_info().services() (关闭后守卫)", shutdown_and_guard)
 

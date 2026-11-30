@@ -20,7 +20,7 @@ ExampleYomkEventLoop —— YomkEventLoop 线程隔离事件循环示例：机�
 
 场景 1 show_arm_line_start      [/YomkEventLoop/start(loop+handle_fn+msg_name 全累积) / /YomkEventLoop/loop]
        产线开班：启动运动指令循环（默认处理函数 + msg_name 元数据），/YomkEventLoop/loop
-       确认专用线程就绪；重复 START 同名循环为幂等重启（eOk 不报错）。
+       确认专用线程就绪；重复 START 同名循环为幂等重启（Succeeded 不报错）。
 场景 2 show_arm_motion_queue    [/YomkEventLoop/post / /YomkEventLoop/loop(tag_count=n)]
        连续下发 5 条运动指令：POST 立即返回不阻塞；/YomkEventLoop/loop(tag_count=n) 观察队列
        积压与队首 tag 预览；第 1 条指令执行时递归投递 3 条微调指令排到
@@ -43,7 +43,7 @@ ExampleYomkEventLoop —— YomkEventLoop 线程隔离事件循环示例：机�
        全量导出——框架只回结构化数据，展示格式由用户定义。
 场景 8 show_arm_line_off        [/YomkEventLoop/destroy]
        收班：逐循环 DESTROY（停线程并清空队列、移出循环表，不可续跑）；
-       对已销毁循环的一切操作均返回 eNo（not-found 惯例），清单确认已空。
+       对已销毁循环的一切操作均返回 Failed（not-found 惯例），清单确认已空。
 
 循环规划（跨场景流转，模拟主控/示教器两模块各自专用线程）：
   motionLoop  带元数据启动（motion_handle + String.TYPE_NAME）  主控运动指令循环
@@ -74,17 +74,17 @@ def log_scene(n, title, apis, explain):
     log().tag("arm.demo").info("场景背景：" + explain)
 
 # API 结果行：打印 Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
-# status 三态：0=eOk 成功；1=eNo 名字不存在或被拒绝；-1=eInvalid 参数无效或未初始化
+# status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg），只打 status 行；
     # 读路径终结给 Response，status+msg 照旧
     status = resp if isinstance(resp, ResStatus) else resp.status
-    if status == ResStatus.eOk:
-        note = "(eOk 成功)"
-    elif status == ResStatus.eNo:
-        note = "(eNo 拒绝或不存在)"
+    if status == ResStatus.Succeeded:
+        note = "(Succeeded 成功)"
+    elif status == ResStatus.Failed:
+        note = "(Failed 拒绝或不存在)"
     else:
-        note = "(eInvalid 未初始化或参数无效)"
+        note = "(Invalid 未初始化或参数无效)"
     if isinstance(resp, ResStatus):
         log().tag("arm.demo").info(f"[{api}] status={status.value}{note}")
     else:
@@ -141,7 +141,7 @@ def motion_handle(msg) -> Response:
     # 事件载荷一律消息包：按期望类型解包，判真取 msg、判假即类型不符
     r = unpack(msg, String)
     if not r:
-        return Response(ResStatus.eNo, r.error)
+        return Response(ResStatus.Failed, r.error)
     log().tag("arm.motion").info(f"执行运动指令: {r.msg.value}（循环线程 {threading.current_thread().name}）")
 
     time.sleep(0.2)
@@ -153,15 +153,15 @@ def motion_handle(msg) -> Response:
             event_loop().msg(String("fine" + str(i))).loop("motionLoop").tag("fine" + str(i)).post()
         log().tag("arm.motion").info("指令 mv1 触发 3 条微调指令，已追加到队列尾部")
 
-    return Response(ResStatus.eOk, "eventHandle success. ")
+    return Response(ResStatus.Succeeded, "eventHandle success. ")
 
 # 示教器事件处理函数：轻量打印，供双循环并行演示（场景 3 无元数据启动时指定）
 def teach_handle(msg) -> Response:
     r = unpack(msg, String)
     if not r:
-        return Response(ResStatus.eNo, r.error)
+        return Response(ResStatus.Failed, r.error)
     log().tag("arm.teach").info(f"示教器事件: {r.msg.value}（循环线程 {threading.current_thread().name}）")
-    return Response(ResStatus.eOk, "teachHandle success")
+    return Response(ResStatus.Succeeded, "teachHandle success")
 
 # ---------------------------------------------------------------------------
 # 8 个场景小示例：每个函数独立小闭环，可单独阅读；main 按产线班次顺序编排。
@@ -190,7 +190,7 @@ def show_arm_line_start():
     # 重复启动同名循环：幂等重启，不报错也不影响线程与队列
     log_action("重复启动同名循环", "/YomkEventLoop/start motionLoop (重复)",
                lambda: event_loop().loop("motionLoop").handle_fn(motion_handle).msg_name(String.TYPE_NAME).start())
-    log_verify("对已存在名称再次 START -> eOk：幂等重启，线程与队列不受影响")
+    log_verify("对已存在名称再次 START -> Succeeded：幂等重启，线程与队列不受影响")
 
 # 场景 2：插补运动连续下发（异步投递 + 队列观察 + FIFO）
 def show_arm_motion_queue():
@@ -277,7 +277,7 @@ def show_arm_temp_handler():
 
     def temp_handle(_msg) -> Response:
         log().tag("arm.motion").info("临时处理函数在循环线程执行：返回 tempHandle result（非默认函数结果）")
-        return Response(ResStatus.eOk, "tempHandle result")
+        return Response(ResStatus.Succeeded, "tempHandle result")
 
     log_action("投递紧急巡检任务（临时函数）", "/YomkEventLoop/post_wait motionLoop (temp_handle)",
                lambda: event_loop().msg(String("safetyCheck")).loop("motionLoop").handle_fn(temp_handle).post_wait())
@@ -308,7 +308,7 @@ def show_arm_line_pause():
 
     log_action("停止态投递被拒", "/YomkEventLoop/post motionLoop (已停止)",
                lambda: event_loop().msg(String("rejected")).loop("motionLoop").post())
-    log_verify("停止后投递 -> eNo(event loop 'motionLoop' not running, post rejected)：循环未运行不接收新事件")
+    log_verify("停止后投递 -> Failed(event loop 'motionLoop' not running, post rejected)：循环未运行不接收新事件")
 
     log_action("恢复运行（续跑）", "/YomkEventLoop/start motionLoop (续跑)",
                lambda: event_loop().loop("motionLoop").handle_fn(motion_handle).msg_name(String.TYPE_NAME).start())
@@ -362,7 +362,7 @@ def show_arm_line_off():
         "收班销毁",
         "/YomkEventLoop/destroy",
         "收班下线全部循环：DESTROY 停线程并清空队列、把循环移出循环表，不可续跑；"
-        "对已销毁循环的一切操作均返回 eNo（not-found 惯例）。")
+        "对已销毁循环的一切操作均返回 Failed（not-found 惯例）。")
 
     log_action("销毁运动循环", "/YomkEventLoop/destroy motionLoop",
                lambda: event_loop().loop("motionLoop").destroy())
@@ -382,7 +382,7 @@ def show_arm_line_off():
     log_action_start("已销毁循环查询被拒")
     resp = event_loop().loop("motionLoop").get_info()
     log_resp("/YomkEventLoop/loop motionLoop (已销毁)", resp)
-    log_verify("对已销毁循环的一切操作 -> eNo(event loop 'motionLoop' does not exist)：not-found 惯例，销毁不可续跑")
+    log_verify("对已销毁循环的一切操作 -> Failed(event loop 'motionLoop' does not exist)：not-found 惯例，销毁不可续跑")
 
 def main():
     # 初始化框架（事件循环服务 /YomkEventLoop 随之自动启动）

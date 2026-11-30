@@ -68,27 +68,27 @@ def main():
 
     # create：正常创建 String 类型 value
     resp = raw_ctx("create", Context("str_key", String("hello"), "main"))
-    check(resp.status == ResStatus.eOk, "create 正常 String value 返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "create 正常 String value 返回 Succeeded")
     check(resp.msg == "create context success", "create 成功消息一致")
 
     # create：正常创建 Int 类型 value
     resp = ctx().key("int_key").value(Int(42)).create()
-    check(resp == ResStatus.eOk, "create 正常 Int value 返回 eOk")
+    check(resp == ResStatus.Succeeded, "create 正常 Int value 返回 Succeeded")
 
     # create：空 key
     resp = raw_ctx("create", Context("", String("value"), "main"))
-    check(resp.status == ResStatus.eInvalid, "create 空 key 返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "create 空 key 返回 Invalid")
     check(resp.msg == "context key is empty", "create 空 key 错误消息一致")
 
     # create：空 value（None）
     resp = raw_ctx("create", Context("null_value_key", None, "main"))
-    check(resp.status == ResStatus.eInvalid, "create None value 返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "create None value 返回 Invalid")
     check(resp.msg == "create context key 'null_value_key' failed: value is empty",
           "create None value 错误消息一致")
 
     # create：重复 key
     resp = raw_ctx("create", Context("str_key", String("dup"), "main"))
-    check(resp.status == ResStatus.eNo, "create 重复 key 返回 eNo")
+    check(resp.status == ResStatus.Failed, "create 重复 key 返回 Failed")
     check(resp.msg == "context key 'str_key' already exists",
           "create 重复 key 错误消息一致")
 
@@ -106,25 +106,25 @@ def main():
 
     # set：正常 set 同类型 value
     resp = raw_ctx("set", Context("str_key", String("world"), "main"))
-    check(resp.status == ResStatus.eOk, "set 正常同类型返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "set 正常同类型返回 Succeeded")
     check(resp.msg == "set context success", "set 成功消息一致")
     check(ctx().key("str_key").msg(String).with_default(String("default")).get().value == "world",
           "set 后 get 返回新 value")
 
     # set：不存在 key
     resp = raw_ctx("set", Context("no_such_key", String("x"), "main"))
-    check(resp.status == ResStatus.eNo, "set 不存在 key 返回 eNo")
+    check(resp.status == ResStatus.Failed, "set 不存在 key 返回 Failed")
     check(resp.msg == "context key 'no_such_key' does not exist",
           "set 不存在 key 错误消息一致")
 
     # set：空 key
     resp = raw_ctx("set", Context("", String("x"), "main"))
-    check(resp.status == ResStatus.eInvalid, "set 空 key 返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "set 空 key 返回 Invalid")
     check(resp.msg == "set context key is empty", "set 空 key 错误消息一致")
 
     # set：类型不匹配
     resp = raw_ctx("set", Context("str_key", Int(100), "main"))
-    check(resp.status == ResStatus.eNo, "set 类型不匹配返回 eNo")
+    check(resp.status == ResStatus.Failed, "set 类型不匹配返回 Failed")
     check(resp.msg == "context type not match: key 'str_key', "
                       "msg is not yomk.msgs.String, got 'yomk.msgs.Int'",
           "set 类型不匹配错误消息一致")
@@ -147,7 +147,7 @@ def main():
 
     # keys：包含已创建 key
     resp = ctx().keys()
-    check(resp.status == ResStatus.eOk, "keys 返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "keys 返回 Succeeded")
     arr = resp.data
     check(isinstance(arr, list) and len(arr) == 2, "keys 返回 2 个 key")
     check("str_key" in arr, "keys 包含 str_key")
@@ -155,7 +155,7 @@ def main():
 
     # keyInfo：正常 key（结构化返回，msg 恒 "ok"，数据走 data）
     resp = ctx().key("str_key").info()
-    check(resp.status == ResStatus.eOk, "keyInfo 正常 key 返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "keyInfo 正常 key 返回 Succeeded")
     check(resp.msg == "ok", "keyInfo 命中 msg 恒为 ok")
     check(isinstance(resp.data, ContextKeyInfo),
           "keyInfo 数据为 ContextKeyInfo 包")
@@ -168,18 +168,18 @@ def main():
 
     # keyInfo：空 key
     resp = ctx().key("").info()
-    check(resp.status == ResStatus.eInvalid, "keyInfo 空 key 返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "keyInfo 空 key 返回 Invalid")
     check(resp.msg == "context key is empty", "keyInfo 空 key 错误消息一致")
 
     # keyInfo：不存在 key
     resp = ctx().key("no_such_key").info()
-    check(resp.status == ResStatus.eNo, "keyInfo 不存在 key 返回 eNo")
+    check(resp.status == ResStatus.Failed, "keyInfo 不存在 key 返回 Failed")
     check(resp.msg == "context key 'no_such_key' does not exist",
           "keyInfo 不存在 key 错误消息一致")
 
     # listAll：跨组聚合（组 → 键元信息两层结构化列表，msg 恒 "ok"）
     resp = ctx().all()
-    check(resp.status == ResStatus.eOk, "listAll 返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "listAll 返回 Succeeded")
     check(resp.msg == "ok", "listAll 成功消息恒为 ok")
     check(isinstance(resp.data, list) and len(resp.data) == 1,
           "listAll 返回 1 个组信息")
@@ -203,29 +203,29 @@ def main():
 
     # destroy：正常销毁
     resp = raw_ctx("destroy", ContextGroupKey("main", "int_key"))
-    check(resp.status == ResStatus.eOk, "destroy 正常销毁返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "destroy 正常销毁返回 Succeeded")
     check(resp.msg == "destroy context success", "destroy 成功消息一致")
 
     # destroy：重复销毁
     resp = raw_ctx("destroy", ContextGroupKey("main", "int_key"))
-    check(resp.status == ResStatus.eNo, "destroy 重复销毁返回 eNo")
+    check(resp.status == ResStatus.Failed, "destroy 重复销毁返回 Failed")
     check(resp.msg == "context key 'int_key' does not exist",
           "destroy 重复销毁错误消息一致")
 
     # destroy：不存在 key
     resp = raw_ctx("destroy", ContextGroupKey("main", "no_such_key"))
-    check(resp.status == ResStatus.eNo, "destroy 不存在 key 返回 eNo")
+    check(resp.status == ResStatus.Failed, "destroy 不存在 key 返回 Failed")
     check(resp.msg == "context key 'no_such_key' does not exist",
           "destroy 不存在 key 错误消息一致")
 
-    # destroy：空 key（独立空键分支：eInvalid，不等价于不存在）
+    # destroy：空 key（独立空键分支：Invalid，不等价于不存在）
     resp = raw_ctx("destroy", ContextGroupKey("main", ""))
-    check(resp.status == ResStatus.eInvalid, "destroy 空 key 返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "destroy 空 key 返回 Invalid")
     check(resp.msg == "context key is empty", "destroy 空 key 错误消息一致")
 
     # keys：销毁后只剩一个 key
     resp = ctx().keys()
-    check(resp.status == ResStatus.eOk, "keys 销毁后返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "keys 销毁后返回 Succeeded")
     arr = resp.data
     check(isinstance(arr, list) and len(arr) == 1, "keys 销毁后返回 1 个 key")
     check("str_key" in arr, "keys 销毁后仍包含 str_key")
@@ -233,11 +233,11 @@ def main():
 
     # 清理：销毁剩余 key
     resp = ctx().key("str_key").destroy()
-    check(resp == ResStatus.eOk, "清理销毁 str_key 返回 eOk")
+    check(resp == ResStatus.Succeeded, "清理销毁 str_key 返回 Succeeded")
 
     # keys：全部销毁后为空
     resp = ctx().keys()
-    check(resp.status == ResStatus.eOk, "keys 全部销毁后返回 eOk")
+    check(resp.status == ResStatus.Succeeded, "keys 全部销毁后返回 Succeeded")
     check(resp.data == [], "keys 全部销毁后返回空数组")
 
     server().shutdown()

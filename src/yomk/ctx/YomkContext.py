@@ -85,7 +85,7 @@ class YomkContext(YomkService):
         # 返回 (group, fail)：fail 非 None 时调用方直接返回该错误响应
         if not group_name:
             diag_warn("group name is empty, please check Context.m_group")
-            return None, Response(ResStatus.eInvalid, "group name is empty")
+            return None, Response(ResStatus.Invalid, "group name is empty")
         if group_name == "main":
             return self.m_main, None
 
@@ -106,27 +106,27 @@ class YomkContext(YomkService):
     def turn_on_monitor(self, msg):
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         group, fail = self.find_group(r.msg.value)
         if group is None:
             return fail
         group.turn_on_monitor()
-        return Response(ResStatus.eOk, "turn on monitor success")
+        return Response(ResStatus.Succeeded, "turn on monitor success")
 
     def turn_off_monitor(self, msg):
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         group, fail = self.find_group(r.msg.value)
         if group is None:
             return fail
         group.turn_off_monitor()
-        return Response(ResStatus.eOk, "turn off monitor success")
+        return Response(ResStatus.Succeeded, "turn off monitor success")
 
     def set_monitor(self, msg):
         r = unpack(msg, ContextMonitor)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
 
         group, fail = self.find_group(r.msg.group)
         if group is None:
@@ -139,21 +139,21 @@ class YomkContext(YomkService):
             r.msg.monitor_func,
             r.msg.async_monitor)
         if rc == 1:
-            return Response(ResStatus.eInvalid, "set monitor key is empty")
+            return Response(ResStatus.Invalid, "set monitor key is empty")
         if rc == 2:
             return Response(
-                ResStatus.eInvalid,
+                ResStatus.Invalid,
                 "set monitor key '" + r.msg.key
                 + "' failed: monitor function is empty")
         if rc == 3:
-            return Response(ResStatus.eNo,
+            return Response(ResStatus.Failed,
                             "context key '" + r.msg.key + "' does not exist")
-        return Response(ResStatus.eOk, "set context monitor success")
+        return Response(ResStatus.Succeeded, "set context monitor success")
 
     def set_checker(self, msg):
         r = unpack(msg, ContextChecker)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
 
         group, fail = self.find_group(r.msg.group)
         if group is None:
@@ -163,41 +163,41 @@ class YomkContext(YomkService):
         # 2 check_func 为空 / 3 key 不存在；入参非法（键空/回调空）= Invalid
         rc = group.set_checker(r.msg.key, r.msg.check_func)
         if rc == 1:
-            return Response(ResStatus.eInvalid, "set checker key is empty")
+            return Response(ResStatus.Invalid, "set checker key is empty")
         if rc == 2:
             return Response(
-                ResStatus.eInvalid,
+                ResStatus.Invalid,
                 "set checker key '" + r.msg.key
                 + "' failed: checkFunc is empty")
         if rc == 3:
-            return Response(ResStatus.eNo,
+            return Response(ResStatus.Failed,
                             "context key '" + r.msg.key + "' does not exist")
-        return Response(ResStatus.eOk, "set checker success")
+        return Response(ResStatus.Succeeded, "set checker success")
 
     def turn_on_checker(self, msg):
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         group, fail = self.find_group(r.msg.value)
         if group is None:
             return fail
         group.turn_on_checker()
-        return Response(ResStatus.eOk, "turn on checker success")
+        return Response(ResStatus.Succeeded, "turn on checker success")
 
     def turn_off_checker(self, msg):
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         group, fail = self.find_group(r.msg.value)
         if group is None:
             return fail
         group.turn_off_checker()
-        return Response(ResStatus.eOk, "turn off checker success")
+        return Response(ResStatus.Succeeded, "turn off checker success")
 
     def create(self, msg):
         r = unpack(msg, Context)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
 
         group, fail = self.find_group(r.msg.group)
         if group is None:
@@ -208,20 +208,20 @@ class YomkContext(YomkService):
         # 业务冲突（已存在）= Failed
         rc = group.create(r.msg.key, r.msg.value)
         if rc == 1:
-            return Response(ResStatus.eInvalid, "context key is empty")
+            return Response(ResStatus.Invalid, "context key is empty")
         if rc == 2:
             return Response(
-                ResStatus.eInvalid,
+                ResStatus.Invalid,
                 "create context key '" + r.msg.key + "' failed: value is empty")
         if rc == 3:
-            return Response(ResStatus.eNo,
+            return Response(ResStatus.Failed,
                             "context key '" + r.msg.key + "' already exists")
-        return Response(ResStatus.eOk, "create context success")
+        return Response(ResStatus.Succeeded, "create context success")
 
     def destroy(self, msg):
         r = unpack(msg, ContextGroupKey)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
 
         group, fail = self.find_group(r.msg.group)
         if group is None:
@@ -231,16 +231,16 @@ class YomkContext(YomkService):
         # 2 key 为空；入参非法（键空）= Invalid，业务未命中 = Failed
         rc = group.destroy(r.msg.key)
         if rc == 2:
-            return Response(ResStatus.eInvalid, "context key is empty")
+            return Response(ResStatus.Invalid, "context key is empty")
         if rc == 1:
-            return Response(ResStatus.eNo,
+            return Response(ResStatus.Failed,
                             "context key '" + r.msg.key + "' does not exist")
-        return Response(ResStatus.eOk, "destroy context success")
+        return Response(ResStatus.Succeeded, "destroy context success")
 
     def get(self, msg):
         r = unpack(msg, Context)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
 
         group, fail = self.find_group(r.msg.group)
         if group is None:
@@ -251,21 +251,21 @@ class YomkContext(YomkService):
         # （提示 data 非存储值）
         rc, value = group.get(r.msg.key, r.msg.value)
         if rc == 1:
-            return Response(ResStatus.eInvalid,
+            return Response(ResStatus.Invalid,
                             "context key is empty, return default value",
                             value)
         if rc == 2:
             return Response(
-                ResStatus.eNo,
+                ResStatus.Failed,
                 "context key '" + r.msg.key
                 + "' does not exist, return default value",
                 value)
-        return Response(ResStatus.eOk, "get context success", value)
+        return Response(ResStatus.Succeeded, "get context success", value)
 
     def set(self, msg):
         r = unpack(msg, Context)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
 
         group, fail = self.find_group(r.msg.group)
         if group is None:
@@ -276,31 +276,31 @@ class YomkContext(YomkService):
         # rc 1/5）= Invalid，业务未命中/冲突（2/3/4）= Failed
         rc, detail = group.set(r.msg.key, r.msg.value)
         if rc == 1 or rc == 5:
-            return Response(ResStatus.eInvalid, detail)
+            return Response(ResStatus.Invalid, detail)
         if rc != 0:
-            return Response(ResStatus.eNo, detail)
-        return Response(ResStatus.eOk, "set context success")
+            return Response(ResStatus.Failed, detail)
+        return Response(ResStatus.Succeeded, "set context success")
 
     def groups(self, msg):
         # 全部组名：main 恒在首位，自定义组按字典序追加（锁内拷出、锁外拼响应）
         groupNames = [self.m_main.name()]
         with self.m_customGroupMutex.gen_rlock():
             groupNames.extend(sorted(self.m_customGroup.keys()))
-        return Response(ResStatus.eOk, "ok", StringArray(groupNames))
+        return Response(ResStatus.Succeeded, "ok", StringArray(groupNames))
 
     def keys(self, msg):
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         group, fail = self.find_group(r.msg.value)
         if group is None:
             return fail
-        return Response(ResStatus.eOk, "ok", StringArray(group.keys()))
+        return Response(ResStatus.Succeeded, "ok", StringArray(group.keys()))
 
     def key_info(self, msg):
         r = unpack(msg, ContextGroupKey)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
 
         group, fail = self.find_group(r.msg.group)
         if group is None:
@@ -310,11 +310,11 @@ class YomkContext(YomkService):
         # 2 key 不存在；入参非法（键空）= Invalid
         rc, info = group.key_info(r.msg.key)
         if rc == 1:
-            return Response(ResStatus.eInvalid, "context key is empty")
+            return Response(ResStatus.Invalid, "context key is empty")
         if rc == 2:
-            return Response(ResStatus.eNo,
+            return Response(ResStatus.Failed,
                             "context key '" + r.msg.key + "' does not exist")
-        return Response(ResStatus.eOk, "ok", info)
+        return Response(ResStatus.Succeeded, "ok", info)
 
     def list_all(self, msg):
         # 跨组聚合：组 → 键元信息两层结构（与服务全量内省同构的拓扑范式）；
@@ -325,4 +325,4 @@ class YomkContext(YomkService):
                             for name in sorted(self.m_customGroup.keys())]
         for group in customGroups:
             groups.append(ContextGroupInfo(group.name(), group.list_all()))
-        return Response(ResStatus.eOk, "ok", ContextGroupInfoList(groups))
+        return Response(ResStatus.Succeeded, "ok", ContextGroupInfoList(groups))

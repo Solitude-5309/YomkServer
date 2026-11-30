@@ -32,7 +32,7 @@ arm.motion 运动服务函数体 / arm.telemetry 留痕服务函数体），日�
        在册清单（2 个业务工位排最前 + 5 个内置服务）。
 场景 2 show_arm_link_check      [server().url().request()]
        通讯自检与寻址异常：server().url().request() 同步回环拿到回包 data；请求不存在的
-       服务/函数分别得到 service/function not found——eNo 是普通返回值
+       服务/函数分别得到 service/function not found——Failed 是普通返回值
        不崩溃。
 场景 3 show_arm_async_teach     [server().async_().request()]
        异步下发示教任务：发送即返回不阻塞控制回路，回调稍后在框架异步
@@ -51,10 +51,10 @@ arm.motion 运动服务函数体 / arm.telemetry 留痕服务函数体），日�
        钩子一并换新。
 场景 7 show_arm_station_offline [server().remove() / fn_pool().call() / server().url().request()]
        留痕工位下线：server().remove() 删除即停——deinit 显式注销钩子立即失效
-       （eNo 不悬垂）、move 因留痕缺失失败沿调用链传播；重复注销返回 -1。
+       （Failed 不悬垂）、move 因留痕缺失失败沿调用链传播；重复注销返回 -1。
 场景 8 show_arm_power_off       [srv_info().all() / server().shutdown()]
        收班断电：srv_info().all() 看终态拓扑；预告后 server().shutdown() 排空在途请求并
-       释放全部服务，关闭后任何请求统一返回 eInvalid——日志门面随之静默，
+       释放全部服务，关闭后任何请求统一返回 Invalid——日志门面随之静默，
        静默段正是演示效果，示例日志到此为止。
 
 涉及的链式域入口（yomk 域）：
@@ -100,22 +100,22 @@ def log_scene(n, title, apis, explain):
 
 # API 结果行：打印 Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
 # 回包挂字符串 data 时随行展示；结构化包形态各异，由调用处专项展开
-# status 三态：0=eOk 成功；1=eNo 名字不存在或被拒绝；-1=eInvalid 参数无效或未初始化
+# status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg/data），只打 status 行；
     # 读路径终结给 Response，status+msg（字符串负载并打 data）照旧
     status = resp if isinstance(resp, ResStatus) else resp.status
-    if status == ResStatus.eOk:
-        note = "(eOk 成功)"
-    elif status == ResStatus.eNo:
-        note = "(eNo 拒绝或不存在)"
+    if status == ResStatus.Succeeded:
+        note = "(Succeeded 成功)"
+    elif status == ResStatus.Failed:
+        note = "(Failed 拒绝或不存在)"
     else:
-        note = "(eInvalid 未初始化或参数无效)"
+        note = "(Invalid 未初始化或参数无效)"
     if isinstance(resp, ResStatus):
         log().tag("arm.demo").info(f"[{api}] status={status.value}{note}")
     else:
         line = f'[{api}] status={status.value}{note}, msg="{resp.msg}"'
-        if status == ResStatus.eOk and isinstance(resp.data, str):
+        if status == ResStatus.Succeeded and isinstance(resp.data, str):
             line += f', data="{resp.data}"'
         log().tag("arm.demo").info(line)
 
@@ -223,7 +223,7 @@ def show_arm_link_check():
     log_action(
         "请求运动服务不存在的函数", "server().url().request() /MotionService/not_exist",
         lambda: server().url("/MotionService/not_exist").msg(String("ping")).request())
-    log_verify("两种 not-found 均为 eNo 且 msg 说明原因：寻址失败是普通返回值，不报错不崩溃")
+    log_verify("两种 not-found 均为 Failed 且 msg 说明原因：寻址失败是普通返回值，不报错不崩溃")
 
 # 场景 3：异步下发示教任务（server().async_().request() 线程自证）
 def show_arm_async_teach():
@@ -343,12 +343,12 @@ def show_arm_station_offline():
     log_action(
         "直调留痕钩子（已下线）", "fn_pool().call() telemetry_hook (已下线)",
         lambda: fn_pool().fn_name("telemetry_hook").msg(String("diag check V2")).call())
-    log_verify("钩子返回 eNo(function 'telemetry_hook' is not registered)：deinit 显式注销承担失效语义，删除即停不悬垂")
+    log_verify("钩子返回 Failed(function 'telemetry_hook' is not registered)：deinit 显式注销承担失效语义，删除即停不悬垂")
 
     log_action(
         "重发运动指令（留痕缺失）", "server().url().request() /MotionService/move",
         lambda: server().url("/MotionService/move").msg(MoveCmd(100.0, 50.0, 200.0, 0.8)).request())
-    log_verify("move 返回 eNo(move failed: ...)：留痕是运动的依赖前置，失败沿调用链传播")
+    log_verify("move 返回 Failed(move failed: ...)：留痕是运动的依赖前置，失败沿调用链传播")
 
 # 场景 8：收班断电（srv_info().all() 终态 + server().shutdown() 后守卫）
 def show_arm_power_off():
@@ -357,7 +357,7 @@ def show_arm_power_off():
         "收班断电",
         "srv_info().all() / server().shutdown()",
         "收班先看终态拓扑，再断电：server().shutdown() 先停异步请求池（拒新→排空→join），"
-        "再逐个 deinit 并释放全部服务（幂等）；关闭后任何请求统一返回 eInvalid"
+        "再逐个 deinit 并释放全部服务（幂等）；关闭后任何请求统一返回 Invalid"
         "，日志门面随之静默——静默段正是演示效果。")
 
     log_action_start("导出收班终态拓扑（摘要）")
@@ -368,12 +368,12 @@ def show_arm_power_off():
             log_srv_brief("srv_info().all()", srv.service_name, len(srv.funcs))
     log_verify("6 个服务 = 5 个内置 + 1 个运动工位：留痕工位已在场景 7 下线，拓扑实时反映运行期服务表")
 
-    log().tag("arm.demo").info('收班预告：shutdown 后框架已关闭，此后任何请求统一返回 eInvalid "YomkServer is not initialized"；')
+    log().tag("arm.demo").info('收班预告：shutdown 后框架已关闭，此后任何请求统一返回 Invalid "YomkServer is not initialized"；')
     log().tag("arm.demo").info("本示例所有日志门面随之静默——下面的静默段正是演示效果，示例日志至此结束，程序停在 input 等待回车退出")
 
     def shutdown_and_guard():
         server().shutdown()
-        return server().url("/MotionService/echo").msg(String("after shutdown")).request()  # eInvalid：结果行随日志门面静默，行为已由收班预告说明
+        return server().url("/MotionService/echo").msg(String("after shutdown")).request()  # Invalid：结果行随日志门面静默，行为已由收班预告说明
 
     log_action("收班断电：优雅关闭框架", "server().shutdown() + server().url().request() (关闭后守卫)", shutdown_and_guard)
 

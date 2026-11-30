@@ -87,10 +87,10 @@ class FnPoolBuilder:
         返回全部已注册函数名（裸 list）；未初始化返回 Invalid，类型不符返回 No。
         """
         res = _facade.api_request(FP_NAMES, None)
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, StringArray)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 
@@ -107,10 +107,10 @@ class FnPoolBuilder:
         返回全部已注册函数的内省元信息（裸 list）；未初始化返回 Invalid，类型不符返回 No。
         """
         res = _facade.api_request(FP_ALL, None)
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, FuncInfoList)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 

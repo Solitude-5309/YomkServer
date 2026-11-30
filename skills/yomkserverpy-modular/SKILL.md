@@ -20,7 +20,7 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 | **YomkLogger** | 六级日志（控制台/文件、两级门控、代理、内省） | 发射 `log()` / 管理 `log_mgr()` |
 | **YomkServerInfo** | 服务内省（服务清单/函数清单/单函数元信息/全量拓扑） | 独立内省域入口 `srv_info()`（`services/functions/fn_url/all`） |
 
-唯一形态：按域显式导入（`from yomk.server import server` 等，无伞门面）。全部能力经七个链式域入口暴露（内省读族在 `srv_info()` 域）：**累积环节**（`url/msg/srv/key/group/value/fn_name/fn/loop/handle_fn/msg/tag` 等）定位目标并返回 builder 自身，**终结环节**（`request/init/create/add/remove/set/install/uninstall/call/post/post_wait/start/stop/destroy/get/apply/run` 与内省读族）无参执行并返回结果。链须单表达式内联使用；`log()` 域入口在调用行捕获位置前缀，**禁止缓存 builder 对象**。三态返回统一口径 `Succeeded/Failed/Invalid`（`ResStatus.eOk/eNo/eInvalid` 为同值别名）。
+唯一形态：按域显式导入（`from yomk.server import server` 等，无伞门面）。全部能力经七个链式域入口暴露（内省读族在 `srv_info()` 域）：**累积环节**（`url/msg/srv/key/group/value/fn_name/fn/loop/handle_fn/msg/tag` 等）定位目标并返回 builder 自身，**终结环节**（`request/init/create/add/remove/set/install/uninstall/call/post/post_wait/start/stop/destroy/get/apply/run` 与内省读族）无参执行并返回结果。链须单表达式内联使用；`log()` 域入口在调用行捕获位置前缀，**禁止缓存 builder 对象**。三态返回统一口径 `ResStatus.Succeeded/Failed/Invalid`。
 
 ### 触发条件与强制行为
 
@@ -32,8 +32,8 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 
 1. **定义**：消息类必须继承 `YomkMsg`（`from yomk.msgs import YomkMsg`）——运行期类型名 `TYPE_NAME` 自动生成、随重命名跟随，**禁止手写**（类体显式定义直接 `TypeError`），生成后只读（类与实例上赋值/删除均抛 `AttributeError`）；标准标量/数组用 std 类（`String`/`Int`/`BoolArray`/... ，定义于 `yomk.msgs.std_msg`）。
 2. **声明**：`install_func` 第三参一律传 `Xxx.TYPE_NAME`（如 `String.TYPE_NAME`），**禁止手写报文串**（旧写法已废弃）；第四参写内省描述——内置端点统一五章节格式（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`），自定义服务建议沿用并把常量放 `yomk.url.<域>` 常量池（见 docs/YomkServer.md「内省描述惯例」）。
-3. **校验**：端点体内 `r = unpack(msg, Xxx)` → `if not r: return Response(ResStatus.eNo, r.error)`——框架不做分发校验，责任在端点作者；失败文案由 `unpack` 内联生成（期望侧 TYPE_NAME，实际侧体系内报 TYPE_NAME、体系外报宿主类名如 `"str"`）。标量字段取值 `r.msg.value`；内省清单取值 `r.msg.items`。
-4. **载荷**：发送侧（`.msg()` / `self.request()` / `fn_pool().msg()` / `event_loop().msg()` / `Event(...)`）**不设类型门槛**——任意对象（含 `None`、`dict`/`list`、体系外自定义类）原样直传，框架不做实例校验。**是否需要强类型由接收端自行决定**：端点/处理器/被调函数体内 `unpack` 判假返回 `eNo`+`r.error`，或 `require_msg_instance` 当场 `TypeError`；不需要就按原生对象使用。**例外**：`ctx().value()` / `with_default()` 是强类型 K-V 存储，值仍须具体消息实例或 `None`（裸值 `TypeError`）。
+3. **校验**：端点体内 `r = unpack(msg, Xxx)` → `if not r: return Response(ResStatus.Failed, r.error)`——框架不做分发校验，责任在端点作者；失败文案由 `unpack` 内联生成（期望侧 TYPE_NAME，实际侧体系内报 TYPE_NAME、体系外报宿主类名如 `"str"`）。标量字段取值 `r.msg.value`；内省清单取值 `r.msg.items`。
+4. **载荷**：发送侧（`.msg()` / `self.request()` / `fn_pool().msg()` / `event_loop().msg()` / `Event(...)`）**不设类型门槛**——任意对象（含 `None`、`dict`/`list`、体系外自定义类）原样直传，框架不做实例校验。**是否需要强类型由接收端自行决定**：端点/处理器/被调函数体内 `unpack` 判假返回 `Failed`+`r.error`，或 `require_msg_instance` 当场 `TypeError`；不需要就按原生对象使用。**例外**：`ctx().value()` / `with_default()` 是强类型 K-V 存储，值仍须具体消息实例或 `None`（裸值 `TypeError`）。
 
 ## 任务一：生成工程模板
 
@@ -116,9 +116,9 @@ class XxxService(YomkService):
     def my_func(self, msg):
         r = unpack(msg, MyData)                      # msg 即调用方传入的载荷（任意对象），本端点在此自守卫
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         # 业务逻辑（字段经 r.msg.<field> 访问）...
-        return Response(ResStatus.eOk, "success")
+        return Response(ResStatus.Succeeded, "success")
 ```
 
 3. **注册到 Boot**（`boot/MyBoot.py` 的 `start()` 映射表中添加）：
@@ -282,7 +282,7 @@ class MyService(YomkService):
 - 消息类必须继承 `YomkMsg`（`from yomk.msgs import YomkMsg`），集中定义在工程 `msgs/`；`TYPE_NAME` 自动生成、禁止手写（类体定义直接 `TypeError`），生成后只读（类与实例上赋值/删除均 `AttributeError`）
 - 发送侧载荷任意：`server().url(u).msg()` / `self.request()` / `fn_pool().msg()` / `event_loop().msg()` / `Event(...)` 直传任意对象、框架不校验；需要强类型时在接收端 `unpack` 判假或 `require_msg_instance` 守卫，不需要则按原生对象使用
 - `ctx().value()` / `with_default()` 例外：ctx 是强类型 K-V 存储，值须具体消息实例或 `None`，裸值当场 `TypeError`
-- 端点声明第三参传 `Xxx.TYPE_NAME`；端点体内 `r = unpack(msg, Xxx)` 守卫，判假返 `Response(eNo, r.error)`；字段经 `r.msg.value` / `r.msg.items` 访问
+- 端点声明第三参传 `Xxx.TYPE_NAME`；端点体内 `r = unpack(msg, Xxx)` 守卫，判假返 `Response(Failed, r.error)`；字段经 `r.msg.value` / `r.msg.items` 访问
 - 返回值通过 `Response.data` 携带；完整规则见 [YomkMsg.md](YomkMsg.md)
 
 ### 设计原则
@@ -293,7 +293,7 @@ class MyService(YomkService):
 4. 消息定义集中 `msgs/`，服务实现放 `services/`
 5. 配置路径通过 Context 传递，不用构造参数
 6. **注册到外部子系统（函数池 / 事件循环 / Context checker·monitor / 异步响应回调）的服务成员函数必须 `self.weak_func(...)`**——服务删除或 shutdown 后回调自动失效，不得访问已注销服务的 `self`
-7. **状态码口径**：成功 `Succeeded`；存在性未命中（服务/键/函数/循环不存在）用 `Failed`（`eNo`）归 not-found；入参非法用 `Invalid`（`eInvalid`）——三态口径全框架一致，not-found 不得归 Invalid
+7. **状态码口径**：成功 `Succeeded`；存在性未命中（服务/键/函数/循环不存在）用 `Failed`（`Failed`）归 not-found；入参非法用 `Invalid`（`Invalid`）——三态口径全框架一致，not-found 不得归 Invalid
 
 ### 日志
 

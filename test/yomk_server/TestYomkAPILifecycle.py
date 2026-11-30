@@ -9,7 +9,7 @@ TestYomkAPILifecycle.py —— YomkAPI init/shutdown 单例生命周期测试
 3. API 层独有守卫（已初始化态，区别于服务器层守卫）：srv_ptr(None).add() 返回 -1、
    srv_name("").remove() 返回 -1
 4. API 层增删往返：两参改名注册、删除、重复删除；已初始化时守卫放行至服务器层
-   （不存在的服务名按服务器层契约返回 eNo）
+   （不存在的服务名按服务器层契约返回 Failed）
 5. 幂等：二次 shutdown 不崩溃；进程正常退出码 0 即证退出清理幂等
 
 覆盖边界：
@@ -86,9 +86,9 @@ def main():
     check(server().srv_name("/ApiSrv").remove() == 0, "del_service 已注册服务返回 0")
     check(server().srv_name("/ApiSrv").remove() == -1, "重复删除已删服务返回 -1")
 
-    # 已初始化时守卫放行至服务器层：不存在的服务名按服务器层契约返回 eNo
+    # 已初始化时守卫放行至服务器层：不存在的服务名按服务器层契约返回 Failed
     resp = server().url("/Nope/x").request()
-    check(resp.status == ResStatus.eNo, "request 未知服务经守卫放行至服务器层返回 eNo")
+    check(resp.status == ResStatus.Failed, "request 未知服务经守卫放行至服务器层返回 Failed")
 
     print("===== 5. shutdown 与关闭后守卫回归 =====")
     server().shutdown()
@@ -98,7 +98,7 @@ def main():
     check(True, "二次 shutdown 幂等不崩溃")
 
     resp = server().url("/Any/func").request()
-    check(resp.status == ResStatus.eInvalid, "关闭后 request 守卫回归 eInvalid")
+    check(resp.status == ResStatus.Invalid, "关闭后 request 守卫回归 Invalid")
     check(resp.msg == "YomkServer is not initialized", f"关闭后契约消息回归: {resp.msg}")
     check(server().srv(DummySrv).create() == -1, "关闭后 new_service 守卫回归 -1")
 

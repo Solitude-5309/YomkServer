@@ -32,8 +32,8 @@ class ExtensionService(YomkService):
         # 返回框架 Response，强类型回包以 ExtEchoRsp 承载在 data 位（req/rsp 分型惯例形态）
         r = unpack(msg, ExtEchoReq)
         if not r:
-            return Response(ResStatus.eNo, r.error)
-        return Response(ResStatus.eOk, "echo", ExtEchoRsp(r.msg.text))
+            return Response(ResStatus.Failed, r.error)
+        return Response(ResStatus.Succeeded, "echo", ExtEchoRsp(r.msg.text))
 
     def version(self, msg):
         # 版本查询终结（对齐 C++ ExtensionService::version）：版本号单一来源为

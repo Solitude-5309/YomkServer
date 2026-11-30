@@ -34,15 +34,15 @@ class MotionService(YomkService):
     def echo(self, msg) -> Response:
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         log().tag("arm.motion").info(f'通讯自检回环：收到 "{r.msg.value}"')
-        return Response(ResStatus.eOk, "echo success", "echo: " + r.msg.value)
+        return Response(ResStatus.Succeeded, "echo success", "echo: " + r.msg.value)
 
     # 运动指令：先跨服务留痕，再返回 MoveResp 强类型到位回执
     def move(self, msg) -> Response:
         r = unpack(msg, MoveCmd)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         cmd = r.msg
         log().tag("arm.motion").info(f"运动指令执行：目标 ({cmd.x}, {cmd.y}, {cmd.z})mm，倍率 {cmd.speed_ratio}")
 
@@ -51,11 +51,11 @@ class MotionService(YomkService):
         trace_resp = self.request(
             "/TelemetryService/record",
             String(f"运动留痕：move -> ({cmd.x},{cmd.y},{cmd.z})mm"))
-        if trace_resp.status != ResStatus.eOk:
+        if trace_resp.status != ResStatus.Succeeded:
             log().tag("arm.motion").info("留痕失败：" + trace_resp.msg)
-            return Response(ResStatus.eNo, "move failed: " + trace_resp.msg)
+            return Response(ResStatus.Failed, "move failed: " + trace_resp.msg)
         log().tag("arm.motion").info("留痕回执：" + trace_resp.msg)
 
         # 到位回执：data 携带强类型 MoveResp，不止能传 String
         return Response(
-            ResStatus.eOk, "move success", MoveResp(cmd.x, cmd.y, cmd.z))
+            ResStatus.Succeeded, "move success", MoveResp(cmd.x, cmd.y, cmd.z))

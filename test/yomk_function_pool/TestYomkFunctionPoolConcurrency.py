@@ -47,17 +47,17 @@ s1_outer_ok = []
 
 def s1_probe_func(msg):
     s1_exec.append(1)
-    return Response(ResStatus.eOk, "s1_ok")
+    return Response(ResStatus.Succeeded, "s1_ok")
 
 def s1_inner_func(msg):
     s1_inner.append(1)
-    return Response(ResStatus.eOk, "s1_inner_ok")
+    return Response(ResStatus.Succeeded, "s1_inner_ok")
 
 def s1_outer_func(msg):
     # 嵌套重入：在已注册函数内部再 CALL 另一个已注册函数
     # callFunction 的读锁已释放（锁外调用），此处重新获取读锁安全
     resp = fn_pool().fn_name("c1_inner").call()
-    if resp.status == ResStatus.eOk:
+    if resp.status == ResStatus.Succeeded:
         s1_outer_ok.append(1)
     return resp
 
@@ -68,11 +68,11 @@ s2_total = []
 
 def s2_v1_func(msg):
     s2_v1.append(1)
-    return Response(ResStatus.eOk, "v1")
+    return Response(ResStatus.Succeeded, "v1")
 
 def s2_v2_func(msg):
     s2_v2.append(1)
-    return Response(ResStatus.eOk, "v2")
+    return Response(ResStatus.Succeeded, "v2")
 
 # S3 锁外调用安全性（gate 模式：函数体内等释放，制造"锁外执行中"确定窗口）
 s3_exec = []
@@ -84,11 +84,11 @@ def s3_gated_func(msg):
     # 此时 callFunction 的读锁已释放，本函数在锁外执行——主线程可安全获取写锁做 unregister
     s3_gate_started.set()
     s3_gate_release.wait()
-    return Response(ResStatus.eOk, "s3_gated_done")
+    return Response(ResStatus.Succeeded, "s3_gated_done")
 
 # S5 用函数
 def s5_probe_func(msg):
-    return Response(ResStatus.eOk, "s5_ok")
+    return Response(ResStatus.Succeeded, "s5_ok")
 
 def main():
     global PASS, FAIL
@@ -108,7 +108,7 @@ def main():
     k_total = k_threads * k_calls_per_thread
 
     r = fn_pool().fn_name("c1_probe").fn(s1_probe_func).install()
-    check(r == ResStatus.eOk, "S1: 注册 c1_probe 成功")
+    check(r == ResStatus.Succeeded, "S1: 注册 c1_probe 成功")
 
     # 多线程并发 CALL（读锁并发读 + 函数体取出）
     callers = []
@@ -116,7 +116,7 @@ def main():
         def caller():
             for _ in range(k_calls_per_thread):
                 resp = fn_pool().fn_name("c1_probe").call()
-                if resp.status == ResStatus.eOk:
+                if resp.status == ResStatus.Succeeded:
                     s1_ok.append(1)
         t = threading.Thread(target=caller)
         callers.append(t)
@@ -134,9 +134,9 @@ def main():
     k_nested_total = k_nested_threads * k_nested_calls
 
     r = fn_pool().fn_name("c1_inner").fn(s1_inner_func).install()
-    check(r == ResStatus.eOk, "S1: 注册 c1_inner 成功")
+    check(r == ResStatus.Succeeded, "S1: 注册 c1_inner 成功")
     r = fn_pool().fn_name("c1_outer").fn(s1_outer_func).install()
-    check(r == ResStatus.eOk, "S1: 注册 c1_outer（内部嵌套 CALL c1_inner）成功")
+    check(r == ResStatus.Succeeded, "S1: 注册 c1_outer（内部嵌套 CALL c1_inner）成功")
 
     nested = []
     for _ in range(k_nested_threads):
@@ -159,7 +159,7 @@ def main():
     fn_pool().fn_name("c1_inner").uninstall()
     fn_pool().fn_name("c1_outer").uninstall()
     r = fn_pool().fn_name("c1_probe").call()
-    check(r.status == ResStatus.eNo, "S1: 清理后 c1_probe 已不存在")
+    check(r.status == ResStatus.Failed, "S1: 清理后 c1_probe 已不存在")
 
     # ========================================================================
     # S2: 并发 REGISTER 更新 x CALL（写读交错）
@@ -170,7 +170,7 @@ def main():
     k_caller_threads = 6
 
     r = fn_pool().fn_name("c2_func").fn(s2_v1_func).install()
-    check(r == ResStatus.eOk, "S2: 注册 c2_func 为 v1 实现")
+    check(r == ResStatus.Succeeded, "S2: 注册 c2_func 为 v1 实现")
 
     # 启动 caller 线程（持续 CALL 直到 stop）
     callers = []
@@ -178,7 +178,7 @@ def main():
         def caller():
             while not s2_stop.is_set():
                 resp = fn_pool().fn_name("c2_func").call()
-                if resp.status == ResStatus.eOk:
+                if resp.status == ResStatus.Succeeded:
                     s2_total.append(1)
         t = threading.Thread(target=caller)
         callers.append(t)
@@ -211,7 +211,7 @@ def main():
     # 清理
     fn_pool().fn_name("c2_func").uninstall()
     r = fn_pool().fn_name("c2_func").call()
-    check(r.status == ResStatus.eNo, "S2: 清理后 c2_func 已不存在")
+    check(r.status == ResStatus.Failed, "S2: 清理后 c2_func 已不存在")
 
     # ========================================================================
     # S3: 并发 UNREGISTER x CALL（锁外调用安全性）
@@ -219,7 +219,7 @@ def main():
     print("\n--- S3: 并发 UNREGISTER x CALL（锁外调用安全性）---")
 
     r = fn_pool().fn_name("c3_gated").fn(s3_gated_func).install()
-    check(r == ResStatus.eOk, "S3: 注册 c3_gated（gate 函数：体内等待释放）")
+    check(r == ResStatus.Succeeded, "S3: 注册 c3_gated（gate 函数：体内等待释放）")
 
     # 启动 caller 线程：CALL c3_gated → 进入 gate 函数 → 等待释放
     caller = threading.Thread(
@@ -233,7 +233,7 @@ def main():
 
     # 在 gate 函数执行期间 UNREGISTER——写锁获取成功（无读锁持有者）
     r = fn_pool().fn_name("c3_gated").uninstall()
-    check(r == ResStatus.eOk,
+    check(r == ResStatus.Succeeded,
           "S3: 在途调用期间 UNREGISTER 成功（写锁无阻塞——读锁已释放）")
 
     # 释放 gate → 在途调用完成
@@ -243,9 +243,9 @@ def main():
     check(len(s3_exec) == 1,
           "S3: 在途调用完成（erase 不影响已取出的函数——锁外调用安全性核心证明）")
 
-    # 注销后新 CALL → eNo
+    # 注销后新 CALL → Failed
     r = fn_pool().fn_name("c3_gated").call()
-    check(r.status == ResStatus.eNo, "S3: 注销后新 CALL 返回 eNo（注销生效）")
+    check(r.status == ResStatus.Failed, "S3: 注销后新 CALL 返回 Failed（注销生效）")
 
     # ========================================================================
     # S4: 并发内省 x 变更（快照一致性）
@@ -273,7 +273,7 @@ def main():
         # 内省线程：轮询 INFO_ALL 并记录快照（解包 FuncInfoList 取列表长度）
         for _ in range(k_introspect_rounds):
             resp = fn_pool().all()
-            if resp.status == ResStatus.eOk and isinstance(resp.data, list):
+            if resp.status == ResStatus.Succeeded and isinstance(resp.data, list):
                 snapshots.append(len(resp.data))
             time.sleep(0.0002)
 
@@ -315,26 +315,26 @@ def main():
         # 2 线程：反复注册/更新同名（最大互斥争用）
         for _ in range(k_rounds):
             resp = fn_pool().fn_name("c5_probe").fn(s5_probe_func).install()
-            if resp == ResStatus.eOk:
+            if resp == ResStatus.Succeeded:
                 s5_reg_ok.append(1)
 
     def s5_caller():
-        # 2 线程：CALL 同名（可能 eOk 或 eNo 取决于 unregister 时序）
+        # 2 线程：CALL 同名（可能 Succeeded 或 Failed 取决于 unregister 时序）
         for _ in range(k_rounds):
             resp = fn_pool().fn_name("c5_probe").call()
             s5_caller_total.append(1)
-            if resp.status == ResStatus.eOk:
+            if resp.status == ResStatus.Succeeded:
                 s5_caller_ok.append(1)
-            elif resp.status == ResStatus.eNo:
+            elif resp.status == ResStatus.Failed:
                 s5_caller_no.append(1)
 
     def unregisterer():
         # 1 线程：反复注销同名
         for _ in range(k_rounds):
             resp = fn_pool().fn_name("c5_probe").uninstall()
-            if resp == ResStatus.eOk:
+            if resp == ResStatus.Succeeded:
                 s5_unreg_ok.append(1)
-            elif resp == ResStatus.eNo:
+            elif resp == ResStatus.Failed:
                 s5_unreg_no.append(1)
             # 短暂让步让 registerer 有机会重新注册
             time.sleep(0.00005)
@@ -343,7 +343,7 @@ def main():
         # 1 线程：INFO_NAMES 轮询
         for _ in range(k_rounds):
             resp = fn_pool().list()
-            if resp.status == ResStatus.eOk:
+            if resp.status == ResStatus.Succeeded:
                 s5_introspect.append(1)
             time.sleep(0.0001)
 

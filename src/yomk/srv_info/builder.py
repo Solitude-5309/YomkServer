@@ -50,10 +50,10 @@ class SrvInfoBuilder:
         返回全部已注册服务名（裸 list）；服务器已销毁返回 No，类型不符返回 No。
         """
         res = _facade.api_request(SRV_SERVICES, None)
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, StringArray)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 
@@ -63,10 +63,10 @@ class SrvInfoBuilder:
         返回累积服务的函数清单（裸 list）；服务不存在返回空表，类型不符返回 No。
         """
         res = _facade.api_request(SRV_FUNCTIONS, String(self._srv_name))
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, FuncInfoList)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 
@@ -83,10 +83,10 @@ class SrvInfoBuilder:
         返回全部服务及其函数的内省快照（裸 list）；服务器已销毁返回 No，类型不符返回 No。
         """
         res = _facade.api_request(SRV_ALL, None)
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, ServerServiceInfoList)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 

@@ -63,8 +63,8 @@ class MyService(YomkService):
     def hello(self, msg):
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
-        return Response(ResStatus.eOk, f"hello {r.msg.value}")
+            return Response(ResStatus.Failed, r.error)
+        return Response(ResStatus.Succeeded, f"hello {r.msg.value}")
 
 # 2. 初始化框架（自动启动内置服务：Context / FunctionPool / EventLoop / Logger / ServerInfo）
 server().init()
@@ -103,9 +103,9 @@ server().shutdown()
 - **URL 寻址**：格式为 `"/服务名/函数名"`，如 `"/MyService/hello"`。
 - **返回值 `Response`**：
   - `status`：
-    - `eOk (0)`：调用成功。
-    - `eNo (1)`：目标服务或函数不存在、被拒绝或条件不满足。
-    - `eInvalid (-1)`：入参非法或服务器未初始化。
+    - `Succeeded (0)`：调用成功。
+    - `Failed (1)`：目标服务或函数不存在、被拒绝或条件不满足。
+    - `Invalid (-1)`：入参非法或服务器未初始化。
   - `msg`：状态描述文本。
   - `data`：可选的负载消息（任意 Python 对象）。
 - **同步调用**：
@@ -184,9 +184,9 @@ ctx().all()                              # 跨组聚合：组 → 键元信息�
 ctx().key("speed_ratio").group("robot_a").value(Float(1.0)).create()
 ```
 
-组名约定：组名经 `.group(g)` 分面指定，缺省 `"main"`；键所属组随 `ContextKeyInfo.group` 一并内省返回。空组名返回 `eInvalid` `"group name is empty"`；非 main 组首次寻址即自动创建，监控池每组自持（每组一个单线程池，随建组只增不减）。
+组名约定：组名经 `.group(g)` 分面指定，缺省 `"main"`；键所属组随 `ContextKeyInfo.group` 一并内省返回。空组名返回 `Invalid` `"group name is empty"`；非 main 组首次寻址即自动创建，监控池每组自持（每组一个单线程池，随建组只增不减）。
 
-内部结构：Context 功能承载在 `ContextGroup`（底层实例组，不继承 `YomkService`）上——键存储、checker/monitor 门控开关与单线程异步监控池均为每组自持，内省快照携带所属组名。`YomkContext` 服务持默认组成员 `m_main`（组名 "main"，成员直取免查找）与自定义组表 `m_customGroup`（dict + 读写锁），负责 14 个端点的装配与组路由：处理函数统一"解出组名 → `find_group` 定位 → 组实例委托"。`find_group` 三段式：空组名返回 `eInvalid "group name is empty"`；main 成员直取；非 main 读锁快查自定义组表、未命中写锁内惰性自动创建（组不支持销毁，只增不减，同名寻址复用同组）。
+内部结构：Context 功能承载在 `ContextGroup`（底层实例组，不继承 `YomkService`）上——键存储、checker/monitor 门控开关与单线程异步监控池均为每组自持，内省快照携带所属组名。`YomkContext` 服务持默认组成员 `m_main`（组名 "main"，成员直取免查找）与自定义组表 `m_customGroup`（dict + 读写锁），负责 14 个端点的装配与组路由：处理函数统一"解出组名 → `find_group` 定位 → 组实例委托"。`find_group` 三段式：空组名返回 `Invalid "group name is empty"`；main 成员直取；非 main 读锁快查自定义组表、未命中写锁内惰性自动创建（组不支持销毁，只增不减，同名寻址复用同组）。
 
 完整可运行演示见 `examples/ExampleYomkContext.py`（创建/读取/更新/销毁、checker 拒绝/接受、异步监控）。
 
@@ -226,7 +226,7 @@ event_loop().loop("TaskLoop").destroy()
 fn_pool().fn_name("calc").fn(func_v1).install()
 fn_pool().fn_name("greet").fn(greet).msg_name(String.TYPE_NAME).description("向指定的人问好").install()
 
-# 调用（未注册的名字返回 eNo；阻塞至函数执行完成；载荷任意对象）
+# 调用（未注册的名字返回 Failed；阻塞至函数执行完成；载荷任意对象）
 resp = fn_pool().fn_name("calc").msg(String("data")).call()
 
 # 单函数内省：命中 msg 恒 "ok"，data 为 FuncInfo 包（func_name/msg_name/description）
@@ -265,7 +265,7 @@ log().tag("biz").info("user login, id=", 7)   # 同族 warn/error/debug/trace/fa
 # 2. 级别开关两级主闸并联：console()/file() 空名 = 全局主闸，具名 = 逐器门控单个日志器，
 #    输出取两层 AND；控制台与文件两套主闸相互独立
 log_mgr().console().level(Log.eDebug).disable()      # 控制台主闸关 DEBUG
-log_mgr().console("biz").level(Log.eInfo).disable()  # 具名逐器关断：仅 biz 的 INFO 无输出（未命中 eNo 不惰性创建）
+log_mgr().console("biz").level(Log.eInfo).disable()  # 具名逐器关断：仅 biz 的 INFO 无输出（未命中 Failed 不惰性创建）
 resp = log_mgr().console().status()      # 查控制台主闸状态（LoggerState：六开关 + proxy_on）
 resp = log_mgr().file().status()         # 查文件主闸状态（逐器真值条目走 .get_info()/.all()）
 log_mgr().console("biz").level(Log.eInfo).enable()   # 具名恢复
@@ -275,12 +275,12 @@ log_mgr().file().level(Log.eDebug).disable()         # 文件主闸关 DEBUG（�
 log_mgr().console().proxy(lambda log: False).apply()               # 传 None 卸载，恢复默认输出
 log_mgr().file().proxy(lambda log: log.m_level != Log.eDebug).apply()  # 文件代理拦 DEBUG（False 不落盘）
 
-# 4. 位置前缀三开关（进程级，控制台与文件同时生效；默认仅行号 [N]，apply() 恒 eOk）
+# 4. 位置前缀三开关（进程级，控制台与文件同时生效；默认仅行号 [N]，apply() 恒 Succeeded）
 log_mgr().location().show_file(True).show_func(True).apply()
 
 # 5. 文件日志：创建日志器 → to_sink 写内存缓冲 → 显式落盘为 dir/name.log
 log_mgr().dir("./logs").file("app").create()
-log().to_sink("app").tag("biz").info("order=", 1)    # tag 可叠加；未知名 eNo 不惰性创建
+log().to_sink("app").tag("biz").info("order=", 1)    # tag 可叠加；未知名 Failed 不惰性创建
 log_mgr().file("app").flush()
 
 # 6. 删除日志器：同时清理 console/file 两表；未落盘缓冲自动落盘，磁盘 .log 保留
@@ -306,7 +306,7 @@ resp = srv_info().services()
 resp = srv_info().srv_name("/MotionService").functions()
 
 # 单函数元信息：命中返回结构化 FuncInfo 包（msg 恒 "ok"，
-# msg_name=期望消息类型名、description=函数说明）；不存在返回 eNo
+# msg_name=期望消息类型名、description=函数说明）；不存在返回 Failed
 resp = srv_info().fn_url("/MotionService/move").get_info()
 
 # 全量拓扑：结构化层级列表（每服务条目 service_name + funcs）

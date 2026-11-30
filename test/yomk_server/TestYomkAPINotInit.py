@@ -4,11 +4,11 @@ TestYomkAPINotInit.py —— YomkAPI 未初始化守卫全集测试
 覆盖内容：
 1. version() 免初始化可调用（不依赖单例，返回非空版本号）
 2. 未初始化守卫默认值：server().instance() 为 None、shutdown() 安全空转（幂等）
-3. request() 返回 eInvalid + 契约消息 "YomkServer is not initialized"；async_ 链静默
+3. request() 返回 Invalid + 契约消息 "YomkServer is not initialized"；async_ 链静默
    投递、回调不触发
 4. 服务管理守卫：srv().create()/srv_ptr().add()/srv_name().remove() 返回 -1
 5. 链式终结动作守卫抽样：统一守卫入口 _api_request 验证（ctx create/
-   fn_pool install/event_loop start 返回 eInvalid + 契约消息同根 +
+   fn_pool install/event_loop start 返回 Invalid + 契约消息同根 +
    ctx 类型化 get 特殊形态原样返回调用方默认值）
 6. Logger 域链式终结守卫全量 23 条：
    console/file 代理、六级发射（tag 形态）、create/flush/remove、
@@ -77,7 +77,7 @@ def main():
 
     print("===== 3. request()/async_() 未初始化守卫 =====")
     resp = server().url("/Any/func").request()
-    check(resp.status == ResStatus.eInvalid, "request 未初始化返回 eInvalid")
+    check(resp.status == ResStatus.Invalid, "request 未初始化返回 Invalid")
     check(resp.msg == "YomkServer is not initialized",
           f"request 未初始化契约消息: {resp.msg}")
 
@@ -93,13 +93,13 @@ def main():
 
     print("===== 5. 模块便捷 API 守卫抽样（统一守卫入口验证） =====")
     resp = ctx().key("guard_key").value(None).create()
-    check(resp == ResStatus.eInvalid, "context_create 未初始化返回 eInvalid")
+    check(resp == ResStatus.Invalid, "context_create 未初始化返回 Invalid")
     resp = fn_pool().fn_name("guard_func").fn(None).install()
-    check(resp == ResStatus.eInvalid,
-          "function_pool_register 未初始化返回 eInvalid")
+    check(resp == ResStatus.Invalid,
+          "function_pool_register 未初始化返回 Invalid")
     resp = event_loop().loop("/guard_loop").start()
-    check(resp == ResStatus.eInvalid,
-          "event_loop_start 未初始化返回 eInvalid")
+    check(resp == ResStatus.Invalid,
+          "event_loop_start 未初始化返回 Invalid")
     # 写路径链式终结收敛为 ResStatus（无 msg）；契约消息同根改由读路径 Response 承载
     check(event_loop().list().msg == "YomkServer is not initialized",
           "模块 API 守卫契约消息同根（读路径 event_loop_info_loops）")
@@ -110,56 +110,56 @@ def main():
 
     print("===== 6. LOG 模块便捷 API 守卫全量（Logger 模块轮 P1 收口 23 条） =====")
     # Logger 23 条顺序（同第 5 节排布口径）
-    check(log_mgr().console().proxy(None).apply() == ResStatus.eInvalid,
-          "set_console_log_proxy 未初始化返回 eInvalid")
+    check(log_mgr().console().proxy(None).apply() == ResStatus.Invalid,
+          "set_console_log_proxy 未初始化返回 Invalid")
     resp = log().tag("tag").info("hello")
-    check(resp == ResStatus.eInvalid,
-          "console_log_info_tag 未初始化返回 eInvalid")
+    check(resp == ResStatus.Invalid,
+          "console_log_info_tag 未初始化返回 Invalid")
     # 写路径链式终结收敛为 ResStatus（无 msg）；契约消息同根改由读路径 Response 承载
     check(log_mgr().all().msg == "YomkServer is not initialized",
           "模块 API 守卫契约消息同根（读路径 logger_info_all）")
-    check(log().tag("tag").warn("hello") == ResStatus.eInvalid,
-          "console_log_warn_tag 未初始化返回 eInvalid")
-    check(log().tag("tag").error("hello") == ResStatus.eInvalid,
-          "console_log_error_tag 未初始化返回 eInvalid")
-    check(log().tag("tag").debug("hello") == ResStatus.eInvalid,
-          "console_log_debug_tag 未初始化返回 eInvalid")
-    check(log_mgr().dir("/tmp").file("guard.log").create() == ResStatus.eInvalid,
-          "file_log_create 未初始化返回 eInvalid")
-    check(log_mgr().file("guard.log").flush() == ResStatus.eInvalid,
-          "file_log_write 未初始化返回 eInvalid")
-    check(log().to_sink("guard.log").tag("tag").info("hello") == ResStatus.eInvalid,
-          "file_log_info_tag 未初始化返回 eInvalid")
-    check(log().to_sink("guard.log").tag("tag").warn("hello") == ResStatus.eInvalid,
-          "file_log_warn_tag 未初始化返回 eInvalid")
-    check(log().to_sink("guard.log").tag("tag").error("hello") == ResStatus.eInvalid,
-          "file_log_error_tag 未初始化返回 eInvalid")
-    check(log().to_sink("guard.log").tag("tag").debug("hello") == ResStatus.eInvalid,
-          "file_log_debug_tag 未初始化返回 eInvalid")
-    check(log_mgr().console().level(Log.eInfo).disable() == ResStatus.eInvalid,
-          "off_console_log_info 未初始化返回 eInvalid")
-    check(log_mgr().console().level(Log.eWarn).disable() == ResStatus.eInvalid,
-          "off_console_log_warn 未初始化返回 eInvalid")
-    check(log_mgr().console().level(Log.eError).disable() == ResStatus.eInvalid,
-          "off_console_log_error 未初始化返回 eInvalid")
-    check(log_mgr().console().level(Log.eDebug).disable() == ResStatus.eInvalid,
-          "off_console_log_debug 未初始化返回 eInvalid")
-    check(log_mgr().console().level(Log.eInfo).enable() == ResStatus.eInvalid,
-          "on_console_log_info 未初始化返回 eInvalid")
-    check(log_mgr().console().level(Log.eWarn).enable() == ResStatus.eInvalid,
-          "on_console_log_warn 未初始化返回 eInvalid")
-    check(log_mgr().console().level(Log.eError).enable() == ResStatus.eInvalid,
-          "on_console_log_error 未初始化返回 eInvalid")
-    check(log_mgr().console().level(Log.eDebug).enable() == ResStatus.eInvalid,
-          "on_console_log_debug 未初始化返回 eInvalid")
-    check(log_mgr().console().list().status == ResStatus.eInvalid,
-          "logger_info_loggers 未初始化返回 eInvalid")
-    check(log_mgr().console("guard_logger").get_info().status == ResStatus.eInvalid,
-          "logger_info_logger 未初始化返回 eInvalid")
-    check(log_mgr().all().status == ResStatus.eInvalid,
-          "logger_info_all 未初始化返回 eInvalid")
-    check(log_mgr().file("guard_logger").remove() == ResStatus.eInvalid,
-          "file_log_delete 未初始化返回 eInvalid")
+    check(log().tag("tag").warn("hello") == ResStatus.Invalid,
+          "console_log_warn_tag 未初始化返回 Invalid")
+    check(log().tag("tag").error("hello") == ResStatus.Invalid,
+          "console_log_error_tag 未初始化返回 Invalid")
+    check(log().tag("tag").debug("hello") == ResStatus.Invalid,
+          "console_log_debug_tag 未初始化返回 Invalid")
+    check(log_mgr().dir("/tmp").file("guard.log").create() == ResStatus.Invalid,
+          "file_log_create 未初始化返回 Invalid")
+    check(log_mgr().file("guard.log").flush() == ResStatus.Invalid,
+          "file_log_write 未初始化返回 Invalid")
+    check(log().to_sink("guard.log").tag("tag").info("hello") == ResStatus.Invalid,
+          "file_log_info_tag 未初始化返回 Invalid")
+    check(log().to_sink("guard.log").tag("tag").warn("hello") == ResStatus.Invalid,
+          "file_log_warn_tag 未初始化返回 Invalid")
+    check(log().to_sink("guard.log").tag("tag").error("hello") == ResStatus.Invalid,
+          "file_log_error_tag 未初始化返回 Invalid")
+    check(log().to_sink("guard.log").tag("tag").debug("hello") == ResStatus.Invalid,
+          "file_log_debug_tag 未初始化返回 Invalid")
+    check(log_mgr().console().level(Log.eInfo).disable() == ResStatus.Invalid,
+          "off_console_log_info 未初始化返回 Invalid")
+    check(log_mgr().console().level(Log.eWarn).disable() == ResStatus.Invalid,
+          "off_console_log_warn 未初始化返回 Invalid")
+    check(log_mgr().console().level(Log.eError).disable() == ResStatus.Invalid,
+          "off_console_log_error 未初始化返回 Invalid")
+    check(log_mgr().console().level(Log.eDebug).disable() == ResStatus.Invalid,
+          "off_console_log_debug 未初始化返回 Invalid")
+    check(log_mgr().console().level(Log.eInfo).enable() == ResStatus.Invalid,
+          "on_console_log_info 未初始化返回 Invalid")
+    check(log_mgr().console().level(Log.eWarn).enable() == ResStatus.Invalid,
+          "on_console_log_warn 未初始化返回 Invalid")
+    check(log_mgr().console().level(Log.eError).enable() == ResStatus.Invalid,
+          "on_console_log_error 未初始化返回 Invalid")
+    check(log_mgr().console().level(Log.eDebug).enable() == ResStatus.Invalid,
+          "on_console_log_debug 未初始化返回 Invalid")
+    check(log_mgr().console().list().status == ResStatus.Invalid,
+          "logger_info_loggers 未初始化返回 Invalid")
+    check(log_mgr().console("guard_logger").get_info().status == ResStatus.Invalid,
+          "logger_info_logger 未初始化返回 Invalid")
+    check(log_mgr().all().status == ResStatus.Invalid,
+          "logger_info_all 未初始化返回 Invalid")
+    check(log_mgr().file("guard_logger").remove() == ResStatus.Invalid,
+          "file_log_delete 未初始化返回 Invalid")
 
     print(("ALL PASSED" if g_failed == 0 else "SOME FAILED") +
           f" ({g_failed} failed)")

@@ -9,12 +9,12 @@ TestYomkService.py —— YomkService 命名/函数注册/调用白盒单元测�
    三参元数据（msg_name）、四参函数说明（description）、两参覆盖清除残留信息、
    三参/四参覆盖恢复
 5. func_infos 内省
-6. invoke：命中（自身响应 + msg 透传回显）、非法名/未安装返回 eNo 契约消息
+6. invoke：命中（自身响应 + msg 透传回显）、非法名/未安装返回 Failed 契约消息
 7. 空服务器守卫：YomkService(None) 构造后不崩溃 + request/async_request 契约
 
 语言机制说明（非功能缺口）：
 - deleted/markDeleted 弱绑定判活不适用：python 功能函数为直接引用，无弱绑定包装层
-- python 消息包一律 YomkMsg 派生并经 unpack 解包，"判假返回 eNo" 的守卫
+- python 消息包一律 YomkMsg 派生并经 unpack 解包，"判假返回 Failed" 的守卫
   由测试函数内显式判断承载（失败文案取 r.error："msg is not <DemoPkg TYPE_NAME>, got 'null'"）
 - 空服务器守卫形态：python 无转发层，set_name/install_func/func_infos/invoke 直接作用于本地
   字段/表，仅 request/async_request 保留 server 判空契约。
@@ -78,26 +78,26 @@ class DemoService(YomkService):
         return 0
 
     def echo(self, msg):
-        # DemoPkg 解包回显：判假（含空包）时函数内守卫返回 eNo，文案取 r.error
+        # DemoPkg 解包回显：判假（含空包）时函数内守卫返回 Failed，文案取 r.error
         r = unpack(msg, DemoPkg)
         if not r:
-            return Response(ResStatus.eNo, r.error)
-        return Response(ResStatus.eOk, "echo:" + r.msg.d)
+            return Response(ResStatus.Failed, r.error)
+        return Response(ResStatus.Succeeded, "echo:" + r.msg.d)
 
     def plain(self, msg):
-        return Response(ResStatus.eOk, "plain")
+        return Response(ResStatus.Succeeded, "plain")
 
     def reinstall(self, msg):
-        return Response(ResStatus.eOk, "reinstall")
+        return Response(ResStatus.Succeeded, "reinstall")
 
     def restore(self, msg):
-        return Response(ResStatus.eOk, "restore")
+        return Response(ResStatus.Succeeded, "restore")
 
     def desc(self, msg):
-        return Response(ResStatus.eOk, "desc")
+        return Response(ResStatus.Succeeded, "desc")
 
     def desc0(self, msg):
-        return Response(ResStatus.eOk, "desc0")
+        return Response(ResStatus.Succeeded, "desc0")
 
 class NullSrv(YomkService):
     """空服务器服务：以 None 构造，验证空守卫分支（不注册）"""
@@ -131,11 +131,11 @@ def test_add_service_with_name():
 def test_install_func(demo):
     # 正常路径：运行时追加安装合法名
     demo.install_func(
-        "/manual", lambda msg: Response(ResStatus.eOk, "manual"))
+        "/manual", lambda msg: Response(ResStatus.Succeeded, "manual"))
 
     # 非法名：空串与无 / 开头均被拒
-    demo.install_func("", lambda msg: Response(ResStatus.eOk, ""))
-    demo.install_func("no_slash", lambda msg: Response(ResStatus.eOk, ""))
+    demo.install_func("", lambda msg: Response(ResStatus.Succeeded, ""))
+    demo.install_func("no_slash", lambda msg: Response(ResStatus.Succeeded, ""))
 
     # 空函数对象：安装被拒
     demo.install_func("/null_func", None)
@@ -143,7 +143,7 @@ def test_install_func(demo):
     # C-5 已采纳：重复安装即覆盖既有注册，级别 WARN（默认门控下可见）
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        demo.install_func("/manual", lambda msg: Response(ResStatus.eOk, "manual"))
+        demo.install_func("/manual", lambda msg: Response(ResStatus.Succeeded, "manual"))
     check("function '/manual' already exists, replace with current function"
           in buf.getvalue(), "重复安装记 WARN（C-5）")
 
@@ -191,37 +191,37 @@ def test_install_func(demo):
 def test_invoke(demo):
     # 命中：返回函数自身响应
     resp = demo.invoke("/plain", None)
-    check(resp.status == ResStatus.eOk and resp.msg == "plain",
+    check(resp.status == ResStatus.Succeeded and resp.msg == "plain",
           "invoke 命中，返回函数自身响应")
 
     # 命中：msg 透传与回显（数据往返）
     resp = demo.invoke("/echo", DemoPkg("hi"))
-    check(resp.status == ResStatus.eOk and resp.msg == "echo:hi",
+    check(resp.status == ResStatus.Succeeded and resp.msg == "echo:hi",
           "invoke 命中，msg 透传回显正确")
 
-    # 命中：msg 为空，函数内解包守卫返回 eNo（文案由 unpack 生成）
+    # 命中：msg 为空，函数内解包守卫返回 Failed（文案由 unpack 生成）
     resp = demo.invoke("/echo", None)
-    check(resp.status == ResStatus.eNo
+    check(resp.status == ResStatus.Failed
           and resp.msg == "msg is not " + DemoPkg.TYPE_NAME + ", got 'null'",
-          "invoke 命中但 msg 为空，函数解包守卫返回 eNo")
+          "invoke 命中但 msg 为空，函数解包守卫返回 Failed")
 
-    # 异常路径：空名/无 / 开头返回 eNo + parse error 契约消息
+    # 异常路径：空名/无 / 开头返回 Failed + parse error 契约消息
     resp = demo.invoke("", None)
-    check(resp.status == ResStatus.eNo and "parse error" in resp.msg,
-          "invoke 空函数名返回 eNo 且 msg 含 parse error")
+    check(resp.status == ResStatus.Failed and "parse error" in resp.msg,
+          "invoke 空函数名返回 Failed 且 msg 含 parse error")
     resp = demo.invoke("no_slash", None)
-    check(resp.status == ResStatus.eNo and "parse error" in resp.msg,
-          "invoke 无 / 开头函数名返回 eNo 且 msg 含 parse error")
+    check(resp.status == ResStatus.Failed and "parse error" in resp.msg,
+          "invoke 无 / 开头函数名返回 Failed 且 msg 含 parse error")
 
-    # 异常路径：未安装函数返回 eNo + not found 契约消息
+    # 异常路径：未安装函数返回 Failed + not found 契约消息
     resp = demo.invoke("/not_exist", None)
-    check(resp.status == ResStatus.eNo and "not found" in resp.msg,
-          "invoke 未安装函数返回 eNo 且 msg 含 not found")
+    check(resp.status == ResStatus.Failed and "not found" in resp.msg,
+          "invoke 未安装函数返回 Failed 且 msg 含 not found")
 
     # 空函数被拒后按未安装处理
     resp = demo.invoke("/null_func", None)
-    check(resp.status == ResStatus.eNo and "not found" in resp.msg,
-          "invoke 被拒安装的空函数按未安装返回 eNo")
+    check(resp.status == ResStatus.Failed and "not found" in resp.msg,
+          "invoke 被拒安装的空函数按未安装返回 Failed")
 
 # 6. 空服务器守卫（python 现状文档化，见文件头差异说明）
 def test_null_server_guards():
@@ -238,11 +238,11 @@ def test_null_server_guards():
     check(ret is None, "空 server 下 async_request 静默返回 None")
 
     resp = srv.request("/SomeService/func")
-    check(resp.status == ResStatus.eNo and resp.msg == "service is null",
-          "空 server 下 request 返回 eNo + service is null")
+    check(resp.status == ResStatus.Failed and resp.msg == "service is null",
+          "空 server 下 request 返回 Failed + service is null")
 
     resp = srv.invoke("/x", None)
-    check(resp.status == ResStatus.eInvalid,
+    check(resp.status == ResStatus.Invalid,
           "空 server 下 invoke 执行本地函数返回其响应（现状文档化）")
 
 def main():

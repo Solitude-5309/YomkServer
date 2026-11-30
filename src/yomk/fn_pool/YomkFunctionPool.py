@@ -41,12 +41,12 @@ class YomkFunctionPool(YomkService):
         # 使下方运行时守卫失效（pyi 同理标注 Any）
         r = unpack(function, Function)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
 
         # 合一校验：空名或空函数体均视为参数无效；
-        # eNo 为 not-found/业务拒绝框架惯例，eInvalid 仅用于参数无效
+        # Failed 为 not-found/业务拒绝框架惯例，Invalid 仅用于参数无效
         if not r.msg.name or not r.msg.func:
-            return Response(ResStatus.eInvalid, "funcName or func is empty")
+            return Response(ResStatus.Invalid, "funcName or func is empty")
 
         with self.m_functionsMutex.gen_wlock():
             if r.msg.name in self.m_functions:
@@ -57,46 +57,46 @@ class YomkFunctionPool(YomkService):
                        "' already exists, hot-swap to current function")
                 diag_warn(msg)
                 self.m_functions[r.msg.name] = r.msg
-                return Response(ResStatus.eOk, msg)
+                return Response(ResStatus.Succeeded, msg)
             self.m_functions[r.msg.name] = r.msg
 
-        return Response(ResStatus.eOk, "register function success")
+        return Response(ResStatus.Succeeded, "register function success")
 
     def unRegisterFunction(self, func_name):
-        # 注销已注册函数：参数无效 eInvalid、
-        # 未注册 eNo（not-found 框架惯例；eInvalid 仅用于参数无效）
+        # 注销已注册函数：参数无效 Invalid、
+        # 未注册 Failed（not-found 框架惯例；Invalid 仅用于参数无效）
         r = unpack(func_name, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         func_name = r.msg.value
         if not func_name:
-            return Response(ResStatus.eInvalid, "funcName is empty")
+            return Response(ResStatus.Invalid, "funcName is empty")
 
         with self.m_functionsMutex.gen_wlock():
             if func_name not in self.m_functions:
                 # 名字有效但未注册:ResStatus::Failed(与 funcInfo/Context/EventLoop 的
                 # not-found 惯例一致;ResStatus::Invalid 仅用于参数无效)
                 return Response(
-                    ResStatus.eNo,
+                    ResStatus.Failed,
                     "function '" + func_name + "' is not registered")
             del self.m_functions[func_name]
 
-        return Response(ResStatus.eOk, "unregister function success")
+        return Response(ResStatus.Succeeded, "unregister function success")
 
     def callFunction(self, call_func):
         r = unpack(call_func, CallFunction)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
 
         if not r.msg.name:
-            return Response(ResStatus.eInvalid, "funcName is empty")
+            return Response(ResStatus.Invalid, "funcName is empty")
 
         with self.m_functionsMutex.gen_rlock():
             entry = self.m_functions.get(r.msg.name)
             if entry is None:
                 # 未注册同 unregister:ResStatus::Failed(not-found 框架惯例)
                 return Response(
-                    ResStatus.eNo,
+                    ResStatus.Failed,
                     "function '" + r.msg.name + "' is not registered")
             func = entry.func
 
@@ -106,27 +106,27 @@ class YomkFunctionPool(YomkService):
         # 内省：列出全部注册函数名（读锁内排序，:map 字典序）
         with self.m_functionsMutex.gen_rlock():
             names = sorted(self.m_functions)
-        return Response(ResStatus.eOk, "ok", StringArray(names))
+        return Response(ResStatus.Succeeded, "ok", StringArray(names))
 
     def funcInfo(self, func_name):
         # 内省：单个函数元信息查询，命中返回结构化 FuncInfo 包（msg 恒 "ok"，数据走 data）
         r = unpack(func_name, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         func_name = r.msg.value
         if not func_name:
-            return Response(ResStatus.eInvalid, "funcName is empty")
+            return Response(ResStatus.Invalid, "funcName is empty")
 
         with self.m_functionsMutex.gen_rlock():
             entry = self.m_functions.get(func_name)
             if entry is None:
                 return Response(
-                    ResStatus.eNo,
+                    ResStatus.Failed,
                     "function '" + func_name + "' is not registered")
             # 命中：结构化包恒挂，明确字段承载全部返回数据（msg 恒 "ok"，数据走 data）
             info = FuncInfo(func_name, entry.msg_name, entry.description)
 
-        return Response(ResStatus.eOk, "ok", info)
+        return Response(ResStatus.Succeeded, "ok", info)
 
     def listAll(self, msg):
         # 内省：全量函数元信息，读锁内构造结构化快照列表
@@ -134,4 +134,4 @@ class YomkFunctionPool(YomkService):
         with self.m_functionsMutex.gen_rlock():
             infos = [FuncInfo(name, entry.msg_name, entry.description)
                      for name, entry in sorted(self.m_functions.items())]
-        return Response(ResStatus.eOk, "ok", FuncInfoList(infos))
+        return Response(ResStatus.Succeeded, "ok", FuncInfoList(infos))

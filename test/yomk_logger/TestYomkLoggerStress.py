@@ -92,14 +92,14 @@ def make_name(prefix, index):
 
 def unpack_lines(resp):
     # 解包 LOGGERS 的 list[str]；失败返回空列表
-    if resp.status != ResStatus.eOk or not resp.data:
+    if resp.status != ResStatus.Succeeded or not resp.data:
         return []
     return list(resp.data)
 
 def is_legal_status(resp):
     # 兼容两形态：读路径 Response 取 .status；写路径链式收敛为 ResStatus 本体
     status = resp.status if hasattr(resp, "status") else resp
-    return status in (ResStatus.eInvalid, ResStatus.eOk, ResStatus.eNo)
+    return status in (ResStatus.Invalid, ResStatus.Succeeded, ResStatus.Failed)
 
 def check_time_format(line):
     # 时间戳格式精确校验：行首 25 字符须为 "[dddd-dd-dd dd:dd:dd.ddd]"
@@ -154,7 +154,7 @@ def first_console_state(data):
     return None
 
 def measure_introspection(rounds, use_all):
-    # 对内省端点做 rounds 次调用，返回延迟分布；非 eOk 计入 bad
+    # 对内省端点做 rounds 次调用，返回延迟分布；非 Succeeded 计入 bad
     count = 0
     total_ms = 0.0
     min_ms = 0.0
@@ -167,7 +167,7 @@ def measure_introspection(rounds, use_all):
         resp = (log_mgr().all() if use_all
                 else log_mgr().console().list())
         ms = (time.perf_counter() - t0) * 1000.0
-        if resp.status != ResStatus.eOk:
+        if resp.status != ResStatus.Succeeded:
             bad += 1
             continue
         # use_all（list[LoggerInfo]）与 LOGGERS（list[str]）data 均为清单，条数口径一致
@@ -327,7 +327,7 @@ def main():
         with contextlib.redirect_stdout(io.StringIO()):
             t0 = time.perf_counter()
             for i in range(created_a, cp):
-                if log().tag(tags[i]).info("lg4s1a_marker") == ResStatus.eOk:
+                if log().tag(tags[i]).info("lg4s1a_marker") == ResStatus.Succeeded:
                     ok_a += 1
             elapsed_a += (time.perf_counter() - t0) * 1000.0
         created_a = cp
@@ -341,10 +341,10 @@ def main():
               f"(min {stat_all[1]:.3f} / max {stat_all[3]:.3f} over {stat_all[0]} calls, "
               f"lines {lines_all})")
         check(bad_all == 0 and lines_all == entries,
-              f"S1A: 扫描点 entries={entries} 内省 eOk + 清单条数守恒")
+              f"S1A: 扫描点 entries={entries} 内省 Succeeded + 清单条数守恒")
 
     record_baseline("S1A_console_create_unique_tag", n, elapsed_a)
-    check(ok_a == n, f"S1A: 唯一 tag 写入 eOk 守恒 {ok_a}/{n}")
+    check(ok_a == n, f"S1A: 唯一 tag 写入 Succeeded 守恒 {ok_a}/{n}")
 
     console_entries = len(unpack_lines(log_mgr().console().list()))
     check(console_entries == n + 1,
@@ -378,15 +378,15 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for i in range(n):
-            if log().tag(tags[i]).info("lg4s1b_marker") == ResStatus.eOk:
+            if log().tag(tags[i]).info("lg4s1b_marker") == ResStatus.Succeeded:
                 ok_b += 1
         elapsed_b = (time.perf_counter() - t0) * 1000.0
     record_baseline("S1B_console_write_hit", n, elapsed_b)
-    check(ok_b == n, f"S1B: 命中写 eOk 守恒 {ok_b}/{n}")
+    check(ok_b == n, f"S1B: 命中写 Succeeded 守恒 {ok_b}/{n}")
 
-    # ---- Phase C：级别 OFF 短路（开关关断后仍 eOk，但不产生输出）----
+    # ---- Phase C：级别 OFF 短路（开关关断后仍 Succeeded，但不产生输出）----
     check(log_mgr().console().level(Log.eInfo).disable() ==
-          ResStatus.eOk, "S1C: OFF info 返回 eOk")
+          ResStatus.Succeeded, "S1C: OFF info 返回 Succeeded")
     probe = min(100, n)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -400,13 +400,13 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for i in range(n):
-            if log().tag(tags[i]).info("lg4s1c_marker") == ResStatus.eOk:
+            if log().tag(tags[i]).info("lg4s1c_marker") == ResStatus.Succeeded:
                 ok_c += 1
         elapsed_c = (time.perf_counter() - t0) * 1000.0
     record_baseline("S1C_console_level_off_shortcut", n, elapsed_c)
-    check(ok_c == n, f"S1C: 级别 OFF 短路仍 eOk 守恒 {ok_c}/{n}")
+    check(ok_c == n, f"S1C: 级别 OFF 短路仍 Succeeded 守恒 {ok_c}/{n}")
     check(log_mgr().console().level(Log.eInfo).enable() ==
-          ResStatus.eOk, "S1C: 恢复 ON info 返回 eOk")
+          ResStatus.Succeeded, "S1C: 恢复 ON info 返回 Succeeded")
 
     # ---- Phase D：proxy 短路（置于 console 末相：本测试安装后不卸载，靠恒穿透
     # 避免影响后续 Section；卸载语义由 Lifecycle S3 覆盖）----
@@ -417,18 +417,18 @@ def main():
         proxy_hits.append(1)
         return proxy_state["through"]
 
-    check(log_mgr().console().proxy(lg4_proxy).apply() == ResStatus.eOk,
-          "S1D: 安装计数 proxy 返回 eOk")
+    check(log_mgr().console().proxy(lg4_proxy).apply() == ResStatus.Succeeded,
+          "S1D: 安装计数 proxy 返回 Succeeded")
     del proxy_hits[:]
     ok_d = 0
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for i in range(n):
-            if log().tag(tags[i]).info("lg4s1d_marker") == ResStatus.eOk:
+            if log().tag(tags[i]).info("lg4s1d_marker") == ResStatus.Succeeded:
                 ok_d += 1
         elapsed_d = (time.perf_counter() - t0) * 1000.0
     record_baseline("S1D_console_proxy_shortcut", n, elapsed_d)
-    check(ok_d == n, f"S1D: proxy 短路仍 eOk 守恒 {ok_d}/{n}")
+    check(ok_d == n, f"S1D: proxy 短路仍 Succeeded 守恒 {ok_d}/{n}")
     check(len(proxy_hits) == n, f"S1D: proxy 命中守恒 {len(proxy_hits)}/{n}")
     # 恢复穿透态：此后 console 日志仍会真实输出（后续 Section 不校验其内容）
     proxy_state["through"] = True
@@ -444,11 +444,11 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for i in range(n):
-            if log().tag(hot_tag).info("lg4s1e_marker") == ResStatus.eOk:
+            if log().tag(hot_tag).info("lg4s1e_marker") == ResStatus.Succeeded:
                 ok_e += 1
         elapsed_e = (time.perf_counter() - t0) * 1000.0
     record_baseline("S1E_console_hot_tag", n, elapsed_e)
-    check(ok_e == n, f"S1E: 热 tag 写 eOk 守恒 {ok_e}/{n}")
+    check(ok_e == n, f"S1E: 热 tag 写 Succeeded 守恒 {ok_e}/{n}")
 
     print("[BASELINE] S1_VmHWM:" + read_vm_hwm())
 
@@ -463,11 +463,11 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for i in range(n):
-            if log_mgr().dir(shard_dirs[i // k_shard_size]).file(make_name("lg4s2_fl_", i)).create() == ResStatus.eOk:
+            if log_mgr().dir(shard_dirs[i // k_shard_size]).file(make_name("lg4s2_fl_", i)).create() == ResStatus.Succeeded:
                 ok_a += 1
         elapsed_a = (time.perf_counter() - t0) * 1000.0
     record_baseline("S2A_file_create_sharded", n, elapsed_a)
-    check(ok_a == n, f"S2A: 分片创建 eOk 守恒 {ok_a}/{n}")
+    check(ok_a == n, f"S2A: 分片创建 Succeeded 守恒 {ok_a}/{n}")
 
     # ---- Phase B：单目录对照相（M 个 logger 全在同一目录）----
     # 与 Phase A 的每条均摊耗时对比，暴露单目录 inode 膨胀 / makedirs 退化
@@ -475,11 +475,11 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for i in range(m):
-            if log_mgr().dir(s2_single).file(make_name("lg4s2_single_", i)).create() == ResStatus.eOk:
+            if log_mgr().dir(s2_single).file(make_name("lg4s2_single_", i)).create() == ResStatus.Succeeded:
                 ok_b += 1
         elapsed_b = (time.perf_counter() - t0) * 1000.0
     record_baseline("S2B_file_create_singledir", m, elapsed_b)
-    check(ok_b == m, f"S2B: 单目录创建 eOk 守恒 {ok_b}/{m}")
+    check(ok_b == m, f"S2B: 单目录创建 Succeeded 守恒 {ok_b}/{m}")
     print(f"[BASELINE] S2_per_create_us: sharded {elapsed_a * 1000.0 / n:.1f} us vs singledir "
           f"{elapsed_b * 1000.0 / m:.1f} us ({shard_count} shards vs 1 dir)")
 
@@ -511,11 +511,11 @@ def main():
         t0 = time.perf_counter()
         for r_ in range(lines_per_sink):
             for sink in sinks:
-                if log().to_sink(sink).tag("lg4s3a").info("line_" + str(r_)) == ResStatus.eOk:
+                if log().to_sink(sink).tag("lg4s3a").info("line_" + str(r_)) == ResStatus.Succeeded:
                     ok_a += 1
         elapsed_a = (time.perf_counter() - t0) * 1000.0
     record_baseline("S3A_file_buffer_write", total_lines, elapsed_a)
-    check(ok_a == total_lines, f"S3A: 缓冲写 eOk 守恒 {ok_a}/{total_lines}")
+    check(ok_a == total_lines, f"S3A: 缓冲写 Succeeded 守恒 {ok_a}/{total_lines}")
     open_ok, before_lines = count_file_lines(
         os.path.join(sink_dir, sinks[0] + ".log"))
     check(open_ok and before_lines == 0, "S3A: 未 flush 前 sink0 磁盘文件仍 0 行（缓冲语义）")
@@ -524,25 +524,25 @@ def main():
     s3_dir = os.path.join(tmp_dir, "s3")
     os.makedirs(s3_dir, exist_ok=True)
     big_name = "lg4s3_big"
-    check(log_mgr().dir(s3_dir).file(big_name).create() == ResStatus.eOk,
-          "S3B: 大缓冲 logger 创建 eOk")
+    check(log_mgr().dir(s3_dir).file(big_name).create() == ResStatus.Succeeded,
+          "S3B: 大缓冲 logger 创建 Succeeded")
     big_path = os.path.join(s3_dir, big_name + ".log")
     big_lines = 2 * n
     ok_b = 0
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for i in range(big_lines):
-            if log().to_sink(big_name).tag("lg4s3b").info("line_" + str(i)) == ResStatus.eOk:
+            if log().to_sink(big_name).tag("lg4s3b").info("line_" + str(i)) == ResStatus.Succeeded:
                 ok_b += 1
         elapsed_b = (time.perf_counter() - t0) * 1000.0
     record_baseline("S3B_file_buffer_fill_big", big_lines, elapsed_b)
-    check(ok_b == big_lines, f"S3B: 大缓冲填充 eOk 守恒 {ok_b}/{big_lines}")
+    check(ok_b == big_lines, f"S3B: 大缓冲填充 Succeeded 守恒 {ok_b}/{big_lines}")
 
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         flush_big = log_mgr().file(big_name).flush()
         elapsed_flush = (time.perf_counter() - t0) * 1000.0
-    check(flush_big == ResStatus.eOk, "S3B: 大缓冲一次落盘 eOk")
+    check(flush_big == ResStatus.Succeeded, "S3B: 大缓冲一次落盘 Succeeded")
     big_bytes = os.path.getsize(big_path)
     big_mb = big_bytes / (1024.0 * 1024.0)
     big_mb_per_sec = big_mb / \
@@ -558,11 +558,11 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for sink in sinks:
-            if log_mgr().file(sink).flush() == ResStatus.eOk:
+            if log_mgr().file(sink).flush() == ResStatus.Succeeded:
                 ok_c += 1
         elapsed_c = (time.perf_counter() - t0) * 1000.0
     record_baseline("S3C_file_flush_k_loggers", k, elapsed_c)
-    check(ok_c == k, f"S3C: K 个 logger flush eOk 守恒 {ok_c}/{k}")
+    check(ok_c == k, f"S3C: K 个 logger flush Succeeded 守恒 {ok_c}/{k}")
     sum_lines = 0
     bad_files = 0
     for sink in sinks:
@@ -575,17 +575,17 @@ def main():
     check(sum_lines == total_lines,
           f"S3C: K 个文件行数总和守恒 {sum_lines}/{total_lines}")
 
-    # ---- Phase D：空缓冲重复 flush（既有语义：文件不增长，writeFileLog 仍 eOk）----
+    # ---- Phase D：空缓冲重复 flush（既有语义：文件不增长，writeFileLog 仍 Succeeded）----
     size_before = os.path.getsize(big_path)
     ok_d = 0
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for _ in range(n):
-            if log_mgr().file(big_name).flush() == ResStatus.eOk:
+            if log_mgr().file(big_name).flush() == ResStatus.Succeeded:
                 ok_d += 1
         elapsed_d = (time.perf_counter() - t0) * 1000.0
     record_baseline("S3D_file_flush_empty_buffer", n, elapsed_d)
-    check(ok_d == n, f"S3D: 空缓冲重复 flush 仍 eOk 守恒 {ok_d}/{n}")
+    check(ok_d == n, f"S3D: 空缓冲重复 flush 仍 Succeeded 守恒 {ok_d}/{n}")
     size_after = os.path.getsize(big_path)
     check(size_after == size_before,
           f"S3D: 空缓冲 flush 文件不增长（{size_after} == {size_before}）")
@@ -609,11 +609,11 @@ def main():
     stat_l, bad_l, lines_l = measure_introspection(rounds, False)
     record_latency("S4A_loggers", stat_l)
     check(bad_l == 0 and lines_l == c,
-          f"S4A: LOGGERS eOk + console 行数守恒（{lines_l}/{c}）")
+          f"S4A: LOGGERS Succeeded + console 行数守恒（{lines_l}/{c}）")
     stat_a, bad_a, lines_a = measure_introspection(rounds, True)
     record_latency("S4A_all", stat_a)
     check(bad_a == 0 and lines_a == entries,
-          f"S4A: ALL eOk + 清单条数守恒（{lines_a}/{entries}）")
+          f"S4A: ALL Succeeded + 清单条数守恒（{lines_a}/{entries}）")
 
     # ---- Phase B：GLOBAL 主闸态精确 + ALL 条目逐器真值 + 清单段与 LOGGERS 分型逐行一致（两端点单锁快照）----
     gb = log_mgr().console().status().data
@@ -654,11 +654,11 @@ def main():
             typ = "console" if i % 2 == 0 else "file"
             info = (log_mgr().console(name).get_info() if typ == "console"
                     else log_mgr().file(name).get_info())
-            if info.status == ResStatus.eOk:
+            if info.status == ResStatus.Succeeded:
                 ok_probe += 1
         elapsed_probe = (time.perf_counter() - t0) * 1000.0
     record_baseline("S4C_logger_single_query", probes, elapsed_probe)
-    check(ok_probe == probes, f"S4C: 单查 eOk 守恒 {ok_probe}/{probes}")
+    check(ok_probe == probes, f"S4C: 单查 Succeeded 守恒 {ok_probe}/{probes}")
 
     # ---- Phase D：内省快照与 createFileLogger 独占锁相互阻塞量化 ----
     s4_solo = os.path.join(tmp_dir, "s4dsolo")
@@ -671,10 +671,10 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for i in range(d):
-            if log_mgr().dir(s4_solo).file(make_name("lg4s4d_solo_", i)).create() == ResStatus.eOk:
+            if log_mgr().dir(s4_solo).file(make_name("lg4s4d_solo_", i)).create() == ResStatus.Succeeded:
                 solo_ok += 1
         solo_ms = (time.perf_counter() - t0) * 1000.0
-    check(solo_ok == d, f"S4D: 对照相 create eOk 守恒 {solo_ok}/{d}")
+    check(solo_ok == d, f"S4D: 对照相 create Succeeded 守恒 {solo_ok}/{d}")
 
     s4d_stop = threading.Event()
     s4d_create_ok = []
@@ -687,7 +687,7 @@ def main():
         prev_lines = 0
         while not s4d_stop.is_set():
             resp = log_mgr().all()
-            if resp.status != ResStatus.eOk:
+            if resp.status != ResStatus.Succeeded:
                 s4d_snap_bad_status.append(1)
                 continue
             lines = len(resp.data) if resp.data else 0
@@ -709,7 +709,7 @@ def main():
         t0 = time.perf_counter()
         for i in range(d):
             c0 = time.perf_counter()
-            if log_mgr().dir(s4_conc).file(make_name("lg4s4d_fl_", i)).create() == ResStatus.eOk:
+            if log_mgr().dir(s4_conc).file(make_name("lg4s4d_fl_", i)).create() == ResStatus.Succeeded:
                 s4d_create_ok.append(1)
             s4d_create_ns.append((time.perf_counter() - c0) * 1e9)
         conc_ms = (time.perf_counter() - t0) * 1000.0
@@ -723,9 +723,9 @@ def main():
           f"under_introspection {conc_per_us:.1f} (ratio {ratio:.2f}, "
           f"snapshots {len(s4d_snap_count)}, wall {conc_ms:.1f} ms)")
     check(len(s4d_create_ok) == d,
-          f"S4D: 并发相 create eOk 守恒 {len(s4d_create_ok)}/{d}")
+          f"S4D: 并发相 create Succeeded 守恒 {len(s4d_create_ok)}/{d}")
     check(len(s4d_snap_bad_status) == 0,
-          f"S4D: 内省快照无非 eOk（异常 {len(s4d_snap_bad_status)} 次）")
+          f"S4D: 内省快照无非 Succeeded（异常 {len(s4d_snap_bad_status)} 次）")
     check(len(s4d_snap_count) > 0,
           f"S4D: 内省线程确实产生快照（{len(s4d_snap_count)} 次）")
     check(len(s4d_snap_non_mono) == 0,
@@ -757,39 +757,39 @@ def main():
                 name = "lg4s5_t" + str(t) + "_r" + str(r_)
 
                 rc = log().tag(name).info("lg4s5_console")
-                if rc == ResStatus.eOk:
+                if rc == ResStatus.Succeeded:
                     s5_console_ok.append(1)
                 elif not is_legal_status(rc):
                     s5_bad_status.append(1)
 
                 rf = log_mgr().dir(s5_dir).file(name).create()
-                if rf == ResStatus.eOk:
+                if rf == ResStatus.Succeeded:
                     s5_file_ok.append(1)
                 elif not is_legal_status(rf):
                     s5_bad_status.append(1)
 
                 rl = log().to_sink(name).tag("lg4s5").info("file_line")
-                if rl == ResStatus.eOk:
+                if rl == ResStatus.Succeeded:
                     s5_log_ok.append(1)
                 elif not is_legal_status(rl):
                     s5_bad_status.append(1)
 
                 if (r_ % introspect_every) == 0:
                     ri = log_mgr().all()
-                    if ri.status == ResStatus.eOk:
+                    if ri.status == ResStatus.Succeeded:
                         s5_introspect_ok.append(1)
                     elif not is_legal_status(ri):
                         s5_bad_status.append(1)
 
                 # 同名同时命中两表：单端点一次删除 console + file
                 rd = log_mgr().file(name).remove()
-                if rd == ResStatus.eOk:
+                if rd == ResStatus.Succeeded:
                     s5_delete_ok.append(1)
                 elif not is_legal_status(rd):
                     s5_bad_status.append(1)
 
                 rn = log_mgr().console(name).get_info()
-                if rn.status == ResStatus.eNo:
+                if rn.status == ResStatus.Failed:
                     s5_post_delete_no.append(1)
                 elif not is_legal_status(rn):
                     s5_bad_status.append(1)
@@ -808,17 +808,17 @@ def main():
     record_baseline("S5A_mixed_churn", churn_total *
                     5 + introspect_total, elapsed_churn)
     check(len(s5_console_ok) == churn_total,
-          f"S5A: console 写 eOk 守恒 {len(s5_console_ok)}/{churn_total}")
+          f"S5A: console 写 Succeeded 守恒 {len(s5_console_ok)}/{churn_total}")
     check(len(s5_file_ok) == churn_total,
-          f"S5A: file 建 eOk 守恒 {len(s5_file_ok)}/{churn_total}")
+          f"S5A: file 建 Succeeded 守恒 {len(s5_file_ok)}/{churn_total}")
     check(len(s5_log_ok) == churn_total,
-          f"S5A: file 写 eOk 守恒 {len(s5_log_ok)}/{churn_total}")
+          f"S5A: file 写 Succeeded 守恒 {len(s5_log_ok)}/{churn_total}")
     check(len(s5_introspect_ok) == introspect_total,
-          f"S5A: 内省 eOk 守恒 {len(s5_introspect_ok)}/{introspect_total}")
+          f"S5A: 内省 Succeeded 守恒 {len(s5_introspect_ok)}/{introspect_total}")
     check(len(s5_delete_ok) == churn_total,
-          f"S5A: 删除 eOk 守恒 {len(s5_delete_ok)}/{churn_total}")
+          f"S5A: 删除 Succeeded 守恒 {len(s5_delete_ok)}/{churn_total}")
     check(len(s5_post_delete_no) == churn_total,
-          f"S5A: 删除后单查 eNo 守恒 {len(s5_post_delete_no)}/{churn_total}")
+          f"S5A: 删除后单查 Failed 守恒 {len(s5_post_delete_no)}/{churn_total}")
     check(len(s5_bad_status) == 0,
           f"S5A: 无非法状态码（异常 {len(s5_bad_status)} 次）")
     c = len(unpack_lines(log_mgr().console().list()))
@@ -834,7 +834,7 @@ def main():
     def recycle(name, expect_file):
         nonlocal del_console_ok, del_file_ok, del_bad
         r = log_mgr().file(name).remove()
-        if r == ResStatus.eOk:
+        if r == ResStatus.Succeeded:
             if expect_file:
                 del_file_ok += 1
             else:
@@ -857,10 +857,10 @@ def main():
         elapsed_del = (time.perf_counter() - t0) * 1000.0
     record_baseline("S5B_delete_all", n + n + m + 1 + 2 * d, elapsed_del)
     check(del_console_ok == n,
-          f"S5B: console 组回收 eOk 守恒 {del_console_ok}/{n}")
+          f"S5B: console 组回收 Succeeded 守恒 {del_console_ok}/{n}")
     check(del_file_ok == n + m + 1 + 2 * d,
-          f"S5B: file 组回收 eOk 守恒 {del_file_ok}/{n + m + 1 + 2 * d}")
-    check(del_bad == 0, f"S5B: 全量回收无非 eOk（异常 {del_bad} 次）")
+          f"S5B: file 组回收 Succeeded 守恒 {del_file_ok}/{n + m + 1 + 2 * d}")
+    check(del_bad == 0, f"S5B: 全量回收无非 Succeeded（异常 {del_bad} 次）")
 
     # ---- Phase C：残量扫除（main）→ LOGGERS 行数为 0 ----
     residual_deleted = 0
@@ -873,7 +873,7 @@ def main():
             for name in lines:
                 if not name:
                     continue
-                if log_mgr().file(name).remove() == ResStatus.eOk:
+                if log_mgr().file(name).remove() == ResStatus.Succeeded:
                     residual_deleted += 1
     final_left = (len(unpack_lines(log_mgr().console().list())) +
                   len(unpack_lines(log_mgr().file().list())))
@@ -886,12 +886,12 @@ def main():
     gone_file = 0
     with contextlib.redirect_stdout(io.StringIO()):
         for i in range(probes_c):
-            if log_mgr().console(make_name("lg4s1_tag_", i)).get_info().status == ResStatus.eNo:
+            if log_mgr().console(make_name("lg4s1_tag_", i)).get_info().status == ResStatus.Failed:
                 gone_console += 1
-            if log_mgr().file(make_name("lg4s2_fl_", i)).get_info().status == ResStatus.eNo:
+            if log_mgr().file(make_name("lg4s2_fl_", i)).get_info().status == ResStatus.Failed:
                 gone_file += 1
     check(gone_console == probes_c and gone_file == probes_c,
-          f"S5C: 抽样单查全部 eNo（console {gone_console} / file {gone_file}，"
+          f"S5C: 抽样单查全部 Failed（console {gone_console} / file {gone_file}，"
           f"共 {probes_c} 组）")
 
     print("[BASELINE] S5_VmHWM:" + read_vm_hwm())

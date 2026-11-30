@@ -22,7 +22,7 @@
 | 2 | URL 路由与内省（`install_func` 三参 TYPE_NAME、四参 DESC） | version（无包）+ echo（带包） |
 | 3 | 自定义消息收发（继承 `YomkMsg`、`unpack` 判真假） | echo |
 | 4 | 标准消息（`String`） | version |
-| 5 | 失败分支（unpack 判假 → `eNo` + `r.error`） | echo |
+| 5 | 失败分支（unpack 判假 → `Failed` + `r.error`） | echo |
 | 6 | 链式 API（`extension()` 薄封装统一请求接口） | `yomk/extension/builder.py` |
 | 7 | 同步与异步请求（`request()` / `async_(cb).request()`） | 测试程序（客户端侧） |
 | 8 | 注册与所有权（`srv(Cls).create()` 显式注册、弱绑定） | 测试程序注册行 |
@@ -143,7 +143,7 @@ class ExtEchoReq(YomkMsg):
 1. **端点声明**：`install_func("/echo", self.echo, ExtEchoReq.TYPE_NAME, EXTENSION_ECHO_DESC)`
    ——第三参一律传 `msg.TYPE_NAME`，禁止手写字面量；第四参内省描述（五章节 `*_DESC` 常量，与 URL 同置 `yomk.url.extension` 常量池）为**推荐惯例而非强制**（见 `docs/YomkServer.md`「内省描述惯例」），可省略；
 2. **端点体内精确校验**（框架不做分发校验，责任在端点作者）：
-   `r = unpack(msg, ExtEchoReq)` → `if not r: return Response(eNo, r.error)`
+   `r = unpack(msg, ExtEchoReq)` → `if not r: return Response(Failed, r.error)`
    ——失败文案由 unpack 生成（期望/实际双侧均为 TYPE_NAME），零手写；命中字段取 `r.msg.<field>`
 3. **调用方构造**：`server().url(EXTENSION_ECHO).msg(ExtEchoReq("hi")).request()`
-   ——发送侧载荷任意（裸值也可直传），强类型由端点自行 `unpack` 守卫：传错类型时端点判假返回 `eNo` + 实际类型文案（`msg is not ...`），不再入口 `TypeError`。
+   ——发送侧载荷任意（裸值也可直传），强类型由端点自行 `unpack` 守卫：传错类型时端点判假返回 `Failed` + 实际类型文案（`msg is not ...`），不再入口 `TypeError`。

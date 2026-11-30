@@ -200,7 +200,7 @@ class YomkServer:
         srv_name, func_name, err_msg = self._parse_request_url(url)
         if err_msg:
             diag_warn(err_msg)
-            return Response(ResStatus.eNo, err_msg)
+            return Response(ResStatus.Failed, err_msg)
 
         with self.rwlock_services.gen_rlock():
             srv = self.services.get(srv_name)
@@ -208,7 +208,7 @@ class YomkServer:
             diag_warn("service not found: " + srv_name +
                       ", please start the service")
             return Response(
-                ResStatus.eNo,
+                ResStatus.Failed,
                 "service not found: " + srv_name
             )
         return srv.invoke(func_name, msg)

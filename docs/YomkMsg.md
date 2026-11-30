@@ -20,14 +20,14 @@
 
 | 接收端 | 需要强类型时 | 不需要时 |
 |---|---|---|
-| 服务端点 `func(msg) -> Response` | `r = unpack(msg, XxxMsg)`，判假回 `Failed/eNo` + `r.error`；或 `require_msg_instance(msg, "端点名")` 当场 `TypeError` | 直接按原生对象使用（`dict` / `str` / 自定义类） |
+| 服务端点 `func(msg) -> Response` | `r = unpack(msg, XxxMsg)`，判假回 `Failed/Failed` + `r.error`；或 `require_msg_instance(msg, "端点名")` 当场 `TypeError` | 直接按原生对象使用（`dict` / `str` / 自定义类） |
 | 事件处理器 `fn(event)` | `r = unpack(event.m_msg, XxxMsg)` | 直接读 `event.m_msg` |
 | 函数池被调函数 `fn(msg)` | `r = unpack(msg, XxxMsg)` 或 `require_msg_instance` | 直接使用 |
 | 上下文值 `ctx().value(v)` / `with_default(d)` | **例外**：ctx 是强类型 K-V 存储，值仍要求具体 `YomkMsg` 实例或 `None`（违例 `TypeError`） | — |
 
 `YomkMsg` 因此定位为**推荐的标准载荷**而非强制载体：需要跨语言 IDL、`TYPE_NAME` 内省、`unpack` 精确解包、日志可读性时使用；纯 Python 内部传递可直接用原生对象。
 
-分类口径：**发送侧不校验**（任意对象直传）；失败只在接收侧产生——端点 `require_msg_instance` 守卫 → `TypeError`（调用方编程错误，当场炸出并归因到行）；端点 `unpack` 判假 → `Failed/eNo` + `r.error`（运行期业务失败）。got 侧文案由 `unpack` / `require_*` 内部生成——消息报 `TYPE_NAME`、`None` 报 `"null"`、类对象报其类名（如 `"String"`）、其余对象报宿主类名（如 `"str"`）。
+分类口径：**发送侧不校验**（任意对象直传）；失败只在接收侧产生——端点 `require_msg_instance` 守卫 → `TypeError`（调用方编程错误，当场炸出并归因到行）；端点 `unpack` 判假 → `Failed/Failed` + `r.error`（运行期业务失败）。got 侧文案由 `unpack` / `require_*` 内部生成——消息报 `TYPE_NAME`、`None` 报 `"null"`、类对象报其类名（如 `"String"`）、其余对象报宿主类名（如 `"str"`）。
 
 ## API 速查
 
@@ -37,7 +37,7 @@
 | 标准标量/数组 | `String` / `Bool` / `Int` / `Float` / `Bytes`（字段 `value`）；`BoolArray` / `IntArray` / `FloatArray` / `StringArray`（字段 `items`） |
 | 结构化清单 | 各域 List msg（如 `ContextKeyInfoList`、`FuncInfoList`，字段 `items`） |
 | 端点声明 | `self.install_func("/x", self.x, MyMsg.TYPE_NAME)` |
-| 端点体校验 | `r = unpack(msg, MyMsg)` → `if not r: return Response(eNo, r.error)`，命中字段取 `r.msg.<field>` |
+| 端点体校验 | `r = unpack(msg, MyMsg)` → `if not r: return Response(Failed, r.error)`，命中字段取 `r.msg.<field>` |
 | 调用方解包返回 | `unpack(res.data, MyMsg)` → `UnpackResult`：判真取 `r.msg`、判假取 `r.error` |
 | 请求负载 | `server().url(u).msg(MyMsg(...)).request()` |
 
@@ -63,7 +63,7 @@ Python 的 `int` / `float` 不区分位宽，故标量类名为 `Int` / `Float`�
 def echo(self, msg):
     r = unpack(msg, ExtensionRequest)
     if not r:
-        return Response(ResStatus.eNo, r.error)
+        return Response(ResStatus.Failed, r.error)
     ...   # 下游一律 r.msg.<field>
 ```
 
@@ -117,8 +117,8 @@ class UserService(YomkService):
     def register(self, msg):
         r = unpack(msg, UserInfo)
         if not r:
-            return Response(ResStatus.eNo, r.error)
-        return Response(ResStatus.eOk, "hello",
+            return Response(ResStatus.Failed, r.error)
+        return Response(ResStatus.Succeeded, "hello",
                         RegisterResp(r.msg.uid, "hello " + r.msg.name))
 
 # 4. 调用方构造与解包

@@ -60,6 +60,6 @@ class TelemetryService(YomkService):
         # 载荷一律消息包：按期望类型解包，判真取 msg、判假取 r.error 统一拒绝
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         log().tag("arm.telemetry").info(f"留痕记录 [实例#{self.instance_id}]：{r.msg.value}")
-        return Response(ResStatus.eOk, "trace recorded")
+        return Response(ResStatus.Succeeded, "trace recorded")

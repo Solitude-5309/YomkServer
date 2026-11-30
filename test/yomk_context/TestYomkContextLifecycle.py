@@ -81,7 +81,7 @@ def main():
     # ============ Section 2: 常规运行（异步 monitor 池工作）============
     ctx().monitor().enable()
     resp = ctx().key("life_base").value(String("b0")).create()
-    check(resp == ResStatus.eOk, "创建 life_base 成功")
+    check(resp == ResStatus.Succeeded, "创建 life_base 成功")
 
     g_async_calls.clear()
     ctx().key("life_base").monitor_fn(lambda c: g_async_calls.append(1)).async_(True).apply()
@@ -97,7 +97,7 @@ def main():
     # ============ Section 3: del_service 触发 deinit + 排空 ============
     ctx().monitor().enable()
     resp = ctx().key("life_drain").value(String("d0")).create()
-    check(resp == ResStatus.eOk, "创建 life_drain 成功")
+    check(resp == ResStatus.Succeeded, "创建 life_drain 成功")
 
     g_async_calls.clear()
     ctx().key("life_drain").monitor_fn(lambda c: g_async_calls.append(1)).async_(True).apply()
@@ -117,7 +117,7 @@ def main():
 
     # ============ Section 4: 删除后不可路由 + 重复删除契约 ============
     resp = server().url("/YomkContext/keys").request()
-    check(resp.status == ResStatus.eNo, "删除后请求 /YomkContext 返回 eNo")
+    check(resp.status == ResStatus.Failed, "删除后请求 /YomkContext 返回 Failed")
     check(resp.msg == "service not found: /YomkContext",
           "删除后消息为 service not found: /YomkContext")
 
@@ -136,7 +136,7 @@ def main():
 
     ctx().monitor().enable()
     resp = ctx().key("life_rebuild").value(String("r0")).create()
-    check(resp == ResStatus.eOk, "重新注册后创建 life_rebuild 成功")
+    check(resp == ResStatus.Succeeded, "重新注册后创建 life_rebuild 成功")
 
     g_async_calls.clear()
     ctx().key("life_rebuild").monitor_fn(lambda c: g_async_calls.append(1)).async_(True).apply()
@@ -160,7 +160,7 @@ def main():
 
     # 进程存活、/YomkContext 仍可用
     resp = ctx().keys()
-    check(resp.status == ResStatus.eOk, "异常回滚后 /YomkContext 仍可用")
+    check(resp.status == ResStatus.Succeeded, "异常回滚后 /YomkContext 仍可用")
 
     server().shutdown()
 

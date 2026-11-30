@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 class YomkServerInfo(YomkService):
     # 服务表内省服务：四端点 /services /functions /function /all；
-    # 经 weakref 判活（server 销毁后四端点均返 eNo）。
+    # 经 weakref 判活（server 销毁后四端点均返 Failed）。
     # 诊断契约：WARN = 空参/url 解析失败/服务未命中，ERROR = server 已销毁；
     # 失败路径不再重复打诊断（Response.msg 已携带同信息），msg 类型错配无诊断。
     def __init__(self, server: "YomkServer"):
@@ -51,47 +51,47 @@ class YomkServerInfo(YomkService):
         server = self._locked_server()
         if server is None:
             diag_error("server has been destroyed, list services ignored")
-            return Response(ResStatus.eNo, "server has been destroyed")
+            return Response(ResStatus.Failed, "server has been destroyed")
         # 服务名按字典序输出
-        return Response(ResStatus.eOk, "ok",
+        return Response(ResStatus.Succeeded, "ok",
                         StringArray(sorted(server.service_names())))
 
     def list_functions(self, msg):
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         srv_name = r.msg.value
         if not srv_name:
-            # 空参误用：WARN 后返 eInvalid
+            # 空参误用：WARN 后返 Invalid
             diag_warn("srvName is empty, please check String.d")
-            return Response(ResStatus.eInvalid, "srvName is empty")
+            return Response(ResStatus.Invalid, "srvName is empty")
 
         server = self._locked_server()
         if server is None:
             diag_error("server has been destroyed, list functions ignored")
-            return Response(ResStatus.eNo, "server has been destroyed")
+            return Response(ResStatus.Failed, "server has been destroyed")
 
         infos = server.service_func_infos(srv_name)
         # 结构化清单：FuncInfo 三字段与 /function 单查、/all 聚合同族
-        # （func_name 为带 / 前缀 url 段）；显式 sorted 输出；服务不存在时返回空表（eOk）
+        # （func_name 为带 / 前缀 url 段）；显式 sorted 输出；服务不存在时返回空表（Succeeded）
         funcs = [infos[name] for name in sorted(infos.keys())]
-        return Response(ResStatus.eOk, "ok", FuncInfoList(funcs))
+        return Response(ResStatus.Succeeded, "ok", FuncInfoList(funcs))
 
     def function_info(self, msg):
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
+            return Response(ResStatus.Failed, r.error)
         url = r.msg.value
         if not url or url[0] != "/":
             # url 解析失败：WARN + 同串 Response
             diag_warn("url parse error: " + url + ", please start with /")
-            return Response(ResStatus.eNo,
+            return Response(ResStatus.Failed,
                             "url parse error: " + url + ", please start with /")
 
         pos_end = url.find("/", 1)
         if pos_end == -1:
             diag_warn("url parse error: " + url + ", no function name")
-            return Response(ResStatus.eNo,
+            return Response(ResStatus.Failed,
                             "url parse error: " + url + ", no function name")
 
         srv_name = url[:pos_end]
@@ -100,7 +100,7 @@ class YomkServerInfo(YomkService):
         server = self._locked_server()
         if server is None:
             diag_error("server has been destroyed, function info ignored")
-            return Response(ResStatus.eNo, "server has been destroyed")
+            return Response(ResStatus.Failed, "server has been destroyed")
 
         # 命中：结构化包恒挂，数据全部走 data（msg 恒 "ok"）；
         # 复用 FuncInfo，与函数池 /name 单查端点同族
@@ -109,18 +109,18 @@ class YomkServerInfo(YomkService):
                 info = server.service_func_infos(srv_name).get(func_name)
                 if info is None:
                     # 函数未命中无诊断（Response.msg 已携带同信息）
-                    return Response(ResStatus.eNo, "function not found: " + url)
-                return Response(ResStatus.eOk, "ok", info)
+                    return Response(ResStatus.Failed, "function not found: " + url)
+                return Response(ResStatus.Succeeded, "ok", info)
 
         # 服务未命中：WARN + 同串 Response
         diag_warn("service not found: " + srv_name)
-        return Response(ResStatus.eNo, "service not found: " + srv_name)
+        return Response(ResStatus.Failed, "service not found: " + srv_name)
 
     def list_all(self, msg):
         server = self._locked_server()
         if server is None:
             diag_error("server has been destroyed, list all ignored")
-            return Response(ResStatus.eNo, "server has been destroyed")
+            return Response(ResStatus.Failed, "server has been destroyed")
 
         # 同现实现取数序：service_names() 一次，再逐服务 service_func_infos()；
         # FuncInfo 三字段与 /function 单查同族整体复用（func_name 为带 / 前缀 url 段）
@@ -130,4 +130,4 @@ class YomkServerInfo(YomkService):
             infos.append(ServerServiceInfo(
                 srv_name, [func_infos[name] for name in sorted(func_infos.keys())]))
         # msg 恒 "ok"，数据走 data（结构化层级列表：服务 → 函数元信息）
-        return Response(ResStatus.eOk, "ok", ServerServiceInfoList(infos))
+        return Response(ResStatus.Succeeded, "ok", ServerServiceInfoList(infos))

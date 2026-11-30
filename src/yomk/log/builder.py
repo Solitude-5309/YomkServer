@@ -197,10 +197,10 @@ class ConsoleMgrBuilder:
 
     def list(self):
         res = _facade.api_request(LOG_LOGGERS, String("console"))
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, StringArray)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 
@@ -252,10 +252,10 @@ class FileMgrBuilder:
 
     def list(self):
         res = _facade.api_request(LOG_LOGGERS, String("file"))
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, StringArray)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 
@@ -338,10 +338,10 @@ class LogMgrBuilder:
 
     def all(self):
         res = _facade.api_request(LOG_ALL, None)
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, LoggerInfoList)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 

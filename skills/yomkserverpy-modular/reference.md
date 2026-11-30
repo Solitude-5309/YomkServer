@@ -6,9 +6,9 @@ API 形态为**七个链式域入口**：`server()` / `ctx()` / `fn_pool()` / `e
 
 ```python
 class ResStatus(Enum):
-    eInvalid = -1   # 无效：入参非法 / 未初始化守卫（别名 Invalid）
-    eOk = 0         # 成功（别名 Succeeded）
-    eNo = 1         # 失败：含服务/键/函数/循环等存在性未命中（别名 Failed）
+    Invalid = -1   # 无效：入参非法 / 未初始化守卫
+    Succeeded = 0  # 成功
+    Failed = 1     # 失败：含服务/键/函数/循环等存在性未命中
 
 class CheckStatus(Enum):
     eAccept = 0     # 接受
@@ -18,16 +18,16 @@ class Response:
     status: ResStatus   # 本次请求的状态
     msg: str            # 对状态的说明（不携带返回数据）
     data: Any           # 携带的返回数据
-    def __init__(self, status=ResStatus.eInvalid, msg="", data=None)
+    def __init__(self, status=ResStatus.Invalid, msg="", data=None)
 ```
 
-三态口径（全框架一致）：
+三态口径（全框架一致，`ResStatus` 单套命名，无别名）：
 
-| 态 | 别名口径 | e 口径 | 语义 |
-|----|----|----|----|
-| 成功 | `Succeeded` | `eOk (0)` | 调用/写入成功 |
-| 失败 | `Failed` | `eNo (1)` | 执行失败与**存在性未命中**（not-found 恒归此态，不得归 Invalid）：服务/键/函数/循环/日志器不存在、weak_func 失效丢弃、停止后投递被拒 |
-| 无效 | `Invalid` | `eInvalid (-1)` | **入参非法**（空名/空值/空函数）与**服务器未初始化守卫** |
+| 态 | 常量 | 语义 |
+|----|----|----|
+| 成功 | `Succeeded (0)` | 调用/写入成功 |
+| 失败 | `Failed (1)` | 执行失败与**存在性未命中**（not-found 恒归此态，不得归 Invalid）：服务/键/函数/循环/日志器不存在、weak_func 失效丢弃、停止后投递被拒 |
+| 无效 | `Invalid (-1)` | **入参非法**（空名/空值/空函数）与**服务器未初始化守卫** |
 
 字段语义（固化口径）：`status` 表示本次请求的状态；`msg` 仅作对状态的说明（成功 `"ok"`、错误为契约消息），**返回数据一律放 `data`**。各域写路径链式终结收敛为 `ResStatus`（不带 msg），契约细节经裸链 `server().url(u).msg(msg).request()` 查 `Response.msg`。
 

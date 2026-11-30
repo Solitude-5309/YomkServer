@@ -14,10 +14,6 @@ class ResStatus(Enum):
     请求结果三态：Invalid=-1 / Succeeded=0 / Failed=1。
     """
 
-    eInvalid = -1
-    eOk = 0
-    eNo = 1
-    # Succeeded/Failed/Invalid 与 eOk/eNo/eInvalid 同值；新代码用命名口径
     Succeeded = 0
     Failed = 1
     Invalid = -1
@@ -31,7 +27,7 @@ class Response(YomkMsg):
 
     def __init__(
         self,
-        status: ResStatus = ResStatus.eInvalid,
+        status: ResStatus = ResStatus.Invalid,
         msg: str = "",
         data: Any = None,
     ):

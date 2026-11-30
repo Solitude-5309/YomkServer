@@ -2,7 +2,7 @@
 TestYomkConcurrency.py —— 多线程并发功能测试与持续压测
 
 覆盖内容：
-1. 并发同步 request 守恒：8 线程 x 500 次混合请求（ping/echo 交替）全部 eOk、
+1. 并发同步 request 守恒：8 线程 x 500 次混合请求（ping/echo 交替）全部 Succeeded、
    函数体命中计数守恒（验证服务表/函数表读写锁并发读安全）
 2. 并发 asyncRequest 不丢不重：8 线程 x 125 次投递，回调全部到达且无重复
 3. request x add/del 并发：20 轮删/注交替下响应全部落在合法集合
@@ -48,7 +48,7 @@ def check(cond, msg):
 
 # ---- 文件级观测变量（每节首重置；并发计数用 list.append 原子承载，读取用 len） ----
 g_hit = []      # 用户函数体真实执行计数
-g_fired = []    # 异步回调到达计数（仅 eOk）
+g_fired = []    # 异步回调到达计数（仅 Succeeded）
 g_illegal = []  # 非法返回值计数
 g_posted = []   # 异步投递调用计数
 
@@ -85,15 +85,15 @@ class ConcSrv(YomkService):
 
     def ping(self, msg):
         g_hit.append(1)
-        return Response(ResStatus.eOk, "pong")
+        return Response(ResStatus.Succeeded, "pong")
 
     def echo(self, msg):
         g_hit.append(1)
         r = unpack(msg, DemoPkg)
         if not r:
             # 未命中（含空包）统一守卫，文案取 r.error
-            return Response(ResStatus.eNo, r.error)
-        return Response(ResStatus.eOk, r.msg.d)
+            return Response(ResStatus.Failed, r.error)
+        return Response(ResStatus.Succeeded, r.msg.d)
 
 
 def register_conc_srv(server, name):
@@ -101,7 +101,7 @@ def register_conc_srv(server, name):
 
 
 def is_expected_no_response(r):
-    if r.status != ResStatus.eNo:
+    if r.status != ResStatus.Failed:
         return False
     # 并发注册窗口：add_service 先入表后 init，request 可能在函数安装前命中服务，
     # 返回 function not found；这是框架设计窗口（非崩溃/悬垂缺陷），纳入可接受集合
@@ -110,15 +110,15 @@ def is_expected_no_response(r):
 
 
 def on_fired_ok(r):
-    # 异步回调计数：仅 eOk 计入
-    if r.status == ResStatus.eOk:
+    # 异步回调计数：仅 Succeeded 计入
+    if r.status == ResStatus.Succeeded:
         g_fired.append(1)
 
 
 def make_fired_cb(bucket):
     # 节 7 回调工厂：回调携带所属 bucket
     def _cb(r):
-        if r.status == ResStatus.eOk:
+        if r.status == ResStatus.Succeeded:
             bucket.append(1)
     return _cb
 
@@ -139,11 +139,11 @@ def test_concurrent_sync_request():
         for i in range(k_per_thread):
             if i % 2 == 0:
                 r = server.request("/PingSrv/ping")
-                if r.status == ResStatus.eOk and r.msg == "pong":
+                if r.status == ResStatus.Succeeded and r.msg == "pong":
                     ok_list.append(1)
             else:
                 r = server.request("/PingSrv/echo", DemoPkg("x"))
-                if r.status == ResStatus.eOk and r.msg == "x":
+                if r.status == ResStatus.Succeeded and r.msg == "x":
                     ok_list.append(1)
 
     for _ in range(k_threads):
@@ -154,7 +154,7 @@ def test_concurrent_sync_request():
         th.join()
 
     check(len(ok_list) == k_threads * k_per_thread,
-          "1.2 并发同步 request 全部 eOk（4000/4000）")
+          "1.2 并发同步 request 全部 Succeeded（4000/4000）")
     check(len(g_hit) == k_threads * k_per_thread,
           "1.3 函数体命中计数守恒（4000/4000）")
     server.shutdown()
@@ -202,7 +202,7 @@ def test_request_add_del_concurrency():
     def req_worker():
         while not stop.is_set():
             r = server.request("/PingSrv/ping")
-            if r.status == ResStatus.eOk:
+            if r.status == ResStatus.Succeeded:
                 ok_list.append(1)
             elif not is_expected_no_response(r):
                 g_illegal.append(1)
@@ -243,7 +243,7 @@ def test_request_install_func_concurrency():
     def req_worker():
         while not stop.is_set():
             r = server.request("/EchoSrv/echo", DemoPkg("loop"))
-            if r.status == ResStatus.eOk and r.msg == "loop":
+            if r.status == ResStatus.Succeeded and r.msg == "loop":
                 ok_list.append(1)
             else:
                 g_illegal.append(1)
@@ -338,7 +338,7 @@ def test_n7_stress():
             mod = i % 3
             if mod == 0:
                 r = server.request("/StressSrv/ping")
-                if r.status == ResStatus.eOk:
+                if r.status == ResStatus.Succeeded:
                     ok.append(1)
             elif mod == 1:
                 server.async_request("/StressSrv/echo", DemoPkg("stress"),
@@ -385,7 +385,7 @@ def test_n7_stress():
     check(wait_for(fired2_stable, 10,
                    "server2 async callbacks stable after shutdown"),
           "7.4 server2 shutdown 后异步回调数稳定")
-    check(len(ok1) > 0, "7.5 server1 压测请求获得 eOk")
+    check(len(ok1) > 0, "7.5 server1 压测请求获得 Succeeded")
     check(len(fired1) <= len(posted1), "7.6 server1 异步无重复执行")
     check(len(fired2) <= len(posted2),
           "7.7 server2 shutdown 后异步无重复执行")

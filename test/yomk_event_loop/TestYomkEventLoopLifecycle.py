@@ -9,8 +9,8 @@ TestYomkEventLoopLifecycle.py - EventLoop 三段语义（start 重启续跑 / st
 6.   worker 内 postWait 死锁防护：防护路径直接执行内层事件（inner -> outer 序，不自等待）
 7.   run() 异常吞噬与存活：handler 抛异常被隔离，循环存活、postWait 不挂
 8.   未运行幂等 / 停止态拒收（rc=2）/ 默认处理函数 / infoLine 分支（[MsgX]、空 tag "-"、tagCount=0 与超队列）
-9.   API 层路径（门面 event_loop_*）：停止保留 / 重启续跑 / 销毁移除 / POST_WAIT 同步回传 / 不存在名 eNo /
-     停止态投递 eNo / INFO_LOOP 数字路径与越界回退 / INFO_LOOPS / INFO_ALL / 空名与超长名边界
+9.   API 层路径（门面 event_loop_*）：停止保留 / 重启续跑 / 销毁移除 / POST_WAIT 同步回传 / 不存在名 Failed /
+     停止态投递 Failed / INFO_LOOP 数字路径与越界回退 / INFO_LOOPS / INFO_ALL / 空名与超长名边界
 11.  delService("/YomkEventLoop") 残留 loop 收尾与重注册（服务 deinit 承载析构兜底链；
      new_service 无参重注册后全链路恢复）
 10.  postWait×destroy 等待者释放：销毁清空队列时触发被丢弃事件的等待回调（3s 看门狗）
@@ -91,7 +91,7 @@ def gate_handler():
     def _handler(msg):
         GATE.started.set()
         GATE.release.wait()
-        return Response(ResStatus.eOk, "gate done")
+        return Response(ResStatus.Succeeded, "gate done")
     return _handler
 
 def wait_gate_started(timeout_s):
@@ -111,7 +111,7 @@ def wait_until(pred, timeout_s):
 def counting_handler(tag):
     def _handler(msg):
         record_order(tag)
-        return Response(ResStatus.eOk, "counted: " + tag)
+        return Response(ResStatus.Succeeded, "counted: " + tag)
     return _handler
 
 
@@ -145,7 +145,7 @@ def info_of_api(name, tag_count=None):
         r = event_loop().loop(name).tag_count(tag_count).get_info()
     else:
         r = event_loop().loop(name).get_info()
-    return r.data if r.status == ResStatus.eOk else None
+    return r.data if r.status == ResStatus.Succeeded else None
 
 # ============ Section 1+2: stop 保留 + start 续跑（白盒）============
 def section_1_2():
@@ -235,7 +235,7 @@ def section_4():
 
     def record_id(msg):
         record_thread_id()
-        return Response(ResStatus.eOk, "id recorded")
+        return Response(ResStatus.Succeeded, "id recorded")
 
     check(loop.post(Event("wb", None, record_id, "i1")) == 0, "post 事件 i1 返回 0")
     check(wait_until(lambda: len(ids_snapshot()) >= 1, 2.0), "事件 i1 已执行")
@@ -262,7 +262,7 @@ def section_5():
     order = order_snapshot()
     check(len(order) == 1 and order[-1] == "pw1", "postWait 返回即事件已执行（同步性）")
     check(ev.m_response is not None and ev.m_response.status ==
-          ResStatus.eOk, "postWait 返回时响应已填充")
+          ResStatus.Succeeded, "postWait 返回时响应已填充")
     check(ev.m_eventId > 0, "postWait 事件已赋递增 eventId")
     check("pending:0" in line_of(loop, "wb"), "postWait 完成后 pending:0")
 
@@ -285,7 +285,7 @@ def section_6():
     def outer_handler(msg):
         loop.post_wait(inner)
         record_order("outer")
-        return Response(ResStatus.eOk, "outer done")
+        return Response(ResStatus.Succeeded, "outer done")
 
     outer = Event("wb", None, outer_handler, "outer")
     check(loop.post(outer) == 0, "post 外层事件返回 0")
@@ -386,16 +386,16 @@ def section_9():
     GATE.reset()
 
     start_resp = event_loop().loop("api_loop").start()
-    check(start_resp == ResStatus.eOk, "START api_loop 返回 eOk")
+    check(start_resp == ResStatus.Succeeded, "START api_loop 返回 Succeeded")
 
     post_resp = event_loop().msg(String("block")).loop("api_loop").handle_fn(gate_handler()).tag("b1").post()
-    check(post_resp == ResStatus.eOk, "POST 阻塞事件 b1 返回 eOk")
+    check(post_resp == ResStatus.Succeeded, "POST 阻塞事件 b1 返回 Succeeded")
     check(wait_gate_started(2.0), "阻塞事件 b1 已进入执行")
 
-    check(event_loop().msg(String("c1")).loop("api_loop").handle_fn(counting_handler("c1")).tag("c1").post() == ResStatus.eOk,
-          "POST 计数事件 c1 返回 eOk")
-    check(event_loop().msg(String("c2")).loop("api_loop").handle_fn(counting_handler("c2")).tag("c2").post() == ResStatus.eOk,
-          "POST 计数事件 c2 返回 eOk")
+    check(event_loop().msg(String("c1")).loop("api_loop").handle_fn(counting_handler("c1")).tag("c1").post() == ResStatus.Succeeded,
+          "POST 计数事件 c1 返回 Succeeded")
+    check(event_loop().msg(String("c2")).loop("api_loop").handle_fn(counting_handler("c2")).tag("c2").post() == ResStatus.Succeeded,
+          "POST 计数事件 c2 返回 Succeeded")
 
     # 辅助线程 STOP：服务层 stop 内部 join 等待在途事件收尾
     stopper = threading.Thread(
@@ -412,18 +412,18 @@ def section_9():
     check(info is not None and not info.running, "API 停止后未运行（running=False）")
     check(info is not None and info.pending == 2, "API 停止后 pending=2（未执行事件保留）")
 
-    # 停止态投递被拒（契约回归）：服务层映射 eNo，调用方可区分"已入队"与"被拒"
-    check(event_loop().msg(String("rx")).loop("api_loop").handle_fn(counting_handler("rx")).tag("rx").post() == ResStatus.eNo,
-          "停止态 POST 返回 eNo（投递被拒）")
-    check(event_loop().msg(String("rx2")).loop("api_loop").handle_fn(counting_handler("rx2")).tag("rx2").post_wait() == ResStatus.eNo,
-          "停止态 POST_WAIT 返回 eNo（被拒且不等待）")
+    # 停止态投递被拒（契约回归）：服务层映射 Failed，调用方可区分"已入队"与"被拒"
+    check(event_loop().msg(String("rx")).loop("api_loop").handle_fn(counting_handler("rx")).tag("rx").post() == ResStatus.Failed,
+          "停止态 POST 返回 Failed（投递被拒）")
+    check(event_loop().msg(String("rx2")).loop("api_loop").handle_fn(counting_handler("rx2")).tag("rx2").post_wait() == ResStatus.Failed,
+          "停止态 POST_WAIT 返回 Failed（被拒且不等待）")
     check((lambda o: o is not None and o.pending == 2)(info_of_api("api_loop")),
           "被拒投递未入队（pending 仍为 2）")
 
     # 越界数字 tagCount（D3 回归）：int 越界回退不再崩溃，回退默认 3；
     # 冻结窗口（队列 2 条）一并验证截断与原值保留（结构化 EventLoopQuery 字段投递）
     oob = event_loop().loop("api_loop").tag_count(99999999999999999999).get_info()
-    check(oob.status == ResStatus.eOk, "越界数字 tagCount 返回 eOk（不崩溃）")
+    check(oob.status == ResStatus.Succeeded, "越界数字 tagCount 返回 Succeeded（不崩溃）")
     check(oob.msg == "ok", "越界数字 tagCount 命中 msg 恒为 ok")
     check(isinstance(oob.data, EventLoopInfo),
           "越界数字 tagCount 数据为 EventLoopInfo 包")
@@ -432,7 +432,7 @@ def section_9():
 
     # 重启续跑：服务层 START 命中已存在条目即重启，积压按 FIFO 续跑
     check(event_loop().loop("api_loop").start() ==
-          ResStatus.eOk, "再次 START 返回 eOk（重启）")
+          ResStatus.Succeeded, "再次 START 返回 Succeeded（重启）")
     check(wait_until(
         lambda: (lambda o: len(o) == 2 and o[0] == "c1" and o[1] == "c2")(order_snapshot()), 2.0),
         "API 重启后积压按 FIFO 顺序续跑完成（c1 -> c2）")
@@ -442,49 +442,49 @@ def section_9():
     # 经 server 域 url/msg/request 裸链直取 Response（端点行为与链式终结一致）
     pw = server_api().url("/YomkEventLoop/post_wait").msg(
         Event("api_loop", String("pw1"), counting_handler("pw1"), "pw1")).request()
-    check(pw.status == ResStatus.eOk, "POST_WAIT 返回 eOk")
+    check(pw.status == ResStatus.Succeeded, "POST_WAIT 返回 Succeeded")
     pw_ev = pw.data
     check(pw_ev is not None, "POST_WAIT 回传 Event 可用")
     check(pw_ev.m_tag == "pw1", "POST_WAIT 回传事件 tag 一致")
-    check(pw_ev.m_response is not None and pw_ev.m_response.status == ResStatus.eOk,
+    check(pw_ev.m_response is not None and pw_ev.m_response.status == ResStatus.Succeeded,
           "POST_WAIT 回传事件响应已填充")
     check(bool(order_snapshot()) and order_snapshot()
           [-1] == "pw1", "POST_WAIT 返回即事件已执行（同步性）")
 
-    # 不存在循环名：五个操作接口均 eNo（不影响既有循环与执行顺序观测）
+    # 不存在循环名：五个操作接口均 Failed（不影响既有循环与执行顺序观测）
     check(event_loop().loop("no_such").stop() ==
-          ResStatus.eNo, "STOP 不存在循环返回 eNo")
-    check(event_loop().msg(String("x")).loop("no_such").post() == ResStatus.eNo,
-          "POST 不存在循环返回 eNo")
-    check(event_loop().msg(String("x")).loop("no_such").post_wait() == ResStatus.eNo,
-          "POST_WAIT 不存在循环返回 eNo")
+          ResStatus.Failed, "STOP 不存在循环返回 Failed")
+    check(event_loop().msg(String("x")).loop("no_such").post() == ResStatus.Failed,
+          "POST 不存在循环返回 Failed")
+    check(event_loop().msg(String("x")).loop("no_such").post_wait() == ResStatus.Failed,
+          "POST_WAIT 不存在循环返回 Failed")
     check(event_loop().loop("no_such").destroy() ==
-          ResStatus.eNo, "DESTROY 不存在循环返回 eNo")
+          ResStatus.Failed, "DESTROY 不存在循环返回 Failed")
     check(event_loop().loop("no_such").get_info().status ==
-          ResStatus.eNo, "INFO_LOOP 不存在循环返回 eNo")
+          ResStatus.Failed, "INFO_LOOP 不存在循环返回 Failed")
 
     # INFO_LOOP 数字 tagCount 路径（结构化 EventLoopQuery）：大数值（合法范围）与
-    # 常规采样数均以 eOk + msg 恒 "ok" 承载，截断语义由冻结窗口断言覆盖
+    # 常规采样数均以 Succeeded + msg 恒 "ok" 承载，截断语义由冻结窗口断言覆盖
     r5 = event_loop().loop("api_loop").tag_count(5).get_info()
-    check(r5.status == ResStatus.eOk and r5.msg == "ok",
+    check(r5.status == ResStatus.Succeeded and r5.msg == "ok",
           "结构化载荷解析 tagCount=5")
     r7 = event_loop().loop("api_loop").tag_count(7).get_info()
-    check(r7.status == ResStatus.eOk and r7.msg == "ok",
+    check(r7.status == ResStatus.Succeeded and r7.msg == "ok",
           "结构化载荷解析 tagCount=7")
     r1m = event_loop().loop("api_loop").tag_count(1000000).get_info()
-    check(r1m.status == ResStatus.eOk and r1m.msg == "ok",
+    check(r1m.status == ResStatus.Succeeded and r1m.msg == "ok",
           "大数值 tagCount 正常解析（合法范围内）")
 
     # INFO_LOOPS：api_loop 存活时列表包含其名（loops() 遍历路径；销毁后移除验证见段尾）
     loops_alive_resp = event_loop().list()
-    check(loops_alive_resp.status == ResStatus.eOk, "INFO_LOOPS 返回 eOk")
+    check(loops_alive_resp.status == ResStatus.Succeeded, "INFO_LOOPS 返回 Succeeded")
     loops_alive = loops_alive_resp.data
     check(loops_alive is not None and "api_loop" in loops_alive,
           "INFO_LOOPS 列表包含 api_loop")
 
     # INFO_ALL：结构化 EventLoopInfoList，包含 api_loop 条目
     all_resp = event_loop().all()
-    check(all_resp.status == ResStatus.eOk, "INFO_ALL 返回 eOk")
+    check(all_resp.status == ResStatus.Succeeded, "INFO_ALL 返回 Succeeded")
     check(all_resp.msg == "ok", "INFO_ALL 成功消息恒为 ok")
     all_infos = all_resp.data
     check(all_infos is not None
@@ -492,34 +492,34 @@ def section_9():
                   for i in all_infos),
           "INFO_ALL 列表包含 api_loop 条目")
 
-    # 空循环名边界：空串为合法 map 键，全生命周期 eOk
+    # 空循环名边界：空串为合法 map 键，全生命周期 Succeeded
     check(event_loop().loop("").start() ==
-          ResStatus.eOk, "START 空循环名返回 eOk")
-    check(event_loop().msg(String("x")).loop("").handle_fn(counting_handler("empty")).post() == ResStatus.eOk,
-          "POST 空循环名返回 eOk")
+          ResStatus.Succeeded, "START 空循环名返回 Succeeded")
+    check(event_loop().msg(String("x")).loop("").handle_fn(counting_handler("empty")).post() == ResStatus.Succeeded,
+          "POST 空循环名返回 Succeeded")
     check(wait_until(lambda: bool(order_snapshot()) and order_snapshot()[-1] == "empty", 2.0),
           "空循环名事件正常执行")
     check(event_loop().loop("").get_info().status ==
-          ResStatus.eOk, "INFO_LOOP 空循环名返回 eOk")
+          ResStatus.Succeeded, "INFO_LOOP 空循环名返回 Succeeded")
     check(event_loop().loop("").destroy() ==
-          ResStatus.eOk, "DESTROY 空循环名返回 eOk")
+          ResStatus.Succeeded, "DESTROY 空循环名返回 Succeeded")
 
-    # 超长循环名边界（65536 字符）：生命周期各接口 eOk 且 infoLine 完整回显
+    # 超长循环名边界（65536 字符）：生命周期各接口 Succeeded 且 infoLine 完整回显
     long_name = "L" * 65536
     check(event_loop().loop(long_name).start() ==
-          ResStatus.eOk, "START 超长循环名返回 eOk")
+          ResStatus.Succeeded, "START 超长循环名返回 Succeeded")
     long_info = event_loop().loop(long_name).get_info()
-    check(long_info.status == ResStatus.eOk, "INFO_LOOP 超长循环名返回 eOk")
+    check(long_info.status == ResStatus.Succeeded, "INFO_LOOP 超长循环名返回 Succeeded")
     check(long_info.data is not None and long_info.data.loop_name == long_name,
           "INFO_LOOP 完整回显超长循环名")
     check(event_loop().loop(long_name).destroy() ==
-          ResStatus.eOk, "DESTROY 超长循环名返回 eOk")
+          ResStatus.Succeeded, "DESTROY 超长循环名返回 Succeeded")
 
     # 销毁移除条目
     check(event_loop().loop("api_loop").destroy() ==
-          ResStatus.eOk, "DESTROY api_loop 返回 eOk")
+          ResStatus.Succeeded, "DESTROY api_loop 返回 Succeeded")
     loops_resp = event_loop().list()
-    check(loops_resp.status == ResStatus.eOk, "INFO_LOOPS 返回 eOk")
+    check(loops_resp.status == ResStatus.Succeeded, "INFO_LOOPS 返回 Succeeded")
     loops_arr = loops_resp.data
     check(loops_arr is not None and "api_loop" not in loops_arr,
           "销毁后 INFO_LOOPS 不再包含 api_loop")
@@ -527,7 +527,7 @@ def section_9():
 # ============ Section 11: delService("/YomkEventLoop") 残留 loop 收尾与重注册（API 段）============
 def section_11():
     check(event_loop().loop("/L1").start() ==
-          ResStatus.eOk, "启动 /L1（运行中）")
+          ResStatus.Succeeded, "启动 /L1（运行中）")
 
     # 运行中删除内置服务：残留 /L1 loop 经服务 deinit 收尾（析构兜底链），
     # del_service 锁外同步调用 deinit——无挂起即证
@@ -536,18 +536,18 @@ def section_11():
     # 契约消息断言经 server 域裸链直取 Response（链式终结收敛无 msg）
     after_del = server_api().url("/YomkEventLoop/start").msg(
         EventLoopOpts("/L2", None, "")).request()
-    check(after_del.status == ResStatus.eNo and after_del.msg == "service not found: /YomkEventLoop",
-          "删除后 EVENTLOOP API 服务级 eNo + 精确消息")
+    check(after_del.status == ResStatus.Failed and after_del.msg == "service not found: /YomkEventLoop",
+          "删除后 EVENTLOOP API 服务级 Failed + 精确消息")
     srv_names = server_api().instance().service_names()
     check("/YomkEventLoop" not in srv_names, "服务表快照不再含 /YomkEventLoop")
 
     check(server_api().srv(YomkEventLoop).create()
           == 0, "new_service 无参重注册返回 0（构造函数固定名生效）")
     check(event_loop().loop("/L2").start() ==
-          ResStatus.eOk, "重注册后 EVENTLOOP_START 恢复可用")
+          ResStatus.Succeeded, "重注册后 EVENTLOOP_START 恢复可用")
     pw_relink = event_loop().msg(String("relink")).loop("/L2").handle_fn(counting_handler("relink")).tag("relink").post_wait()
-    check(pw_relink == ResStatus.eOk,
-          "重注册后 EVENTLOOP_POST_WAIT 全链路 eOk")
+    check(pw_relink == ResStatus.Succeeded,
+          "重注册后 EVENTLOOP_POST_WAIT 全链路 Succeeded")
 
     server_api().shutdown()
 

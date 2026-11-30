@@ -10,7 +10,7 @@ ConsoleLogger 整行互斥）；S2 并发新 tag 自动创建（双检锁核心�
 线程屏障对齐争用同一新 tag / S2b 8 线程分散唯一 tag / S2c 死分支登记）；S3
 并发 proxy set x console_log x 内省（专属锁，6 caller + 2 内省 + 50 轮交替
 SET v1/v2，v1+v2 == log 总数守恒）；S4 并发 file logger 创建 x 写入 x 落盘（S4a
-同名争用恰一胜 / S4b 异名全 eOk / S4c 8x250 + 2 writer 2000 行不丢不重 / S4d
+同名争用恰一胜 / S4b 异名全 Succeeded / S4c 8x250 + 2 writer 2000 行不丢不重 / S4d
 4x10 轮多写者 WRITE 幂等）；S5 全量 churn + 内省原子快照判别（3x600=1800 对
 成对创建，ALL 快照 C>=F 违例 == 0 + LOGGERS 分表计数合法）
 
@@ -102,7 +102,7 @@ def count_lines_containing(lines, needle):
 
 def unpack_lines(resp):
     # 解包 LOGGERS 的 list[str]；失败返回空列表
-    if resp.status != ResStatus.eOk or not resp.data:
+    if resp.status != ResStatus.Succeeded or not resp.data:
         return []
     return list(resp.data)
 
@@ -114,10 +114,10 @@ def first_console_state(data):
     return None
 
 def is_legal_status(resp):
-    # 状态码是否属于框架合法集合 {eInvalid, eOk, eNo}
+    # 状态码是否属于框架合法集合 {Invalid, Succeeded, Failed}
     # 兼容两形态：读路径 Response 取 .status；写路径链式收敛为 ResStatus 本体
     status = resp.status if hasattr(resp, "status") else resp
-    return status in (ResStatus.eInvalid, ResStatus.eOk, ResStatus.eNo)
+    return status in (ResStatus.Invalid, ResStatus.Succeeded, ResStatus.Failed)
 
 class StartGate:
     # 起始屏障
@@ -169,7 +169,7 @@ def main():
 
     # 预热：主线程先创建该 tag 的 console logger，使并发段全部走命中路径
     r, _ = capture(lambda: log().tag(k_tag).info("lg3s1_warmup"))
-    check(r == ResStatus.eOk, "S1: 预热创建 console logger " + k_tag)
+    check(r == ResStatus.Succeeded, "S1: 预热创建 console logger " + k_tag)
 
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -180,7 +180,7 @@ def main():
                 gate.wait()
                 for i in range(k_logs_per_thread):
                     resp = log().tag(k_tag).info("lg3s1_t" + str(t) + "_i" + str(i))
-                    if resp == ResStatus.eOk:
+                    if resp == ResStatus.Succeeded:
                         s1_ok_count.append(1)
             workers.append(threading.Thread(target=s1_worker))
         for th in workers:
@@ -191,7 +191,7 @@ def main():
     out = buf.getvalue()
 
     check(len(s1_ok_count) == k_total,
-          f"S1: 响应守恒 eOk == {k_total}（实际 {len(s1_ok_count)}）")
+          f"S1: 响应守恒 Succeeded == {k_total}（实际 {len(s1_ok_count)}）")
 
     markers = collect_tail_markers(out, "lg3s1_t")
     check(len(markers) == k_total,
@@ -236,7 +236,7 @@ def main():
                 gate.wait()  # 屏障对齐：8 线程同时 miss -> 同时升级独占锁
                 for i in range(k_logs_per_thread):
                     resp = log().tag(k_race_tag).info("lg3s2a_t" + str(t) + "_i" + str(i))
-                    if resp == ResStatus.eOk:
+                    if resp == ResStatus.Succeeded:
                         s2a_ok_count.append(1)
             workers.append(threading.Thread(target=s2a_worker))
         for th in workers:
@@ -247,7 +247,7 @@ def main():
     out = buf.getvalue()
 
     check(len(s2a_ok_count) == k_total,
-          f"S2a: 争用创建全部 eOk == {k_total}（实际 {len(s2a_ok_count)}）")
+          f"S2a: 争用创建全部 Succeeded == {k_total}（实际 {len(s2a_ok_count)}）")
 
     loggers_lines = unpack_lines(log_mgr().console().list())
     check(count_lines_containing(loggers_lines, k_race_tag) == 1,
@@ -260,7 +260,7 @@ def main():
           "S2a: 全部 marker 恰出现 1 次（不丢不重）")
 
     race_info = log_mgr().console(k_race_tag).get_info()
-    check(race_info.status == ResStatus.eOk and race_info.data is not None
+    check(race_info.status == ResStatus.Succeeded and race_info.data is not None
           and race_info.data.type == "console",
           f"S2a: LOGGER({k_race_tag}) 命中 console 类型")
 
@@ -281,7 +281,7 @@ def main():
                 gate.wait()
                 for i in range(k_spread_per_thread):
                     resp = log().tag(tag).info("lg3s2b_t" + str(t) + "_i" + str(i))
-                    if resp == ResStatus.eOk:
+                    if resp == ResStatus.Succeeded:
                         s2b_ok_count.append(1)
             workers.append(threading.Thread(target=s2b_worker))
         for th in workers:
@@ -291,7 +291,7 @@ def main():
             th.join()
 
     check(len(s2b_ok_count) == k_spread_total,
-          f"S2b: 分散创建全部 eOk == {k_spread_total}（实际 {len(s2b_ok_count)}）")
+          f"S2b: 分散创建全部 Succeeded == {k_spread_total}（实际 {len(s2b_ok_count)}）")
 
     console_after = len(unpack_lines(log_mgr().console().list()))
     file_after = len(unpack_lines(log_mgr().file().list()))
@@ -303,14 +303,14 @@ def main():
     for t in range(k_spread_threads):
         tag = "lg3_s2_t" + str(t)
         info = log_mgr().console(tag).get_info()
-        if info.status != ResStatus.eOk or info.data is None or info.data.type != "console":
+        if info.status != ResStatus.Succeeded or info.data is None or info.data.type != "console":
             all_spread_hit = False
     check(all_spread_hit, "S2b: 8 个唯一 tag 的 LOGGER 内省全部命中 console 类型")
 
     # ---- S2c：死分支判定登记 ----
     # S2a（同一新 tag 8 线程争用）与 S2b（8 个新 tag 并发创建）是 consoleLog 中
     # 重名防御分支的唯一可能触达场景；双检锁在独占锁内已二次查找确认 key 不存在，
-    # 本组 S2a/S2b 即该防御分支冗余的行为学佐证（全绿、无 eNo 返回）。
+    # 本组 S2a/S2b 即该防御分支冗余的行为学佐证（全绿、无 Failed 返回）。
     print("[INFO] S2c: 最大争用场景已覆盖")
 
     # ========================================================================
@@ -338,8 +338,8 @@ def main():
         return True
 
     # 首次设置为 v1（此后进程内 proxy 恒为 on，v1/v2 交替更新 func）
-    check(log_mgr().console().proxy(s3_proxy_v1).apply() == ResStatus.eOk,
-          "S3: SET_CONSOLE_LOG_PROXY(v1) 返回 eOk")
+    check(log_mgr().console().proxy(s3_proxy_v1).apply() == ResStatus.Succeeded,
+          "S3: SET_CONSOLE_LOG_PROXY(v1) 返回 Succeeded")
 
     with contextlib.redirect_stdout(io.StringIO()):
         # caller 线程：持续 console_log 直到停止门
@@ -350,7 +350,7 @@ def main():
                 while not s3_stop.is_set():
                     resp = log().tag(k_tag).info("lg3s3_t" + str(t) + "_i" + str(i))
                     s3_log_total.append(1)
-                    if resp == ResStatus.eOk:
+                    if resp == ResStatus.Succeeded:
                         s3_log_ok.append(1)
                     i += 1
             callers.append(threading.Thread(target=caller_worker))
@@ -361,7 +361,7 @@ def main():
             def s3_introspect_worker():
                 while not s3_stop.is_set():
                     resp = log_mgr().all()
-                    if resp.status == ResStatus.eOk and isinstance(
+                    if resp.status == ResStatus.Succeeded and isinstance(
                             resp.data, list):
                         st = first_console_state(resp.data)
                         if st and not st.proxy_on:
@@ -379,7 +379,7 @@ def main():
             resp = (log_mgr().console().proxy(s3_proxy_v2).apply()
                     if round_ % 2 == 0
                     else log_mgr().console().proxy(s3_proxy_v1).apply())
-            if resp == ResStatus.eOk:
+            if resp == ResStatus.Succeeded:
                 s3_set_ok.append(1)
             time.sleep(0.0001)
 
@@ -394,20 +394,20 @@ def main():
     total = len(s3_log_total)
 
     check(len(s3_set_ok) == k_set_rounds,
-          f"S3: SET 交替 {k_set_rounds} 轮全部 eOk")
+          f"S3: SET 交替 {k_set_rounds} 轮全部 Succeeded")
     check(v1 + v2 == total,
           f"S3: 写读交错守恒 v1({v1}) + v2({v2}) == log 总数({total})——无 torn function（锁内拷贝快照生效）")
     check(v1 > 0, "S3: v1 实现被观测到")
     check(v2 > 0, "S3: v2 实现被观测到（更新确实生效）")
     check(total > 0, "S3: caller 线程确实执行了日志调用")
-    check(len(s3_log_ok) == total, "S3: 全部 console_log 返回 eOk（穿透态不影响响应码）")
+    check(len(s3_log_ok) == total, "S3: 全部 console_log 返回 Succeeded（穿透态不影响响应码）")
     check(len(s3_bad_level_line) == 0,
           f"S3: 并发内省 ALL 状态段格式合法且 proxy_on（非法 {len(s3_bad_level_line)} 次）")
 
     # ========================================================================
     # Section 4：并发 file logger 创建 × 写入 × 落盘（FileLogger 守恒）
     # ========================================================================
-    # ---- S4a：同名争用——恰一胜，其余重名 eNo ----
+    # ---- S4a：同名争用——恰一胜，其余重名 Failed ----
     k_threads = 8
     same_dir = os.path.join(tmp_dir, "s4a")
     k_same_name = "lg3_s4_same"
@@ -425,10 +425,10 @@ def main():
             resp = log_mgr().dir(same_dir).file(k_same_name).create()
             if not is_legal_status(resp):
                 bad_status.append(1)
-            if resp == ResStatus.eOk:
+            if resp == ResStatus.Succeeded:
                 s4a_create_ok.append(1)
-            elif resp == ResStatus.eNo:
-                # 写路径链式收敛为 ResStatus（无 msg）；重名 eNo 契约消息断言
+            elif resp == ResStatus.Failed:
+                # 写路径链式收敛为 ResStatus（无 msg）；重名 Failed 契约消息断言
                 # 已由 TestYomkLoggerLifecycle S8 经 server 域裸链覆盖
                 s4a_create_no.append(1)
         workers.append(threading.Thread(target=s4a_worker))
@@ -439,9 +439,9 @@ def main():
         th.join()
 
     check(len(s4a_create_ok) == 1,
-          f"S4a: 8 线程并发同名创建恰 1 个 eOk（实际 {len(s4a_create_ok)}）")
+          f"S4a: 8 线程并发同名创建恰 1 个 Succeeded（实际 {len(s4a_create_ok)}）")
     check(len(s4a_create_no) == k_threads - 1,
-          f"S4a: 其余 {k_threads - 1} 个 eNo（契约消息 \"logger '<名>' already exists\"，"
+          f"S4a: 其余 {k_threads - 1} 个 Failed（契约消息 \"logger '<名>' already exists\"，"
           f"实际 {len(s4a_create_no)}）——独占锁互斥下重名检查守恒")
     check(os.path.isfile(os.path.join(same_dir, k_same_name + ".log")),
           "S4a: 胜出者日志文件已落盘")
@@ -452,7 +452,7 @@ def main():
           f"S4a: file logger 仅新增 1 个（无重复注册，实际新增 {file_after_a - file_before_a}）")
     check(console_after_a == console_before_a, "S4a: console logger 数量未受影响")
 
-    # ---- S4b：异名并发——全部 eOk ----
+    # ---- S4b：异名并发——全部 Succeeded ----
     spread_dir = os.path.join(tmp_dir, "s4b")
     s4b_create_ok = []
 
@@ -464,7 +464,7 @@ def main():
             resp = log_mgr().dir(spread_dir).file("lg3_s4_t" + str(t)).create()
             if not is_legal_status(resp):
                 bad_status.append(1)
-            if resp == ResStatus.eOk:
+            if resp == ResStatus.Succeeded:
                 s4b_create_ok.append(1)
         workers.append(threading.Thread(target=s4b_worker))
     for th in workers:
@@ -474,7 +474,7 @@ def main():
         th.join()
 
     check(len(s4b_create_ok) == k_threads,
-          f"S4b: 8 线程异名并发创建全部 eOk（实际 {len(s4b_create_ok)}）")
+          f"S4b: 8 线程异名并发创建全部 Succeeded（实际 {len(s4b_create_ok)}）")
 
     console_after_b = len(unpack_lines(log_mgr().console().list()))
     file_after_b = len(unpack_lines(log_mgr().file().list()))
@@ -492,7 +492,7 @@ def main():
     s4c_write_ok = []
     s4c_stop = threading.Event()
 
-    check(log_mgr().dir(sink_dir).file(k_sink_name).create() == ResStatus.eOk,
+    check(log_mgr().dir(sink_dir).file(k_sink_name).create() == ResStatus.Succeeded,
           "S4c: 创建 sink file logger 成功")
 
     gate = StartGate()
@@ -504,7 +504,7 @@ def main():
                 resp = log().to_sink(k_sink_name).tag("lg3s4c").info("lg3s4c_t" + str(t) + "_i" + str(i))
                 if not is_legal_status(resp):
                     bad_status.append(1)
-                if resp == ResStatus.eOk:
+                if resp == ResStatus.Succeeded:
                     s4c_log_ok.append(1)
         log_workers.append(threading.Thread(target=log_worker))
 
@@ -516,7 +516,7 @@ def main():
                 resp = log_mgr().file(k_sink_name).flush()
                 if not is_legal_status(resp):
                     bad_status.append(1)
-                if resp == ResStatus.eOk:
+                if resp == ResStatus.Succeeded:
                     s4c_write_ok.append(1)
                 time.sleep(0.0002)
         writers.append(threading.Thread(target=writer_worker))
@@ -533,13 +533,13 @@ def main():
         th.join()
 
     # 收尾：把残余缓冲全部落盘
-    check(log_mgr().file(k_sink_name).flush() == ResStatus.eOk,
-          "S4c: 收尾 WRITE 返回 eOk")
+    check(log_mgr().file(k_sink_name).flush() == ResStatus.Succeeded,
+          "S4c: 收尾 WRITE 返回 Succeeded")
 
     check(len(s4c_log_ok) == k_sink_total,
-          f"S4c: 并发写入响应守恒 eOk == {k_sink_total}（实际 {len(s4c_log_ok)}）")
+          f"S4c: 并发写入响应守恒 Succeeded == {k_sink_total}（实际 {len(s4c_log_ok)}）")
     check(len(s4c_write_ok) > 0,
-          f"S4c: writer 线程确实执行了落盘（{len(s4c_write_ok)} 次 eOk）")
+          f"S4c: writer 线程确实执行了落盘（{len(s4c_write_ok)} 次 Succeeded）")
 
     sink_content = read_file(os.path.join(sink_dir, k_sink_name + ".log"))
     sink_lines = count_lines(sink_content)
@@ -561,7 +561,7 @@ def main():
     k_multi_name = "lg3_s4_multi"
     s4d_write_ok = []
 
-    check(log_mgr().dir(multi_dir).file(k_multi_name).create() == ResStatus.eOk,
+    check(log_mgr().dir(multi_dir).file(k_multi_name).create() == ResStatus.Succeeded,
           "S4d: 创建 multi file logger 成功")
     for i in range(k_multi_lines):
         log().to_sink(k_multi_name).tag("lg3s4d").info("lg3s4d_i" + str(i))
@@ -575,7 +575,7 @@ def main():
                 resp = log_mgr().file(k_multi_name).flush()
                 if not is_legal_status(resp):
                     bad_status.append(1)
-                if resp == ResStatus.eOk:
+                if resp == ResStatus.Succeeded:
                     s4d_write_ok.append(1)
         workers.append(threading.Thread(target=s4d_worker))
     for th in workers:
@@ -585,7 +585,7 @@ def main():
         th.join()
 
     check(len(s4d_write_ok) == k_writer_threads_d * k_write_rounds_d,
-          f"S4d: {k_writer_threads_d} 线程 × {k_write_rounds_d} 轮并发 WRITE 全部 eOk"
+          f"S4d: {k_writer_threads_d} 线程 × {k_write_rounds_d} 轮并发 WRITE 全部 Succeeded"
           f"（实际 {len(s4d_write_ok)}）")
 
     multi_content = read_file(os.path.join(multi_dir, k_multi_name + ".log"))
@@ -647,8 +647,8 @@ def main():
     # 预热 sink：churn 之外的所有日志调用一律使用已存在 logger，
     # 确保新 logger 只由 churn 线程"先 console 后 file"成对产生（判别式前提）
     r, _ = capture(lambda: console_level(1, k_console_sink, "lg3s5_warmup"))
-    check(r == ResStatus.eOk, "S5: 预热 console sink logger 成功")
-    check(log_mgr().dir(pair_dir).file(k_file_sink).create() == ResStatus.eOk,
+    check(r == ResStatus.Succeeded, "S5: 预热 console sink logger 成功")
+    check(log_mgr().dir(pair_dir).file(k_file_sink).create() == ResStatus.Succeeded,
           "S5: 预热 file sink logger 成功")
 
     # 起点计数快照
@@ -681,15 +681,15 @@ def main():
                     console_resp = log().tag(name).info("lg3s5_pair")
                     if not is_legal_status(console_resp):
                         bad_status.append(1)
-                    if console_resp == ResStatus.eOk:
+                    if console_resp == ResStatus.Succeeded:
                         s5_pair_console_ok.append(1)
                     # 成对语义：console 先于 file（任意真实时刻 C(T) >= F(T)）
                     file_resp = log_mgr().dir(pair_dir).file(name).create()
                     if not is_legal_status(file_resp):
                         bad_status.append(1)
-                    if file_resp == ResStatus.eOk:
+                    if file_resp == ResStatus.Succeeded:
                         s5_pair_file_ok.append(1)
-                    elif file_resp == ResStatus.eNo:
+                    elif file_resp == ResStatus.Failed:
                         s5_pair_file_no.append(1)
             churn_threads.append(threading.Thread(target=churn_worker))
 
@@ -708,7 +708,7 @@ def main():
                     all_resp = log_mgr().all()
                     if not is_legal_status(all_resp):
                         bad_status.append(1)
-                    if (all_resp.status == ResStatus.eOk
+                    if (all_resp.status == ResStatus.Succeeded
                             and isinstance(all_resp.data, list)):
                         # 开关被 s5_switch 线程并发翻转，组合任意；仅 proxy_on 恒定
                         st = first_console_state(all_resp.data)
@@ -738,7 +738,7 @@ def main():
                     resp = switch_level(level, turn_on)
                     if not is_legal_status(resp):
                         bad_status.append(1)
-                    if resp == ResStatus.eOk:
+                    if resp == ResStatus.Succeeded:
                         s5_switch_ok.append(1)
                     time.sleep(0.00005)
             switch_threads.append(threading.Thread(target=switch_worker))
@@ -753,7 +753,7 @@ def main():
                         "lg3s5_c" + str(t) + "_r" + str(round_))
                     if not is_legal_status(resp):
                         bad_status.append(1)
-                    if resp == ResStatus.eOk:
+                    if resp == ResStatus.Succeeded:
                         s5_console_ok.append(1)
             console_threads.append(threading.Thread(target=console_worker))
 
@@ -767,13 +767,13 @@ def main():
                         "lg3s5_f" + str(t) + "_r" + str(round_))
                     if not is_legal_status(resp):
                         bad_status.append(1)
-                    if resp == ResStatus.eOk:
+                    if resp == ResStatus.Succeeded:
                         s5_file_ok.append(1)
                     if round_ % 20 == 19:
                         write_resp = log_mgr().file(k_file_sink).flush()
                         if not is_legal_status(write_resp):
                             bad_status.append(1)
-                        if write_resp == ResStatus.eOk:
+                        if write_resp == ResStatus.Succeeded:
                             s5_write_ok.append(1)
             file_threads.append(threading.Thread(target=file_worker))
 
@@ -803,15 +803,15 @@ def main():
 
     # ---- 收尾：四级别全 ON + file sink 落盘 ----
     check(log_mgr().console().level(Log.eDebug).enable() ==
-          ResStatus.eOk, "S5: 收尾 ON debug eOk")
+          ResStatus.Succeeded, "S5: 收尾 ON debug Succeeded")
     check(log_mgr().console().level(Log.eInfo).enable() ==
-          ResStatus.eOk, "S5: 收尾 ON info eOk")
+          ResStatus.Succeeded, "S5: 收尾 ON info Succeeded")
     check(log_mgr().console().level(Log.eWarn).enable() ==
-          ResStatus.eOk, "S5: 收尾 ON warn eOk")
+          ResStatus.Succeeded, "S5: 收尾 ON warn Succeeded")
     check(log_mgr().console().level(Log.eError).enable() ==
-          ResStatus.eOk, "S5: 收尾 ON error eOk")
-    check(log_mgr().file(k_file_sink).flush() == ResStatus.eOk,
-          "S5: 收尾 file sink WRITE eOk")
+          ResStatus.Succeeded, "S5: 收尾 ON error Succeeded")
+    check(log_mgr().file(k_file_sink).flush() == ResStatus.Succeeded,
+          "S5: 收尾 file sink WRITE Succeeded")
 
     # ---- 快照判别式：ALL 快照验证 C >= F（嵌套双锁原子快照）；
     # LOGGERS 按类型端点分表快照验证计数合法性（非负且不超最终值）----
@@ -860,13 +860,13 @@ def main():
     check(len(s5_bad_level_line) == 0,
           f"S5: 并发下 ALL 状态段格式合法且 proxy_on 恒定（非法 {len(s5_bad_level_line)} 次）")
     check(len(bad_status) == 0,
-          f"S5: 全部响应码属于 {{eInvalid,eOk,eNo}}（非法状态码 {len(bad_status)} 次）")
+          f"S5: 全部响应码属于 {{Invalid,Succeeded,Failed}}（非法状态码 {len(bad_status)} 次）")
 
     # ---- churn 守恒 ----
     check(len(s5_pair_console_ok) == k_pair_total,
-          f"S5: 成对创建 console 侧守恒 eOk == {k_pair_total}（实际 {len(s5_pair_console_ok)}）")
+          f"S5: 成对创建 console 侧守恒 Succeeded == {k_pair_total}（实际 {len(s5_pair_console_ok)}）")
     check(len(s5_pair_file_ok) == k_pair_total,
-          f"S5: 成对创建 file 侧守恒 eOk == {k_pair_total}（实际 {len(s5_pair_file_ok)}）")
+          f"S5: 成对创建 file 侧守恒 Succeeded == {k_pair_total}（实际 {len(s5_pair_file_ok)}）")
     check(len(s5_pair_file_no) == 0, "S5: 成对创建无重名失败（唯一名设计）")
     check(final_c - base_c == k_pair_total,
           f"S5: console logger 最终新增 == {k_pair_total}（实际 {final_c - base_c}）——并发创建无丢失")
@@ -874,14 +874,14 @@ def main():
           f"S5: file logger 最终新增 == {k_pair_total}（实际 {final_f - base_f}）——并发创建无丢失")
 
     check(len(s5_console_ok) == k_console_threads * k_console_rounds,
-          f"S5: console 日志守恒 eOk == {k_console_threads * k_console_rounds}"
+          f"S5: console 日志守恒 Succeeded == {k_console_threads * k_console_rounds}"
           f"（实际 {len(s5_console_ok)}）——级别开关并发翻转不影响响应码")
     check(len(s5_file_ok) == k_file_threads * k_file_rounds,
-          f"S5: file 日志守恒 eOk == {k_file_threads * k_file_rounds}（实际 {len(s5_file_ok)}）")
+          f"S5: file 日志守恒 Succeeded == {k_file_threads * k_file_rounds}（实际 {len(s5_file_ok)}）")
     check(len(s5_switch_ok) == k_switch_threads * k_switch_rounds,
-          f"S5: 级别开关翻转守恒 eOk == {k_switch_threads * k_switch_rounds}（实际 {len(s5_switch_ok)}）")
+          f"S5: 级别开关翻转守恒 Succeeded == {k_switch_threads * k_switch_rounds}（实际 {len(s5_switch_ok)}）")
     check(len(s5_write_ok) > 0,
-          f"S5: 周期性 WRITE 确实执行（{len(s5_write_ok)} 次 eOk）")
+          f"S5: 周期性 WRITE 确实执行（{len(s5_write_ok)} 次 Succeeded）")
     check(len(s5_introspect_ok) > 0,
           f"S5: 内省线程确实观测到 ALL（{len(s5_introspect_ok)} 次）")
 

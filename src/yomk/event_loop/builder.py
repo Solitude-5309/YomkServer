@@ -118,10 +118,10 @@ class EventLoopBuilder:
         返回全部循环名（裸 list）；未初始化返回 Invalid，类型不符返回 No。
         """
         res = _facade.api_request(LOOP_LOOPS, None)
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, StringArray)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 
@@ -139,10 +139,10 @@ class EventLoopBuilder:
         返回全部循环的内省元信息（裸 list）；未初始化返回 Invalid，类型不符返回 No。
         """
         res = _facade.api_request(LOOP_ALL, None)
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, EventLoopInfoList)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 

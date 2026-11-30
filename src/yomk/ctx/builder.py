@@ -103,7 +103,7 @@ class ContextValueBuilder:
             diag_error("YomkServer is not initialized")
             return self._default
         res = _facade.api_request(CTX_GET, Context(self._key, self._default, self._group))
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             if res.data is None:
                 return self._default
             hit = unpack(res.data, self._cls)
@@ -234,7 +234,7 @@ class ContextBuilder:
         server = _facade.current_server()
         if server is None:
             diag_error("YomkServer is not initialized")
-            return Response(ResStatus.eInvalid, "YomkServer is not initialized")
+            return Response(ResStatus.Invalid, "YomkServer is not initialized")
         return None
 
     def keys(self):
@@ -246,10 +246,10 @@ class ContextBuilder:
         if guard:
             return guard
         res = _facade.api_request(CTX_KEYS, String(self._group))
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, StringArray)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 
@@ -272,10 +272,10 @@ class ContextBuilder:
         if guard:
             return guard
         res = _facade.api_request(CTX_GROUPS, None)
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, StringArray)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 
@@ -288,10 +288,10 @@ class ContextBuilder:
         if guard:
             return guard
         res = _facade.api_request(CTX_ALL, None)
-        if res.status == ResStatus.eOk:
+        if res.status == ResStatus.Succeeded:
             r = unpack(res.data, ContextGroupInfoList)
             if not r:
-                return Response(ResStatus.eNo, r.error)
+                return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
         return res
 

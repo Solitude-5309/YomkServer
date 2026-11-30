@@ -19,7 +19,7 @@ Python 链对象按值持有、无悬垂风险，但 `log()` 域入口在调用�
 
 | 字段 | 说明 |
 |---|---|
-| `status` | `Succeeded (0)`：调用成功；`Failed (1)`：服务端执行失败，含目标服务/函数不存在等 not-found；`Invalid (-1)`：入参非法或服务器未初始化（Python 常量 `ResStatus.eOk / eNo / eInvalid` 为同值别名） |
+| `status` | `Succeeded (0)`：调用成功；`Failed (1)`：服务端执行失败，含目标服务/函数不存在等 not-found；`Invalid (-1)`：入参非法或服务器未初始化（Python 常量 `ResStatus.Succeeded / Failed / Invalid`） |
 | `msg` | 状态描述文本 |
 | `data` | 可选的负载消息（任意 Python 对象，直接访问属性） |
 
@@ -83,8 +83,8 @@ class MyService(YomkService):
         # 端点体内精确校验：unpack 判真取 r.msg、判假取 r.error（文案两侧均为 TYPE_NAME）
         r = unpack(msg, String)
         if not r:
-            return Response(ResStatus.eNo, r.error)
-        return Response(ResStatus.eOk, "hello " + r.msg.value)
+            return Response(ResStatus.Failed, r.error)
+        return Response(ResStatus.Succeeded, "hello " + r.msg.value)
 
 server().init()                                  # 框架初始化
 server().srv(MyService).create()                 # 创建并注册服务
@@ -147,7 +147,7 @@ class MyService(YomkService):
         return 0
 ```
 
-`weak_func(func, discard=None)` 的 `discard` 声明失效丢弃形态：`None`（缺省，未显式声明）由**消费槽位注册期按 API 形态自动填充**——checker 槽填 `"check"`、monitor 槽填 `"none"`、fn_pool/event_loop 槽填 `"response"`，未过槽位直调兜底 `"response"`；也可显式声明：`"response"` 得 `eNo` + 契约消息 `"service has been deleted or unregistered, callback ignored."`、`"check"`（checker 用）放行 `CheckStatus.eAccept`、`"none"`（void 语义回调）得 `None`，三种形态均同时打错误日志。显式声明与槽位不符时**注册期立即打错误诊断**（早于回调真正被调用），携带具体值告知问题所在；裸回调（非 weak_func 产物）无丢弃契约，不做校验。
+`weak_func(func, discard=None)` 的 `discard` 声明失效丢弃形态：`None`（缺省，未显式声明）由**消费槽位注册期按 API 形态自动填充**——checker 槽填 `"check"`、monitor 槽填 `"none"`、fn_pool/event_loop 槽填 `"response"`，未过槽位直调兜底 `"response"`；也可显式声明：`"response"` 得 `Failed` + 契约消息 `"service has been deleted or unregistered, callback ignored."`、`"check"`（checker 用）放行 `CheckStatus.eAccept`、`"none"`（void 语义回调）得 `None`，三种形态均同时打错误日志。显式声明与槽位不符时**注册期立即打错误诊断**（早于回调真正被调用），携带具体值告知问题所在；裸回调（非 weak_func 产物）无丢弃契约，不做校验。
 
 ## 注意事项
 
