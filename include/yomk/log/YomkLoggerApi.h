@@ -58,6 +58,9 @@
  *     global master switch state (6 levels + proxy, the two master switches are independent)
  * @li yomk::log_mgr().all(): all loggers with per-logger gating state (LoggerInfoList)
  *
+ * @par Version
+ * @li yomk::log_mgr().version(): log module version string (compile-time constant, does not go through the request channel)
+ *
  * @warning The log() domain entry captures the location on the calling line, use inline in a single expression only, never cache or reuse the builder!
  */
 // @zh: 日志链式 Builder，发射与门控/内省/生命周期管理分域
@@ -86,6 +89,8 @@
 // @zh: yomk::log_mgr().console(name).get_info() / yomk::log_mgr().file(name).get_info()：指定日志器状态（两表允许同名，须按类型精确单查）
 // @zh: yomk::log_mgr().console().status() / yomk::log_mgr().file().status()：全局主闸状态（6 级别 + proxy，两套主闸相互独立）
 // @zh: yomk::log_mgr().all()：全部日志器及逐器门控状态（LoggerInfoList）
+// @zh: 版本
+// @zh: yomk::log_mgr().version()：log 模块版本号（编译期常量，不经请求通道）
 // @zh: warning log() 域入口在调用行捕获位置，仅限单表达式内联使用，禁止缓存复用 Builder！
 // 公开面仅暴露域入口, builder/分面类机制内敛, 调用方全程以 auto 接收,从不具名引用类型
 namespace yomk::detail

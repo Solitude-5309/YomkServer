@@ -33,6 +33,9 @@
  * @li yomk::event_loop().loop(name).tag_count(n).get_info(): status of the given loop plus a sample of the first n tags at the queue head (n omitted means default 3)
  * @li yomk::event_loop().all(): full status of all loops
  *
+ * @par Version
+ * @li yomk::event_loop().version(): event_loop module version string (compile-time constant, does not go through the request channel)
+ *
  * @warning Receive the builder with auto throughout, use it only inline within a single expression, never cache and reuse it!
  */
 // @zh: 事件循环链式 Builder：生命周期 / 投递 / 内省
@@ -50,6 +53,8 @@
 // @zh: li yomk::event_loop().list()：全部循环名清单（StringArray，字典序）
 // @zh: li yomk::event_loop().loop(name).tag_count(n).get_info()：指定循环状态与队列头 n 条 tag 采样（n 省略 = 缺省 3）
 // @zh: li yomk::event_loop().all()：全部循环全量状态
+// @zh: par 版本
+// @zh: li yomk::event_loop().version()：event_loop 模块版本号（编译期常量，不经请求通道）
 // @zh: warning builder 全程 auto 接收，仅限单表达式内联使用，禁止缓存复用！
 // 公开面仅暴露域入口, builder 机制内敛, 调用方全程以 auto 接收,从不具名引用类型
 namespace yomk::detail

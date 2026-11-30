@@ -22,6 +22,7 @@
 | 指定服务的函数清单 | `yomk::srv_info().srv_name("/服务名").functions()` | `Response` 携带 FuncInfoList 结构化清单（`msg` 恒 "ok"；服务不存在时为空清单） |
 | 单函数元信息 | `yomk::srv_info().fn_url("/服务名/函数名").get_info()` | `Response` 携带结构化 FuncInfo 包（`msg` 恒 "ok"，数据在 `data`） |
 | 全量服务拓扑 | `yomk::srv_info().all()` | `Response` 携带 ServerServiceInfoList 层级包（`msg` 恒 "ok"）：每项 `serviceName` 服务名 + `funcs` 函数元信息列表 |
+| 版本号 | `yomk::srv_info().version()` | 模块版本串（编译期常量，不经请求通道，返回 `std::string`） |
 
 结构化函数元信息 `FuncInfo` 字段：`funcName`（路由名，带 `/` 前缀）、`msgName`（期望消息类型名，未声明为空）、`description`（函数说明，未声明为空）。
 

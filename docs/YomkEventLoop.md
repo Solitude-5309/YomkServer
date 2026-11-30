@@ -26,6 +26,7 @@
 | 异步取结果 | 同上 + `.on_done(cb)` | 链 `.on_done(cb)` 后 `.post()` → 事件执行完毕回调一次，参数即处理函数结果（回调在循环线程执行，四条硬约束见「异步完成回调」） |
 | 阻塞投递 | 同上 | `.post_wait()` → `Response`（阻塞等待执行完成，**返回值即处理函数的执行结果**；与 `.on_done()` 互斥） |
 | 内省 | `yomk::event_loop().loop(name).tag_count(n)` / — | `.get_info()` 单循环状态 + 队列头 n 条 tag 采样（n 省略 = 缺省 3）/ `.list()` 循环名清单（StringArray 字典序）/ `.all()` 全量状态，均 → `Response` |
+| 版本 | `yomk::event_loop().version()` | 模块版本号字符串（编译期常量，不经请求通道，返回 `std::string`） |
 
 > 以下为用法片段（假设框架已 `init()`）；完整可编译、带 main 的程序见文末「完整示例」。
 

@@ -1130,8 +1130,8 @@ ExtensionName/
 // /ExtensionService/* 扩展服务 URL 常量：与 SDK 内置模块同风格（参考 yomk/fn_pool/YomkFunctionPoolUrl.h），
 // inline constexpr std::string_view 编译期常量，请求链全程 string_view 透传，调用路径零堆分配。
 // yomk::url::ext 为扩展子命名空间：扩展的 url 常量落各自子命名空间，不占 yomk::url 根；
-// 常量名一律 k 前缀 + PascalCase：域由命名空间表达、不再自我前缀（kVersion 而非 kExtVersion）；
-// 语义描述常量同名 + Desc（kVersionDesc）。规范见 docs/yomk命名原则.md §1.4 / §5。
+// 常量名一律 k 前缀 + PascalCase：域已由命名空间表达，不再自我前缀（kVersion 而非 kExtVersion）；
+// 语义描述常量取同名 + Desc（kVersionDesc）。规范见 docs/yomk命名原则.md §1.4 / §5。
 namespace yomk::url::ext
 {
 // /ExtensionService/*（语义描述与 URL 常量集中置放：URL 集中在前、Desc 集中在后，按序一一对应）
@@ -1233,7 +1233,7 @@ YOMK_DEFINE_MSG_NS(ext, yomk::payload::ext::ExtEchoRsp, ExtEchoRsp, d);
 //    不重复封装通用请求链（url/msg/request 归 yomk::server()）；
 // 2. 也可以完全不写 API 方法，但须在本文件注释写清统一调用方式及 url 的功能作用，
 //    如：yomk::server().url(yomk::url::ext::kVersion).request() —— version 即 /ExtensionService/version 版本查询；
-//    yomk::server().url(yomk::url::ext::kEcho).msg(...).request() —— echo 即 /ExtensionService/echo 回显；
+//    yomk::server().url(yomk::url::ext::kEcho).msg(<msg>).request() —— echo 即 /ExtensionService/echo 回显；
 // 3. 请求一律优先使用统一请求接口 yomk::server().url(<url>).msg(<msg>).request()，
 //    扩展终结方法只是其上的薄封装（如 yomk::ext().version()、yomk::ext().echo(req)），屏蔽裸 URL、不另造请求通道。
 // Builder 落 yomk::detail::ext 子命名空间，域入口 yomk::ext() 保持不变。

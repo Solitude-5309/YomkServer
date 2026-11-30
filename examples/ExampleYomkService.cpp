@@ -61,7 +61,7 @@
 // yomk::server().srv_name(name).srv_ptr(ptr).add()                注册已有实例（同名即替换）
 // yomk::server().srv_name(name).remove()                     注销服务（删除即停）
 // yomk::server().boot_ptr(cfg).run()                             启动编排（before -> start -> after）
-// yomk::server().url(u).request(msg) / .async(cb).request(msg)  同步 / 异步请求
+// yomk::server().url(u)[.msg(m)].request() / .async(cb)[.msg(m)].request()  同步 / 异步请求
 // yomk::server().instance().get() / yomk::server().instance()            全局单例
 // yomk::srv_info().services() / .srv_name(n).functions() / .fn_url(u).get_info() / .all()  调用拓扑自省
 // installFunc("/x", &C::m[, yomk::msgs::Msg::kTypeName][, "desc"]) / weakFunc(&Class::Method) / 成员 request  服务侧 API

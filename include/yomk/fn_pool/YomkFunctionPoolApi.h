@@ -32,6 +32,9 @@
  * @li yomk::fn_pool().fn_name(name).get_info(): metadata of the given function
  * @li yomk::fn_pool().all(): metadata of all functions
  *
+ * @par Version
+ * @li yomk::fn_pool().version(): fn_pool module version string (compile-time constant, does not go through the request channel)
+ *
  * @warning Receive the builder with auto throughout, use it only inline within a single expression, never cache and reuse it!
  */
 // @zh: 函数池链式 Builder：注册 / 调用 / 内省
@@ -46,6 +49,8 @@
 // @zh: li yomk::fn_pool().list()：全部函数名清单（StringArray）
 // @zh: li yomk::fn_pool().fn_name(name).get_info()：指定函数元信息
 // @zh: li yomk::fn_pool().all()：全部函数元信息
+// @zh: par 版本
+// @zh: li yomk::fn_pool().version()：fn_pool 模块版本号（编译期常量，不经请求通道）
 // @zh: warning builder 全程 auto 接收，仅限单表达式内联使用，禁止缓存复用！
 // 公开面仅暴露域入口, builder 机制内敛, 调用方全程以 auto 接收,从不具名引用类型
 namespace yomk::detail

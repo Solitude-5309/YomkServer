@@ -64,6 +64,8 @@
 | `yomk::log_mgr().console().status()` / `.file().status()` | 全局主闸状态 `LoggerState`（六级别开关 + `proxyOn`；与逐器门控层相互独立） |
 | `yomk::log_mgr().all()` | 全部日志器及逐器门控状态（LoggerInfoList；每条内嵌 `LoggerState` 状态段为该器门控层真值） |
 
+版本号：`yomk::log_mgr().version()` → log 模块版本串（编译期常量，不经请求通道）。
+
 > 以下为用法片段（假设框架已 `init()`）；完整可编译、带 main 的程序见文末「完整示例」。
 
 ## 使用示例

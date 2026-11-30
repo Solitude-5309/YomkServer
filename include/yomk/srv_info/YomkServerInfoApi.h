@@ -22,6 +22,9 @@
  * @li yomk::srv_info().all(): full topology of services and their functions (ServerServiceInfoList,
  *     hierarchy is service -> function metadata)
  *
+ * @par Version
+ * @li yomk::srv_info().version(): srv_info module version string (compile-time constant, does not go through the request channel)
+ *
  * @note Accumulated names/urls are copied into internal std::string storage; arguments carry no lifetime constraint beyond the call
  */
 // @zh: 服务拓扑内省链式 Builder：services / functions / get_info / all 读终结
@@ -30,6 +33,8 @@
 // @zh: li yomk::srv_info().srv_name(name).functions()：指定服务全部功能函数（FuncInfoList 结构化清单）；服务不存在时 msg 恒 "ok" 且清单为空
 // @zh: li yomk::srv_info().fn_url("/服务名/函数名").get_info()：单函数元信息（FuncInfo 包，msg 恒 "ok"）
 // @zh: li yomk::srv_info().all()：全量服务及功能函数拓扑（ServerServiceInfoList，层级为服务 → 函数元信息）
+// @zh: par 版本
+// @zh: li yomk::srv_info().version()：srv_info 模块版本号（编译期常量，不经请求通道）
 // @zh: note 累积的名称/url 拷贝进内部 std::string 存储，参数无本次调用之外的生命周期约束
 // 公开面仅暴露域入口 yomk::srv_info(), builder 机制内敛, 调用方全程以 auto 接收,从不具名引用类型
 namespace yomk::detail

@@ -22,6 +22,7 @@
 | 注销 | `yomk::fn_pool().fn_name(name)` | `.uninstall()` → `ResStatus`（名字不存在 `Failed`） |
 | 调用 | `yomk::fn_pool().fn_name(name).msg(msg)` | `.call()` → `Response`（即函数返回值；`msg` 可省略 = 空消息；**阻塞至函数执行完成**；名字不存在 `Failed`） |
 | 内省 | `yomk::fn_pool().fn_name(name)` / — | `.get_info()` 单函数元信息 / `.list()` 函数名清单（StringArray）/ `.all()` 全量元信息（FuncInfoList），均 → `Response` |
+| 版本 | `yomk::fn_pool().version()` | 模块版本号字符串（编译期常量，不经请求通道，返回 `std::string`） |
 
 > 以下为用法片段（假设框架已 `init()`）；完整可编译、带 main 的程序见文末「完整示例」。
 

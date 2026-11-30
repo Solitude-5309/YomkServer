@@ -44,6 +44,9 @@
  * @li yomk::ctx().groups(): list of all group names, returns Response (StringArray)
  * @li yomk::ctx().all(): introspection metadata of all groups and all their keys, returns Response (ContextGroupInfoList)
  *
+ * @par Version
+ * @li yomk::ctx().version(): ctx module version string (compile-time constant, does not go through the request channel)
+ *
  * @par Other notes
  * @li key/group accumulate as views; omitting group name g defaults to "main"
  * @li The read path returns Invalid if uninitialized and logs diagnostics; three-state convergence of the write path is carried by the request domain .status()
@@ -73,6 +76,8 @@
 // @zh: li yomk::ctx().key(n).group(g).info()：指定上下文键状态，返回 Response
 // @zh: li yomk::ctx().groups()：全部组名清单，返回 Response（StringArray）
 // @zh: li yomk::ctx().all()：全部组及其全部键的内省元信息，返回 Response（ContextGroupInfoList）
+// @zh: par 版本
+// @zh: li yomk::ctx().version()：ctx 模块版本号（编译期常量，不经请求通道）
 // @zh: par 其他说明
 // @zh: li key/group 为 view 累积，组名 g 省略即缺省 "main"
 // @zh: li 读路径未初始化返回 Invalid 并记录诊断信息；写路径三态收敛由请求域 .status() 承担

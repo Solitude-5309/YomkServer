@@ -224,7 +224,7 @@ struct QualityCheckReq
     std::int32_t count;     // 抽检件数
 };
 
-YOMK_DEFINE_MSG(::QualityCheckReq, QualityCheckReq, req);
+YOMK_DEFINE_MSG(::QualityCheckReq, QualityCheckReq, d);
 
 class ArmStationService : public YomkService
 {
@@ -268,10 +268,10 @@ public:
             return {yomk::payload::ResStatus::Failed, data.error()};
         }
         std::ostringstream oss;
-        oss << "质量抽检执行：工位 " << data->req.station << " 抽检 " << data->req.count << " 件";
+        oss << "质量抽检执行：工位 " << data->d.station << " 抽检 " << data->d.count << " 件";
         yomk::log().tag("arm.station").info(oss.str());
         return {yomk::payload::ResStatus::Succeeded,
-            "quality check passed: " + data->req.station + ", " + std::to_string(data->req.count) + " pcs"};
+            "quality check passed: " + data->d.station + ", " + std::to_string(data->d.count) + " pcs"};
     }
 };
 
