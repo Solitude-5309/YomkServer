@@ -168,9 +168,9 @@ class MyService(YomkService):
 
 第三方扩展（仓库 `template/extension/` 形态）的运行时域 `yomk/<域>/` 与框架各域同构，可选提供 `builder.py`（+ `__init__.pyi`/`builder.pyi` 类型桩）。约定三条 API 形态纪律：
 
-1. **builder 是模块自己的 API**：只封装本模块自有接口（模板仅版本查询终结 `extension().version()`），不重复框架通用请求链路；
+1. **builder 是模块自己的 API**：只封装本模块自有接口（模板为无参 `version()` + 带参 `echo(req)` 两个终结），不重复框架通用请求链路；
 2. **builder 可省略**：不提供时须在运行时域 `__init__` 或 URL 常量池注释中写明统一请求调用形态，并说明各 URL 常量的功能作用，保证使用方无 builder 也有文档可循；
-3. **推荐优先使用统一请求接口**：`server().url(EXTENSION_ECHO).msg(ExtensionRequest("hello ext")).request()` 是框架封装好的统一请求形态（屏蔽 URL 之下的路由细节），扩展调用首选；builder 终结仅作模块自有便捷入口。
+3. **推荐优先使用统一请求接口**：`server().url(EXTENSION_ECHO).msg(ExtEchoReq("hello ext")).request()` 是框架封装好的统一请求形态（屏蔽 URL 之下的路由细节），扩展调用首选；builder 终结仅作模块自有便捷入口。
 
 ## 完整示例
 

@@ -27,8 +27,9 @@ TemplateProject/
 │   └── MyBoot.py           # 生命周期管理
 ├── config/
 │   └── config.json         # 配置文件
-├── msgs/
-│   └── YomkMsgs.py         # 消息包定义
+├── interfaces/             # 工程对外接口声明集中管理：消息包 + URL/描述常量
+│   ├── ProjectMsg.py       # 消息包定义（继承 YomkMsg，Python 无独立 Payload 层——消息类字段即载荷）
+│   └── ConfigServiceUrl.py # URL 常量与内省描述常量（install_func 第三/四参引用，惯例见 docs/YomkServer.md）
 ├── services/               # 服务实现（按业务分子目录）
 │   └── ConfigService.py
 ├── typedefine/
@@ -43,7 +44,7 @@ TemplateProject/
 |------|------|
 | `boot/` | 程序生命周期管理（before/start/after），路径推导、Context 创建、按需启动服务 |
 | `config/` | 配置文件目录 |
-| `msgs/` | 所有服务间通信的消息包定义集中管理 |
+| `interfaces/` | 工程对外接口声明集中管理：消息包（ProjectMsg.py）+ URL/语义描述常量（ConfigServiceUrl.py，按服务分子文件，install_func 第三/四参引用） |
 | `services/` | 所有服务实现，按业务类别分子目录存放 |
 | `typedefine/` | 常量定义、类型别名等公共定义 |
 
@@ -56,21 +57,22 @@ python main.py
 
 `check_env.sh` 检查 python3 可用性并验证 `import yomk.server`（含命名空间锚点），输出框架版本；失败时提示 PYTHONPATH 应指向的 site-packages 路径。
 
-## 生命周期说明
+## 演示的框架要素
 
-`MyBoot` 管理程序三阶段生命周期：
+main.py → boot/MyBoot.py 一条线读完全部要素，启动运行即可在日志中看到各项真实跑通：
 
-| 阶段 | 方法 | 用途 |
+| 要素 | 框架机制 | 演示落点 |
 |------|------|------|
-| 启动前 | `before()` | 创建 Context、EventLoop、注册 FunctionPool、设置日志代理等 |
-| 启动中 | `start()` | 注册并启动服务 |
-| 启动后 | `after()` | 调用服务接口做初始化、自启动任务等 |
+| Boot 三段式生命周期 | `YomkBoot` before/start/after，任一阶段返回非 0 即中止 | `MyBoot` |
+| 服务注册 | 创建器映射表 + `srv_ptr/srv_name().add()` 按需启动 | `MyBoot.start` |
+| 服务与路由 | 派生 `YomkService`，`init()` 内 `install_func`；url = 服务名 + funcName | `ConfigService` |
+| 语义描述与内省 | DESC 五章节描述常量（`install_func` 第四参）+ `srv_info().functions()` 消费 | `interfaces/ConfigServiceUrl.py` / `MyBoot.after` |
+| 自定义消息收发 | 继承 `YomkMsg`（TYPE_NAME 自动全限定）、`unpack` 判真假 | `/get` `/set` |
+| Context 全局 K-V | `ctx().key(k).value(msg).create()` 写、`.msg(cls).with_default(d).get()` 读 | 配置文件路径 |
+| 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async_(cb).msg(m).request()` | `MyBoot.after` |
+| EventLoop | `event_loop().loop(n).handle_fn(fn).start()` / `.msg(m).loop(n).post()` | `MyBoot.after` |
+| FunctionPool | `fn_pool().fn_name(n).fn(f).install()` / `.msg(m).call()` | `MyBoot.after` |
+| 日志 | `log().tag(t).info(...)` / `.error(...)` | 全程 |
 
-## 核心组件速查
-
-| 组件 | 用途 | 链式域入口 |
-|------|------|------------|
-| YomkContext | 全局 K-V 状态管理 | `ctx().key(k).group(g).value(msg).create()` / `.set()` / `.destroy()`；读取 `ctx().key(k).msg(cls).with_default(msg).get()` |
-| YomkEventLoop | 线程隔离事件循环 | `event_loop().loop(n).handle_fn(f).start()` / `.post()` / `.post_wait()` |
-| YomkFunctionPool | 动态公共函数池 | `fn_pool().fn_name(n).fn(f).install()` / `.msg(msg).call()` |
-| YomkLogger | 多级别日志系统 | `log().info(...)` / `log().error(...)`；文件日志器 `log_mgr().dir(d).file(n).create()` |
+> 版本号口径：Python 版单一来源为 `typedefine/TypeDefine.py` 的 `APP_VERSION` 常量（C++ 版为 CMake 编译期注入，无构建期注入机制）。
+> 更多框架能力（call 服务内直调、日志代理与文件日志、EventLoop 内省/stop/destroy、FunctionPool 卸载与元信息查询等）模板不演示，见 docs/ 各文档。

@@ -1,12 +1,15 @@
 import json
 from typedefine.TypeDefine import CTX_CONFIG_PATH, APP_VERSION
+from interfaces.ConfigServiceUrl import (CFG_GET_DESC, CFG_LOAD_DESC,
+                                         CFG_RELOAD_DESC, CFG_SET_DESC,
+                                         CFG_VERSION_DESC)
+from interfaces.ProjectMsg import ConfigKey, ConfigKeyValue
 from yomk.server import YomkService
 from yomk.ctx import ctx
 from yomk.log import log
+from yomk.msgs import String
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.YomkMsg import unpack
-from yomk.msgs.std_msg import String
-from msgs.YomkMsgs import ConfigKey, ConfigKeyValue
 
 
 class ConfigService(YomkService):
@@ -17,12 +20,13 @@ class ConfigService(YomkService):
         self.config_json = {}
 
     def init(self):
-        # 端点声明第三参传 msg.TYPE_NAME（禁止手写字面量，与框架服务同规）
-        self.install_func("/load", self.load_config)
-        self.install_func("/get", self.get_config, ConfigKey.TYPE_NAME)
-        self.install_func("/set", self.set_config, ConfigKeyValue.TYPE_NAME)
-        self.install_func("/reload", self.reload_config)
-        self.install_func("/version", self.version)
+        # 端点声明第三参传 msg.TYPE_NAME（禁止手写字面量，与框架服务同规）；
+        # 第四参内省描述为推荐惯例而非强制，常量与 URL 同置 interfaces/ConfigServiceUrl.py
+        self.install_func("/load", self.load_config, "", CFG_LOAD_DESC)
+        self.install_func("/get", self.get_config, ConfigKey.TYPE_NAME, CFG_GET_DESC)
+        self.install_func("/set", self.set_config, ConfigKeyValue.TYPE_NAME, CFG_SET_DESC)
+        self.install_func("/reload", self.reload_config, "", CFG_RELOAD_DESC)
+        self.install_func("/version", self.version, "", CFG_VERSION_DESC)
         log().tag("ConfigService::init").info("install func [ /load /get /set /reload /version ] to ", self.get_name())
 
     def load_config(self, msg):
@@ -56,7 +60,7 @@ class ConfigService(YomkService):
             value = current
         else:
             value = json.dumps(current, ensure_ascii=False)
-        return Response(ResStatus.Succeeded, "ok", value)
+        return Response(ResStatus.Succeeded, "ok", String(value))
 
     def set_config(self, msg):
         r = unpack(msg, ConfigKeyValue)
@@ -87,5 +91,5 @@ class ConfigService(YomkService):
         return Response(ResStatus.Succeeded, "ok")
 
     def version(self, msg):
-        # 版本号来自 typedefine/TypeDefine.py 定义的 APP_VERSION 常量
-        return Response(ResStatus.Succeeded, "ok", APP_VERSION)
+        # 版本号来自 typedefine/TypeDefine.py 定义的 APP_VERSION 常量；标准消息 String 包承载
+        return Response(ResStatus.Succeeded, "ok", String(APP_VERSION))

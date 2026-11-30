@@ -61,7 +61,7 @@ Python 的 `int` / `float` 不区分位宽，故标量类名为 `Int` / `Float`�
 
 ```python
 def echo(self, msg):
-    r = unpack(msg, ExtensionRequest)
+    r = unpack(msg, ExtEchoReq)
     if not r:
         return Response(ResStatus.Failed, r.error)
     ...   # 下游一律 r.msg.<field>

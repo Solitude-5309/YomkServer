@@ -48,8 +48,9 @@ TemplateProject/
 │   └── MyBoot.py         // 生命周期：before/start/after
 ├── config/
 │   └── config.json       // 配置文件
-├── msgs/
-│   └── YomkMsgs.py       // 所有消息包定义
+├── interfaces/           // 工程对外接口声明集中管理
+│   ├── ProjectMsg.py         // 消息包定义
+│   └── ConfigServiceUrl.py   // URL 常量与内省描述常量（install_func 第三/四参引用）
 ├── services/
 │   └── ConfigService.py  // 内置配置服务
 ├── typedefine/
@@ -64,8 +65,8 @@ TemplateProject/
 
 1. `MyBoot.before()`：输出 starting 提示，通过 `Path(__file__)` 推导配置路径，以消息实例存入 Context（`ctx().key(CTX_CONFIG_PATH).value(String(path)).create()`）
 2. `MyBoot.start()`：服务创建器映射表（lambda 惰性创建 `XxxService(server().instance())`）+ `srv_names` 按需启动，`server().srv(cls, name).create()` 失败返回 -1
-3. `MyBoot.after()`：调用 `/ConfigService/load` 加载配置，随后请求 `/get`（name、description）与 `/version`（工程版本号）并输出
-4. 消息类继承 `YomkMsg`（`TYPE_NAME` 自动生成），集中定义在 `msgs/YomkMsgs.py`；业务载荷推荐用消息实例承载，强类型需求由接收端自行 `unpack` / 守卫
+3. `MyBoot.after()`：请求链一律引用 URL 常量（`interfaces/ConfigServiceUrl.py`）——调用 `/load` 加载配置，随后请求 `/get`（name、description）与 `/version`（工程版本号）并输出；末尾四段极简演示内省消费（`srv_info().functions()`）/异步请求（`async_(cb)`）/EventLoop（post）/FunctionPool（call），各带一行注释
+4. 消息类继承 `YomkMsg`（`TYPE_NAME` 自动生成），集中定义在 `interfaces/ProjectMsg.py`；URL/内省描述常量集中在 `interfaces/ConfigServiceUrl.py`（URL 在前、DESC 在后按序对应）；业务载荷推荐用消息实例承载，强类型需求由接收端自行 `unpack` / 守卫
 5. 运行方式：`bash check_env.sh` 检查环境（PYTHONPATH 由框架安装环节配置）→ `python main.py`
 6. **版本号传递**：工程版本在 `typedefine/TypeDefine.py` 定义 `APP_VERSION` 常量（单一来源：本文件），由 `ConfigService` 的 `/version` 接口返回（不放 config.json），`MyBoot.after()` 请求该接口并输出版本号
 
@@ -81,7 +82,7 @@ TemplateProject/
 
 ### 步骤
 
-1. **定义消息包**（`msgs/YomkMsgs.py`）：
+1. **定义消息包**（`interfaces/ProjectMsg.py` 追加）：
 ```python
 from yomk.msgs import YomkMsg
 
@@ -100,7 +101,7 @@ from yomk.ctx import ctx
 from yomk.event_loop import event_loop
 from yomk.fn_pool import fn_pool
 from yomk.log import log, log_mgr
-from msgs.YomkMsgs import MyData
+from interfaces.ProjectMsg import MyData
 
 class XxxService(YomkService):
     def __init__(self, server):
@@ -192,7 +193,7 @@ ExtensionName/                        // 扩展仓库根（域名 extension → 
 ├── src/yomk/
 │   ├── msg/<域>/             // 消息子包（并入框架 yomk.msgs 命名空间段）
 │   │   ├── __init__.py       //   re-export 扩展消息类
-│   │   ├── ExtensionMsg.py   //   消息类型定义（ExtensionRequest/ExtensionResponse）
+│   │   ├── ExtensionMsg.py   //   消息类型定义（ExtEchoReq/ExtEchoRsp）
 │   │   └── py.typed
 │   ├── <域>/                 // 运行时域子包（并入框架 yomk 命名空间段）
 │   │   ├── __init__.py       //   __version__ + re-export 服务类与 builder
@@ -213,11 +214,11 @@ ExtensionName/                        // 扩展仓库根（域名 extension → 
 
 ### 关键约定
 
-1. **域名占位符替换**：域目录 `extension` → 用户指定域名（snake_case，如 `payment`），import 语句、服务类 `ExtensionService`/`XxxService`、消息类 `ExtensionRequest`/`ExtensionResponse` 同步替换，不做大小写转换
+1. **域名占位符替换**：域目录 `extension` → 用户指定域名（snake_case，如 `payment`），import 语句、服务类 `ExtensionService`/`XxxService`、消息类 `ExtEchoReq`/`ExtEchoRsp` 同步替换，不做大小写转换
 2. **命名空间纪律（必须遵守）**：框架 `yomk/`、`yomk/msgs/`、`yomk/url/` 三层是 PEP 420 命名空间段（无 `__init__.py`），扩展仓库**不得创建** `yomk/__init__.py`、`yomk/msgs/__init__.py` 或 `yomk/url/__init__.py`（会遮蔽框架其它子包，install.sh 安装前做守卫检查），只新增自己的叶子目录
 3. **版本常量定义在运行时域 `__init__.py`**：`__version__` 常量为版本单一来源，与 re-export 语句同文件；子模块**不得**反向 `from . import __version__` 取用：该写法依赖 `__init__` 的语句顺序，IDE/linter 的 import 自动重排会把子模块导入挪到常量定义之前，安装后即触发 circular import（实测踩坑）；`__init__.py` 仅含 re-export 语句 + 常量定义，任何 import 顺序都正确
-4. **模板接口最小化**：模板服务默认只包含 `/echo` 与 `/version` 两个接口，`/echo` 演示扩展消息的强类型往返（`ExtensionRequest` 作请求包、`ExtensionResponse` 承载在 `Response.data` 位），`/version` 供 extension 域 builder 版本查询终结使用，不生成任何示例业务接口（如加减乘除）；业务功能通过「继续扩展」添加
-5. **扩展 API 形态纪律**：`yomk/<域>/builder.py` 为可选件——builder 是模块自己的 API，**只封装本模块自有接口**，不重复框架通用请求链路；可以不写 builder，但不提供时**须在运行时域 `__init__` 或 URL 常量池注释中写明统一请求调用形态并说明各 URL 常量的功能作用**，保证使用方无 builder 也有文档可循；调用方**推荐优先**使用框架封装好的统一请求接口 `server().url(EXTENSION_ECHO).msg(ExtensionRequest("hello ext")).request()`，builder 终结仅作模块自有便捷入口
+4. **模板接口最小化**：模板服务默认只包含 `/echo` 与 `/version` 两个接口，`/echo` 演示扩展消息的强类型往返（`ExtEchoReq` 作请求包、`ExtEchoRsp` 承载在 `Response.data` 位，req/rsp 分型惯例形态），`/version` 回标准消息 `String` 包并供 extension 域 builder 版本查询终结使用，不生成任何示例业务接口（如加减乘除）；业务功能通过「继续扩展」添加
+5. **扩展 API 形态纪律**：`yomk/<域>/builder.py` 为可选件——builder 是模块自己的 API，**只封装本模块自有接口**（模板为无参 `version()` + 带参 `echo(req)`），不重复框架通用请求链路；可以不写 builder，但不提供时**须在运行时域 `__init__` 或 URL 常量池注释中写明统一请求调用形态并说明各 URL 常量的功能作用**，保证使用方无 builder 也有文档可循；调用方**推荐优先**使用框架封装好的统一请求接口 `server().url(EXTENSION_ECHO).msg(ExtEchoReq("hello ext")).request()`，builder 终结仅作模块自有便捷入口
 6. **数据源无关原则**：扩展只负责处理逻辑，不关心数据来源。所有外部数据（如文件内容、路径等）必须通过请求参数传入，扩展内部不硬编码任何数据源
 7. **安装走 install.sh**：交互询问 YomkServerPy 安装路径（默认取 `$YOMK_PREFIX_PATH`），校验框架 yomk 命名空间包就位 → 命名空间守卫（扩展源树不得含 `yomk/__init__.py`/`yomk/msgs/__init__.py`/`yomk/url/__init__.py`）→ 将 `src/yomk/<域>/`、`src/yomk/msgs/<域>/` 与 `src/yomk/url/<域>/` 幂等合并复制到 site-packages/yomk/ 下（仅落扩展自身文件，不删框架文件）；安装目录不可写时用 sudo；装后以仅含 site-packages 的 PYTHONPATH 验证 `import yomk.<域>`（模拟新终端环境）
 8. **测试程序就地运行**：测试脚本不含路径自举，直接 `python3` 运行，依赖扩展已安装，不随扩展安装；通过 `server().srv(ExtensionService).create()` **显式注册**（框架不做隐式发现）并以统一请求接口验证功能，退出码 0 = 通过
@@ -279,7 +280,7 @@ class MyService(YomkService):
 
 ### 消息包
 
-- 消息类必须继承 `YomkMsg`（`from yomk.msgs import YomkMsg`），集中定义在工程 `msgs/`；`TYPE_NAME` 自动生成、禁止手写（类体定义直接 `TypeError`），生成后只读（类与实例上赋值/删除均 `AttributeError`）
+- 消息类必须继承 `YomkMsg`（`from yomk.msgs import YomkMsg`），集中定义在工程 `interfaces/ProjectMsg.py`；`TYPE_NAME` 自动生成、禁止手写（类体定义直接 `TypeError`），生成后只读（类与实例上赋值/删除均 `AttributeError`）
 - 发送侧载荷任意：`server().url(u).msg()` / `self.request()` / `fn_pool().msg()` / `event_loop().msg()` / `Event(...)` 直传任意对象、框架不校验；需要强类型时在接收端 `unpack` 判假或 `require_msg_instance` 守卫，不需要则按原生对象使用
 - `ctx().value()` / `with_default()` 例外：ctx 是强类型 K-V 存储，值须具体消息实例或 `None`，裸值当场 `TypeError`
 - 端点声明第三参传 `Xxx.TYPE_NAME`；端点体内 `r = unpack(msg, Xxx)` 守卫，判假返 `Response(Failed, r.error)`；字段经 `r.msg.value` / `r.msg.items` 访问
@@ -290,7 +291,7 @@ class MyService(YomkService):
 1. 每个 Service 只负责单一业务域
 2. 服务间通过 `server().url(u).msg(msg).request()` 通信，不直接引用
 3. 共享状态用 Context，耗时操作用 EventLoop，公共函数用 FunctionPool
-4. 消息定义集中 `msgs/`，服务实现放 `services/`
+4. 消息定义集中 `interfaces/ProjectMsg.py`，URL/描述常量集中 `interfaces/ConfigServiceUrl.py`，服务实现放 `services/`
 5. 配置路径通过 Context 传递，不用构造参数
 6. **注册到外部子系统（函数池 / 事件循环 / Context checker·monitor / 异步响应回调）的服务成员函数必须 `self.weak_func(...)`**——服务删除或 shutdown 后回调自动失效，不得访问已注销服务的 `self`
 7. **状态码口径**：成功 `Succeeded`；存在性未命中（服务/键/函数/循环不存在）用 `Failed`（`Failed`）归 not-found；入参非法用 `Invalid`（`Invalid`）——三态口径全框架一致，not-found 不得归 Invalid
