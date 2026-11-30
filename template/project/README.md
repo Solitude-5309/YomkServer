@@ -66,21 +66,21 @@ TemplateProject
 
 安装到工程源码目录下的 `install/`，`setup.bash` 会自动配置 `PATH` 和 `LD_LIBRARY_PATH`。
 
-## 生命周期说明
+## 演示的框架要素
 
-`MyBoot` 管理程序三阶段生命周期：
+main.cpp → boot/MyBoot.cpp 一条线读完全部要素，启动运行即可在日志中看到各项真实跑通：
 
-| 阶段 | 方法 | 用途 |
+| 要素 | 框架机制 | 演示落点 |
 |------|------|------|
-| 启动前 | `before()` | 创建 Context、EventLoop、注册 FunctionPool、设置日志代理等 |
-| 启动中 | `start()` | 注册并启动服务 |
-| 启动后 | `after()` | 调用服务接口做初始化、自启动任务等；末尾经 `yomk::srv_info()` 演示内省消费（输出 ConfigService 各端点的期望消息类型与语义描述） |
+| Boot 三段式生命周期 | `YomkBoot` before/start/after，任一阶段返回非 0 即中止 | `MyBoot` |
+| 服务注册 | 创建器映射表 + `srv_name(n).srv_ptr(p).add()` 按需启动 | `MyBoot::start` |
+| 服务与路由 | 派生 `YomkService`，`init()` 内 installFunc；url = 服务名 + funcName | `ConfigService` |
+| 语义描述与内省 | Desc 五章节描述常量（installFunc 第四参）+ `yomk::srv_info().functions()` 消费 | `ConfigServiceUrl.h` / `MyBoot::after` |
+| 自定义消息收发 | `YOMK_DEFINE_MSG_NS` 声明、`shared(...)` 构造、`unpack<T>` 判空取 `->d` | `/get` `/set` |
+| Context 全局 K-V | `yomk::ctx().key(k).value(msg).create()` 写、`.msg<T>().with_default(d).get()` 读 | 配置文件路径 |
+| 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async(func).msg(m).request()` | `MyBoot::after` |
+| EventLoop | `yomk::event_loop().loop(n).handle_fn(fn).start()` / `.msg(m).loop(n).post()` | `MyBoot::after` |
+| FunctionPool | `yomk::fn_pool().fn_name(n).fn(f).install()` / `.msg(m).call()` | `MyBoot::after` |
+| 日志 | `yomk::log().tag(t).info(...)` / `.error(...)` | 全程 |
 
-## 核心组件速查
-
-| 组件 | 用途 | 关键 API |
-|------|------|--------|
-| YomkContext | 全局 K-V 状态管理 | `yomk::ctx().key(k).value(msg).create()` / `.msg<T>().with_default(d).get()`（只读快照）/ `.get_copy()` 改完 `.set()` |
-| YomkEventLoop | 线程隔离事件循环 | `yomk::event_loop().loop(name).handle_fn(fn).start()` / `.msg(data).loop(name).post()` |
-| YomkFunctionPool | 动态公共函数池 | `yomk::fn_pool().fn_name(name).fn(f).install()` / `.fn_name(name).msg(msg).call()` |
-| YomkLogger | 多级别日志系统 | `yomk::log().info(...)` / `.error(...)` / `yomk::log_mgr().dir(d).file(name).create()` |
+> 更多框架能力（invoke 服务内直调、日志代理与文件日志、EventLoop 内省/stop/destroy、FunctionPool 卸载与元信息查询等）模板不演示，见 docs/ 各文档。

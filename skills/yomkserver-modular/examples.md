@@ -43,7 +43,7 @@ using namespace yomk::payload;
 
 int main(int argc, char* argv[])
 {
-    yomk::server().boot_ptr(new MyBoot(argc, argv, {"/ConfigService"})).run();
+    yomk::server().boot_ptr(new MyBoot({"/ConfigService"})).run();
     yomk::log().info("running, press Enter to exit.");
     getchar();
     return 0;
@@ -55,22 +55,18 @@ int main(int argc, char* argv[])
 #pragma once
 #include <yomk/server/YomkServerApi.h>
 
-using namespace yomk::payload;
+#include <string>
+#include <vector>
 
 class MyBoot : public YomkBoot
 {
 public:
-    MyBoot(int argc, char* argv[], const std::vector<std::string>& startSrvNames = {})
-        : m_argc(argc), m_argv(argv), m_startSrvNames(startSrvNames)
-    {
-    }
+    MyBoot(const std::vector<std::string>& startSrvNames = {}) : m_startSrvNames(startSrvNames) {}
     int before() override;
     int start() override;
     int after() override;
 
 private:
-    int m_argc;
-    char** m_argv;
     std::vector<std::string> m_startSrvNames;
 };
 ```
@@ -78,12 +74,16 @@ private:
 ### boot/MyBoot.cpp
 ```cpp
 #include <yomk/ctx/YomkContextApi.h>
+#include <yomk/event_loop/YomkEventLoopApi.h>
+#include <yomk/fn_pool/YomkFunctionPoolApi.h>
 #include <yomk/log/YomkLoggerApi.h>
+#include <yomk/srv_info/YomkServerInfoApi.h>
 
 #include "MyBoot.h"
 
 #include <filesystem>
 
+#include "interfaces/ConfigServiceUrl.h"
 #include "services/ConfigService.h"
 #include "typedefine/TypeDefine.h"
 
@@ -121,8 +121,8 @@ int MyBoot::start()
 
 int MyBoot::after()
 {
-    // 服务启动后加载配置文件
-    yomk::payload::Response resp = yomk::server().url("/ConfigService/load").request();
+    // 服务启动后加载配置文件（请求链一律引用 URL 常量，见 interfaces/ConfigServiceUrl.h）
+    yomk::payload::Response resp = yomk::server().url(yomk::url::kCfgLoad).request();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {
         yomk::log().tag("MyBoot::after").error("load config failed: ", resp.msg);
@@ -130,7 +130,10 @@ int MyBoot::after()
     }
     yomk::log().tag("MyBoot::after").info("started successfully.");
 
-    resp = yomk::server().url("/ConfigService/get").msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"name"})).request();
+    resp = yomk::server()
+               .url(yomk::url::kCfgGet)
+               .msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"name"}))
+               .request();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {
         yomk::log().tag("MyBoot::after").error("get config name failed: ", resp.msg);
@@ -141,7 +144,7 @@ int MyBoot::after()
     yomk::log().tag("MyBoot::after").info("config name: ", name->d);
 
     // 测试版本号接口：获取并输出工程版本号（来自 CMake project() 定义的 VERSION，编译期注入）
-    resp = yomk::server().url("/ConfigService/version").request();
+    resp = yomk::server().url(yomk::url::kCfgVersion).request();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {
         yomk::log().tag("MyBoot::after").error("get version failed: ", resp.msg);
@@ -151,7 +154,10 @@ int MyBoot::after()
     auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
     yomk::log().tag("MyBoot::after").info("project version: ", version->d);
 
-    resp = yomk::server().url("/ConfigService/get").msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"description"})).request();
+    resp = yomk::server()
+               .url(yomk::url::kCfgGet)
+               .msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"description"}))
+               .request();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {
         yomk::log().tag("MyBoot::after").error("get config description failed: ", resp.msg);
@@ -181,6 +187,48 @@ int MyBoot::after()
     {
         // description 为多行语义块（五章节：# Overview / # Inputs / # Outputs / # Behavior / # Notes），原样透出
         yomk::log().tag("MyBoot::after").info(fn.funcName, "  期望消息: ", fn.msgName.empty() ? "(无)" : fn.msgName, "\n", fn.description);
+    }
+
+    // ---- 框架要素演示：异步请求 ----
+    // async(func).msg(msg).request()：投出后立即返回，应答在回调内处理，不阻塞启动流程
+    yomk::server()
+        .url(yomk::url::kCfgGet)
+        .async([](yomk::payload::Response r) {
+            auto val = yomk::msgs::unpack<yomk::msgs::String>(r.data);
+            yomk::log().tag("MyBoot::after").info("async get name: ", val ? val->d : r.msg);
+        })
+        .msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"name"}))
+        .request();
+
+    // ---- 框架要素演示：EventLoop ----
+    // 线程隔离事件循环：建一个名为 work 的循环，投一条事件，处理器在循环自有线程执行
+    yomk::event_loop()
+        .loop("work")
+        .handle_fn([](YomkConstMsgPtr msg) -> yomk::payload::Response {
+            auto data = yomk::msgs::unpack<yomk::msgs::String>(msg);
+            yomk::log().tag("MyBoot::after").info("event loop got: ", data ? data->d : "(unpack failed)");
+            return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
+        })
+        .start();
+    yomk::event_loop().msg(yomk::msgs::String::shared("hello from loop")).loop("work").post();
+
+    // ---- 框架要素演示：FunctionPool ----
+    // 动态公共函数池：运行期按名安装一个函数，随后按名调用（不经 URL 路由，供各处共享复用）
+    yomk::fn_pool()
+        .fn_name("concat")
+        .fn([](YomkConstMsgPtr msg) -> yomk::payload::Response {
+            auto data = yomk::msgs::unpack<yomk::msgs::String>(msg);
+            if (!data)
+                return yomk::payload::Response(yomk::payload::ResStatus::Failed, data.error());
+            return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok",
+                yomk::msgs::String::shared(data->d + "!"));
+        })
+        .install();
+    resp = yomk::fn_pool().fn_name("concat").msg(yomk::msgs::String::shared("TemplateProject")).call();
+    if (resp.status == yomk::payload::ResStatus::Succeeded)
+    {
+        auto val = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+        yomk::log().tag("MyBoot::after").info("fn_pool concat: ", val ? val->d : resp.msg);
     }
 
     return 0;
@@ -231,10 +279,10 @@ struct ConfigKeyValue
 #include <yomk/msg/YomkMsg.h>
 #include "ProjectPayload.h"
 
-YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::ConfigKey, ConfigKey, req);
-// 访问: ptr->req.key
-YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::ConfigKeyValue, ConfigKeyValue, req);
-// 访问: ptr->req.key, ptr->req.value
+YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::ConfigKey, ConfigKey, d);
+// 访问: ptr->d.key
+YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::ConfigKeyValue, ConfigKeyValue, d);
+// 访问: ptr->d.key, ptr->d.value
 ```
 
 ### services/ConfigService.h
@@ -273,6 +321,8 @@ private:
 #include <yomk/log/YomkLoggerApi.h>
 
 #include "ConfigService.h"
+
+#include "interfaces/ConfigServiceUrl.h"
 
 #include <algorithm>
 #include <fstream>
@@ -347,10 +397,10 @@ yomk::payload::Response ConfigService::getConfig(YomkConstMsgPtr msg)
                 data.error()};
     }
 
-    auto it = m_configMap.find(data->req.key);
+    auto it = m_configMap.find(data->d.key);
     if (it == m_configMap.end())
     {
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "key not found: " + data->req.key);
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "key not found: " + data->d.key);
     }
 
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(it->second));
@@ -365,8 +415,8 @@ yomk::payload::Response ConfigService::setConfig(YomkConstMsgPtr msg)
                 data.error()};
     }
 
-    m_configMap[data->req.key] = data->req.value;
-    yomk::log().tag("ConfigService::setConfig").info("set ", data->req.key, " = ", data->req.value);
+    m_configMap[data->d.key] = data->d.value;
+    yomk::log().tag("ConfigService::setConfig").info("set ", data->d.key, " = ", data->d.value);
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
@@ -586,7 +636,7 @@ struct UserInfo
 ```
 ```cpp
 // ProjectMsg.h
-YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::UserQuery, UserQuery, req);
+YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::UserQuery, UserQuery, d);
 YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::UserInfo, UserInfo, d);
 ```
 
@@ -637,10 +687,10 @@ yomk::payload::Response UserService::getUser(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed,
             query.error()};
     }
-    yomk::log().tag("UserService::getUser").info("query user: ", query->req.userId);
+    yomk::log().tag("UserService::getUser").info("query user: ", query->d.userId);
 
     // 业务逻辑...
-    UserInfo info{query->req.userId, "Alice", 25};
+    UserInfo info{query->d.userId, "Alice", 25};
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::UserInfo::shared(info));
 }
 
@@ -673,7 +723,7 @@ yomk::payload::Response UserService::createUser(YomkConstMsgPtr msg)
 
 ### 5. 启动列表（main.cpp 修改）
 ```cpp
-yomk::server().boot_ptr(new MyBoot(argc, argv, {"/ConfigService", "/UserService"})).run();
+yomk::server().boot_ptr(new MyBoot({"/ConfigService", "/UserService"})).run();
 ```
 
 ### 6. CMakeLists.txt 添加源文件

@@ -35,7 +35,7 @@ inline constexpr const char* kCfgGetDesc = R"(
 按键查询内存配置值。
 
 # Inputs
-ConfigKey 包（yomk::msgs::prj::ConfigKey），req.key 为配置键。
+ConfigKey 包（yomk::msgs::prj::ConfigKey），d.key 为配置键。
 
 # Outputs
 data 为 String 包（配置值），msg "ok"。
@@ -51,7 +51,7 @@ inline constexpr const char* kCfgSetDesc = R"(
 写内存配置键值；不落盘。
 
 # Inputs
-ConfigKeyValue 包（yomk::msgs::prj::ConfigKeyValue），req.key 与 req.value。
+ConfigKeyValue 包（yomk::msgs::prj::ConfigKeyValue），d.key 与 d.value。
 
 # Outputs
 data 无负载，msg "ok"。

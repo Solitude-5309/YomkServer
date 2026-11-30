@@ -78,10 +78,10 @@ yomk::payload::Response ConfigService::getConfig(YomkConstMsgPtr msg)
                 data.error()};
     }
 
-    auto it = m_configMap.find(data->req.key);
+    auto it = m_configMap.find(data->d.key);
     if (it == m_configMap.end())
     {
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "key not found: " + data->req.key);
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "key not found: " + data->d.key);
     }
 
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(it->second));
@@ -96,8 +96,8 @@ yomk::payload::Response ConfigService::setConfig(YomkConstMsgPtr msg)
                 data.error()};
     }
 
-    m_configMap[data->req.key] = data->req.value;
-    yomk::log().tag("ConfigService::setConfig").info("set ", data->req.key, " = ", data->req.value);
+    m_configMap[data->d.key] = data->d.value;
+    yomk::log().tag("ConfigService::setConfig").info("set ", data->d.key, " = ", data->d.value);
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 

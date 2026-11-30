@@ -78,7 +78,7 @@ ProjectName/
 
 1. `MyBoot.before()`：通过 `/proc/self/exe` 推导配置路径，存入 Context（`yomk::ctx().key(CTX_CONFIG_PATH).value(...).create()`）
 2. `MyBoot.start()`：服务创建器映射表 + `m_startSrvNames` 按需启动（`yomk::server().srv_name(srvName).srv_ptr(...).add()`）
-3. `MyBoot.after()`：调用 `/ConfigService/load` 加载配置
+3. `MyBoot.after()`：引用 URL 常量（`yomk::url::kCfgLoad` 等，不裸写字符串字面量）调用 `/ConfigService/load` 加载配置、`/get` `/version` 往返、`/YomkServerInfo` 内省消费；末尾各用几行演示异步请求、EventLoop（建循环投一条事件）、FunctionPool（安装一个函数调一次）三项框架要素
 4. 安装固定到源码下 `install/`（`bin/ + config/ + setup.bash`）
 5. `build_ubuntu.sh` 用 `source` 执行，交互式询问前置路径（默认 `YOMK_PREFIX_PATH`），自动编译+安装+加载环境
 6. `build_ubuntu.sh`、`setup.bash.in` 不含工程名；`CMakeLists.txt`、`main.cpp`、`README.md` 使用用户指定工程名
@@ -168,7 +168,7 @@ yomk::payload::Response XxxService::myFunc(YomkConstMsgPtr msg) {
 
 5. **启动列表添加**（`main.cpp` 中 `run()` 的服务名参数）：
 ```cpp
-yomk::server().boot_ptr(new MyBoot(argc, argv, {"/ConfigService", "/XxxService"})).run();
+yomk::server().boot_ptr(new MyBoot({"/ConfigService", "/XxxService"})).run();
 ```
 
 6. **CMakeLists.txt 添加源文件**：
