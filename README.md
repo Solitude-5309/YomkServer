@@ -35,7 +35,7 @@ YomkServer 是一个基于现代 C++17 标准构建的模块化、高性能服�
 |---|---|
 | [YomkServer / YomkService](docs/YomkServer.md) | 服务总线核心：服务注册与 `"/服务名/函数名"` URL 路由、同步/异步请求分发、服务生命周期管理（deinit / 优雅关闭） |
 | [YomkMsg](docs/YomkMsg.md) | 强类型消息包：`YOMK_DEFINE_MSG` 宏声明自定义消息（宏、基类与 `unpack` 见 `YomkMsg.h`，标准类型见 `YomkStdMsg.h`，核心载荷消息见 `YomkServerMsg.h`，模块专属消息/载荷见各 `Yomk{Module}Msg.h` / `Yomk{Module}Payload.h`），内置 30 种标量/数组类型，支持移动语义与动态类型转换 |
-| [YomkBoot](docs/YomkServer.md#启动编排yomkboot) | 启动编排：before / start / after 三段式引导，封装从框架初始化到业务就绪的完整流程（`yomk::server().boot_ptr(cfg).run()`） |
+| [YomkBoot](docs/YomkServer.md#启动编排yomkboot) | 启动编排：before / start / after 三段式引导，封装从框架初始化到业务就绪的完整流程（`yomk::server().boot(cfg).run()`） |
 | [YomkLogger](docs/YomkLogger.md) | 日志系统：控制台与文件双输出、六级级别开关、自定义 tag、日志代理拦截、位置前缀开关与日志器自省 |
 | [YomkContext](docs/YomkContext.md) | 共享上下文：跨服务强类型键值存储，内置变更前校验门控（Checker）与变更后监听（Monitor，同步/异步） |
 | [YomkEventLoop](docs/YomkEventLoop.md) | 线程隔离事件循环：具名单线程 FIFO 执行队列，循环间彼此并行，支持停启续跑与队列积压观测 |
@@ -109,10 +109,10 @@ int main()
 [2026-11-06 10:00:00.000] [INFO ] [main] [52] Response received: hello yomk
 ```
 
-异步请求只需在链中插入 `.async(回调)` 分面，投递后立即返回、结果经回调送达：
+异步请求只需在链中插入 `.async_cb(回调)` 分面，投递后立即返回、结果经回调送达：
 
 ```cpp
-yomk::server().url("/MyService/hello").async([](yomk::payload::Response resp) {
+yomk::server().url("/MyService/hello").async_cb([](yomk::payload::Response resp) {
     yomk::log().info("Async result:", resp.msg);
 }).msg(yomk::msgs::String::shared("yomk")).request();
 ```
@@ -125,7 +125,7 @@ yomk::server().url("/MyService/hello").async([](yomk::payload::Response resp) {
 
 ### 1. 链式调用形态（累积 → 终结）
 
-所有域入口返回一个按值传递的 builder，参数方法（`url()`、`msg()`、`key()` 等）**累积**状态，无参动作（`request()`、`create()`、`get()` 等）**终结**并真正执行；分面方法（`async()`、`to_sink()`、`msg<T>()` 等）切换到子形态继续链。
+所有域入口返回一个按值传递的 builder，参数方法（`url()`、`msg()`、`key()` 等）**累积**状态，无参动作（`request()`、`create()`、`get()` 等）**终结**并真正执行；分面方法（`async_cb()`、`to_file()`、`msg<T>()` 等）切换到子形态继续链。
 
 ```cpp
 yomk::ctx().key("config").value(yomk::msgs::String::shared("v")).create();  // 累积 key/value → create() 终结
@@ -138,7 +138,7 @@ yomk::ctx().key("config").value(yomk::msgs::String::shared("v")).create();  // �
 
 - **URL 寻址**：格式为 `"/服务名/函数名"`，如 `"/MyService/hello"`；内置服务 URL 常量见 `yomk::url` 命名空间（命名 `k` + 域名驼峰 + 端点驼峰，如 `kFpCall`；自定义服务常量按同风格追加），请求链一律引用常量、不裸写 URL 字符串字面量。
 - **返回值 `yomk::payload::Response`**：`status`（`ResStatus::Succeeded (0)` 调用成功；`ResStatus::Failed (1)` 服务端执行失败，含服务/函数不存在等 not-found；`ResStatus::Invalid (-1)` 入参非法或服务器未初始化）、`msg` 状态描述文本、`data` 可选负载消息包。
-- **同步调用** `.request()` 阻塞返回完整应答；`.status()` 只保留三态收敛（细节进诊断日志）；**异步调用** `.async(func).request()` 投递到框架内置线程池并发执行，不阻塞当前线程，`func` 传 `nullptr` 即只投递不取回。
+- **同步调用** `.request()` 阻塞返回完整应答；`.status()` 只保留三态收敛（细节进诊断日志）；**异步调用** `.async_cb(func).request()` 投递到框架内置线程池并发执行，不阻塞当前线程，`func` 传 `nullptr` 即只投递不取回。
 
 详见 [服务总线](docs/YomkServer.md)。
 
@@ -150,7 +150,7 @@ yomk::ctx().key("config").value(yomk::msgs::String::shared("v")).create();  // �
 
 ### 4. 日志系统 (YomkLogger)
 
-发射与管理分域：`yomk::log().info(...)` 等六级发射（控制台），`yomk::log().to_sink(name).info(...)` 写具名文件日志器；`yomk::log_mgr()` 承担级别两级门控（全局主闸 × 逐器）、控制台/文件代理拦截、位置前缀开关与日志器自省。
+发射与管理分域：`yomk::log().info(...)` 等六级发射（控制台），`yomk::log().to_file(name).info(...)` 写具名文件日志器；`yomk::log_mgr()` 承担级别两级门控（全局主闸 × 逐器）、控制台/文件代理拦截、位置前缀开关与日志器自省。
 
 详见 [日志系统](docs/YomkLogger.md)。
 
@@ -174,7 +174,7 @@ yomk::ctx().key("config").value(yomk::msgs::String::shared("v")).create();  // �
 
 ### 8. 运行期内省 (YomkServerInfo)
 
-`yomk::srv_info().services()` / `.srv_name(name).functions()` / `.fn_url(url).get_info()` / `.all()` 查询服务拓扑、功能函数清单与期望消息类型；Logger / EventLoop / FunctionPool 各有 `list()` / `get_info()` / `all()` 内省链，Context 域的对应能力名为 `keys()` / `info()` / `groups()` / `all()`。
+`yomk::srv_info().services()` / `.srv_name(name).functions()` / `.fn_url(url).info()` / `.all()` 查询服务拓扑、功能函数清单与期望消息类型；Logger / EventLoop / FunctionPool 各有清单 / 单查 / 全量内省链（清单名分别为 `loggers()` / `loops()` / `fn_names()`，单查均为 `info()`，全量均为 `all()`），Context 域的对应能力名为 `keys()` / `info()` / `groups()` / `all()`。
 
 详见 [服务自省](docs/YomkServerInfo.md)。
 

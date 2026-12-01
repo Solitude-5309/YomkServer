@@ -115,8 +115,8 @@ YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::MyData, MyData, d);  // 参数: NS, 
 ```cpp
 namespace yomk::url
 {
-inline constexpr std::string_view cfgMyFunc = "/XxxService/my_func";
-inline constexpr const char* cfgMyFuncDesc = R"(
+inline constexpr std::string_view kCfgMyFunc = "/XxxService/my_func";
+inline constexpr const char* kCfgMyFuncDesc = R"(
 # Overview
 端点做什么：一句话语义 + 与相邻端点的边界。
 
@@ -149,7 +149,7 @@ private:
 // .cpp
 XxxService::XxxService(YomkServer *server) : YomkService(server) { name("/XxxService"); }
 int XxxService::init() {
-    installFunc("/my_func", &XxxService::myFunc, yomk::msgs::prj::MyData::kTypeName, yomk::url::cfgMyFuncDesc);
+    installFunc("/my_func", &XxxService::myFunc, yomk::msgs::prj::MyData::kTypeName, yomk::url::kCfgMyFuncDesc);
     yomk::log().tag("XxxService::init").info("install func [ /my_func ] to", name());
     return 0;
 }
@@ -201,7 +201,7 @@ int ret = yomk::server().srv_name("/XxxService").remove();   // -1 = 不存在/�
 
 ```cpp
 int XxxService::init() {
-    installFunc("/my_func", &XxxService::myFunc, yomk::msgs::prj::MyData::kTypeName, yomk::url::cfgMyFuncDesc);  // 本服务 funcMap 已自动弱绑定
+    installFunc("/my_func", &XxxService::myFunc, yomk::msgs::prj::MyData::kTypeName, yomk::url::kCfgMyFuncDesc);  // 本服务 funcMap 已自动弱绑定
     // 注册到 FunctionPool：弱绑定，服务删除后回调自动失效
     yomk::fn_pool().fn_name("my_work").fn(weakFunc(&XxxService::myFunc)).install();
     // Context checker/monitor 签名不同，同一 weakFunc 自动适配（键须已存在）：
@@ -253,7 +253,7 @@ resp = yomk::srv_info().fn_url("/XxxService/my_func").info();
 resp = yomk::srv_info().all();
 ```
 
-服务器层内省之外，四个内置模块（ContextOpts/EventLoopOpts/FunctionPool/Logger）均在各域入口上提供模块内层内省（列表/单条元信息/全量——均返回结构化包），返回数据形态与示例见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
+服务器层内省之外，四个内置模块（Context/EventLoop/FunctionPool/Logger）均在各域入口上提供模块内层内省（列表/单条元信息/全量——均返回结构化包），返回数据形态与示例见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
 
 ## 任务三：创建扩展库
 
@@ -334,7 +334,7 @@ YOMK_DEFINE_MSG(数据类, 消息名称, 成员名);  // 在命名空间外定�
 消息名称由用户自定义（PascalCase），无固定前缀要求，可与数据类同名（如 `YOMK_DEFINE_MSG(MyData, MyData, d)`）。
 - **命名空间策略**：工程自有消息（`interfaces/ProjectPayload.h` + `interfaces/ProjectMsg.h`，工程本地头）用 `YOMK_DEFINE_MSG_NS(prj, 数据类, 消息名称, d)`，载荷落 `yomk::payload::prj`、消息类落 `yomk::msgs::prj` 子命名空间（与框架消息隔离）；扩展库消息（共享 include 根，须与其他扩展隔离）用 `YOMK_DEFINE_MSG_NS(ext, 数据类, 消息名称, d)`，消息类落 `yomk::msgs::ext` 子命名空间；两种形式下声明期望消息类型名一律引用 `T::kTypeName`、禁止手写字符串
 - `yomk::msgs::消息名称::shared(数据类实例)` — 创建消息包（类内静态工厂）
-- `yomk::msgs::unpack<yomk::msgs::消息名称>(msg)` — 解包模板，返回 shared_ptr，失败返回 nullptr（不自动 return，需手动判空处理）
+- `yomk::msgs::unpack<yomk::msgs::消息名称>(msg)` — 解包模板，返回 `UnpackResult`（命中时判真、`->d` 访问载荷；未命中时结果判假、`error()` 给出失败文案；不抛异常，失败处理由调用方手写）
 
 注意：`YOMK_DEFINE_MSG` 展开生成的真实类型是独立命名空间中的 `yomk::msgs::消息名称` 与 `yomk::msgs::消息名称Ptr`，与 `yomk` 中的载荷/框架类型隔离以避免重名；引用须写全名，裸写消息名会报 not declared；`installFunc` 第三参声明期望消息类型一律引用 `yomk::msgs::消息名称::kTypeName`、禁止手写字符串；解包由 `yomk::msgs::unpack<yomk::msgs::消息名称>` 模板实参承担（类型即名字）。
 `shared()` 无法从花括号初始化列表推导模板参数，聚合体入参须显式构造：`shared(MyData{...})`。
@@ -345,7 +345,7 @@ YOMK_DEFINE_MSG(数据类, 消息名称, 成员名);  // 在命名空间外定�
 
 1. 每个 Service 只负责单一业务域
 2. 服务间通过 `yomk::server().url(...).request()` 通信，不直接引用
-3. 共享状态用 ContextOpts，耗时操作用 EventLoopOpts（异步结果用 `.on_done(cb)`、同步结果用 `.post_wait()` 返回值，二者互斥；回调四条硬约束见 [reference.md](reference.md) EventLoopOpts 域），公共函数用 FunctionPool
+3. 共享状态用 Context，耗时操作用 EventLoop（异步结果用 `.on_done(cb)`、同步结果用 `.post_wait()` 返回值，二者互斥；回调四条硬约束见 [reference.md](reference.md) EventLoop 域），公共函数用 FunctionPool
 4. 服务成员函数注册到外部子系统（FunctionPool/EventLoop/Context checker·monitor/异步响应）**必须**用 `weakFunc(&Class::Method)` 弱绑定，服务删除后回调自动失效；本服务 funcMap（`installFunc`）已自动弱绑定——判活机制与各回调签名适配见任务二「服务删除与弱绑定回调」与 [reference.md](reference.md) "installFunc / weakFunc"，此处不重复
 5. 载荷/消息包/URL 常量集中 `interfaces/`（ProjectPayload.h + ProjectMsg.h + 按服务分子文件的 XxxUrl.h，installFunc 第三/四参引用），服务实现放 `services/`（按业务分子目录）
 6. 配置路径通过 ContextOpts 传递，不用构造参数
@@ -358,10 +358,10 @@ YOMK_DEFINE_MSG(数据类, 消息名称, 成员名);  // 在命名空间外定�
 
 1. **编译验证**：`source build_ubuntu.sh` 走通配置 → 编译 → 安装；运行可执行文件确认内置服务与业务服务日志正常
 2. **测试程序**：扩展模板自带 `test/`（独立 main + `[PASS]/[FAIL]` 断言 + Test Summary 汇总，退出码 0/1）；新增业务接口时同步在测试程序中追加用例，`build_ubuntu.sh` 选择编译测试后在 `build/test/` 运行验证
-3. **框架质量工具**（框架仓库内，可为生成的工程参考搭建同类能力）：`test/run_tests.sh`（一键全量测试）、`test/run_example.sh`（一键运行 examples/ 全部示例）、`test/run_static_checks.sh`（cppcheck + clang-tidy 零告警门禁）、环境变量 `YOMK_TEST_SANITIZER=off|asan|tsan`（测试构建 sanitizer 开关）；测试组织范式：`test/` 按模块分子目录，每个被测主题一个独立可执行程序（纯 main + CHECK 断言）。各脚本参数细节见仓库 `test/` 内脚本头注释
+3. **框架质量工具**（框架仓库内，可为生成的工程参考搭建同类能力）：`test/run_tests.sh`（一键全量测试，`--sanitizer asan[,tsan]` 插桩回归、CMake 变量 `-DYOMK_TEST_SANITIZER=off|asan|tsan` 构建期插桩）、`test/run_example.sh`（一键运行 examples/ 全部示例）、`test/run_static_checks.sh`（cppcheck + clang-tidy 零告警门禁）；测试组织范式：`test/` 按模块分子目录，每个被测主题一个独立可执行程序（纯 main + CHECK 断言）。各脚本参数细节见仓库 `test/` 内脚本头注释
 
 ## 详细参考
 
 - 完整工程代码与场景示例：[examples.md](examples.md)
 - 六域链式 API 速查（签名/返回值/失败契约）：[reference.md](reference.md)
-- 可运行示例程序：`examples/ExampleYomk{Service,ContextOpts,EventLoopOpts,FunctionPool,Logger,ServerInfo}.cpp`（分步覆盖各模块全部 API，读运行输出即可理解每个调用）
+- 可运行示例程序：`examples/ExampleYomk{Service,Context,EventLoop,FunctionPool,Logger,ServerInfo}.cpp`（分步覆盖各模块全部 API，读运行输出即可理解每个调用）

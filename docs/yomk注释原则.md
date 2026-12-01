@@ -166,10 +166,3 @@ yomk 大量使用链式 Builder 风格，单独约定：
    5. Files with no design decisions worth recording get no file-header comment (when usage is the whole story, the Doxygen already covers it).
 6. 禁止文件头注释与 Doxygen 内容重复；接口变更时文件头只同步设计事实，过时设计描述直接删除。
    6. File-header comments must not duplicate Doxygen content; on interface changes, sync only design facts, and delete outdated design statements outright.
-
----
-
-如果你需要，我可以额外给你一份配套的：
-1. 术语中英映射表（中间件专用）
-2. 简易python校验脚本：自动检查`@zh:`和英文Doxygen条目是否对齐、有没有孤立@zh注释
-3. 给clang-format补充注释相关格式化规则

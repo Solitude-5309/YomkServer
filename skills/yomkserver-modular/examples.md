@@ -673,8 +673,8 @@ UserService::UserService(YomkServer* server) : YomkService(server)
 
 int UserService::init()
 {
-    installFunc("/get_user", &UserService::getUser, yomk::msgs::prj::UserQuery::kTypeName, yomk::url::usrGetUserDesc);
-    installFunc("/create_user", &UserService::createUser, yomk::msgs::prj::UserInfo::kTypeName, yomk::url::usrCreateUserDesc);
+    installFunc("/get_user", &UserService::getUser, yomk::msgs::prj::UserQuery::kTypeName, yomk::url::kUsrGetUserDesc);
+    installFunc("/create_user", &UserService::createUser, yomk::msgs::prj::UserInfo::kTypeName, yomk::url::kUsrCreateUserDesc);
     yomk::log().tag("UserService::init").info("install func [ /get_user /create_user ] to", name());
     return 0;
 }

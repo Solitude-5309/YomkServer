@@ -36,7 +36,7 @@ yomk::server().srv<MyService>().create();
 
 yomk::srv_info().services();                                   // 全部服务名清单
 yomk::srv_info().srv_name("/MyService").functions();           // 指定服务的函数清单（FunctionEntryInfoList）
-yomk::srv_info().fn_url("/MyService/hello").info();        // 单个函数元信息（FunctionEntryInfo）
+yomk::srv_info().fn_url("/MyService/hello").info();             // 单个函数元信息（FunctionEntryInfo）
 yomk::srv_info().all();                                        // 全量服务拓扑（服务 → 函数）
 ```
 

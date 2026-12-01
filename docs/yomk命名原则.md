@@ -51,8 +51,8 @@
 3. **常量名 = `k` + 域前缀驼峰 + 端点驼峰**，与路径逐字对齐（§1.4 的 `k` 规则对 URL 常量同样生效）：
    `kDdsGetVersion = "/YomkDdsHandler/get_version"`、`kCtxCreate = "/YomkContext/create"`；
    语义描述常量取同名 + `Desc`：`kCtxCreateDesc`。
-4. 现有产品域前缀速查（仅记录，非准入）：YomkServer `Ctx`/`EventLoop`/`FnPool`/`Logger`/`Srv`、
-   YomkDds `Dds`、YomkPlugSys `Plugin`（即 `kCtxCreate`、`kEventLoopStart`、`kFnPoolRegister`、
+4. 现有产品域前缀速查（仅记录，非准入）：YomkServer `Ctx`/`Loop`/`Fp`/`Logger`/`Srv`、
+   YomkDds `Dds`、YomkPlugSys `Plugin`（即 `kCtxCreate`、`kLoopStart`、`kFpRegister`、
    `kLoggerConsoleLog`、`kSrvServices`）。
 
 ## 6. 目录与文件
