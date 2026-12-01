@@ -60,7 +60,7 @@
 // yomk::server().srv<T>(name).create()                  创建并注册服务（最常用）
 // yomk::server().srv_name(name).srv_ptr(ptr).add()                注册已有实例（同名即替换）
 // yomk::server().srv_name(name).remove()                     注销服务（删除即停）
-// yomk::server().boot_ptr(cfg).run()                             启动编排（before -> start -> after）
+// yomk::server().boot(cfg).run()                                  启动编排（before -> start -> after）
 // yomk::server().url(u)[.msg(m)].request() / .async_cb(cb)[.msg(m)].request()  同步 / 异步请求
 // yomk::server().instance().get() / yomk::server().instance()            全局单例
 // yomk::srv_info().services() / .srv_name(n).functions() / .fn_url(u).info() / .all()  调用拓扑自省
@@ -232,7 +232,7 @@ static void showArmPowerOnRegister()
 
     logActionInt(
         "启动编排注册留痕工位 /TelemetryService", "run() ArmBoot",
-        [] { return yomk::server().boot_ptr(new ArmBoot({"/TelemetryService"})).run(); });
+        [] { return yomk::server().boot(std::make_unique<ArmBoot>(std::vector<std::string>{"/TelemetryService"})).run(); });
     logVerify("arm.boot 三段日志夹在开始行与结果行之间：run() 按 before→start→after 顺序执行");
 
     logAction("复查控制柜在册服务清单");

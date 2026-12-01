@@ -49,7 +49,7 @@ builder 按值传递、全程 `auto` 接收，仅限单表达式内联使用（�
 | `yomk::server().srv<T>(name)` | `.create()` → `int`：创建并注册 `YomkService` 派生服务；`name` 省略则沿用 T 构造时的默认名；0 成功，-1 失败（未初始化 / 未先调 `srv<T>` / `T::init()` 非 0） |
 | `yomk::server().srv_name(n).srv_ptr(s)` | `.add()` → `int`：注册已有实例，所有权移交框架；累积了非空 `srv_name` 时注册前先改名；守卫拒绝时指针仍归调用方 |
 | `yomk::server().srv_name(n)` | `.remove()` → `int`：按名注销并释放所有权（终结定名 `remove`，`delete` 为 C++ 保留字）；-1 = 不存在 / 名称为空 / 未初始化 |
-| `yomk::server().boot_ptr(cfg)` | `.run()` → `int`：先 init 再按 before → start → after 执行编排（见文末）；`cfg` 省略 = 仅 init 返回 0 |
+| `yomk::server().boot(cfg)` | `.run()` → `int`：先 init 再按 before → start → after 执行编排（见文末）；`cfg` 为 `std::unique_ptr<YomkBoot>`（`std::move` 传入或直接 `std::make_unique`）；省略 = 仅 init 返回 0 |
 
 ### 拓扑内省（读终结，返回 `Response`）
 
@@ -188,7 +188,7 @@ int MyService::init()
 
 ## 启动编排（YomkBoot）
 
-`YomkBoot`（`<yomk/boot/YomkBoot.h>`）提供 before / start / after 三段式纯虚契约（`before()` 前置准备如读配置、`start()` 主体如创建注册服务、`after()` 后置动作如挂载监听），封装从框架初始化到业务就绪的完整流程。经 `yomk::server().boot_ptr(cfg).run()` 消费：内部先完成框架 init，再按序执行三段；任一阶段返回非 0 立即中止并原样传播该返回值，`cfg` 所有权移交 `run`。参考实现见 `examples/boot/ArmBoot.h`。
+`YomkBoot`（`<yomk/boot/YomkBoot.h>`）提供 before / start / after 三段式纯虚契约（`before()` 前置准备如读配置、`start()` 主体如创建注册服务、`after()` 后置动作如挂载监听），封装从框架初始化到业务就绪的完整流程。经 `yomk::server().boot(std::move(cfg)).run()` 消费（cfg 为 `std::unique_ptr<YomkBoot>`）：内部先完成框架 init，再按序执行三段；任一阶段返回非 0 立即中止并原样传播该返回值，`cfg` 所有权移交 `run`。参考实现见 `examples/boot/ArmBoot.h`。
 
 ## 扩展模块四件套
 

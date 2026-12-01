@@ -3,10 +3,10 @@
 
 /**
  * @brief Boot orchestration contract: stages run in the order before -> start -> after
- * @note Consumed via yomk::server().boot_ptr(cfg).run(), ownership is transferred to run; any non-zero stage aborts the sequence
+ * @note Consumed via yomk::server().boot(cfg).run(), ownership is transferred to run; any non-zero stage aborts the sequence
  */
 // @zh: 启动编排契约：按 before -> start -> after 顺序执行
-// @zh: note 经 yomk::server().boot_ptr(cfg).run() 消费，所有权移交 run；任一阶段非 0 即中止
+// @zh: note 经 yomk::server().boot(cfg).run() 消费，所有权移交 run；任一阶段非 0 即中止
 class YOMK_EXPORT YomkBoot
 {
 public:

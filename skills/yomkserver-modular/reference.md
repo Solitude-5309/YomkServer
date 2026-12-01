@@ -142,7 +142,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 | `.srv<T>(name)` | `.create()` → `int`：创建并注册 `YomkService` 派生服务；`name` 省略沿用 T 构造默认名；0 成功，-1 失败（未初始化 / 未先调 `srv<T>` / `T::init()` 非 0 自动回滚） |
 | `.srv_name(n).srv_ptr(s)` | `.add()` → `int`：注册已有实例，所有权移交框架；累积非空 `srv_name` 时注册前先改名；同名替换 = 旧服务置注销标志 + deinit 后安装新服务；builder 层守卫拒绝（未初始化 / `srv_ptr` 为空）时指针仍归调用方，`T::init()` 非 0 则框架回滚并销毁实例 |
 | `.srv_name(n)` | `.remove()` → `int`：按名注销并释放所有权；-1 = 不存在 / 名称为空 / 未初始化 |
-| `.boot_ptr(cfg)` | `.run()` → `int`：先 init 再按 before → start → after 执行 `YomkBoot` 编排；`cfg` 裸指针所有权移交 `run`；任一阶段非 0 立即中止并传播；`boot_ptr` 省略 = 仅 init 返回 0 |
+| `.boot(cfg)` | `.run()` → `int`：先 init 再按 before → start → after 执行 `YomkBoot` 编排；`cfg` 为 `std::unique_ptr<YomkBoot>`，所有权移交 `run`；任一阶段非 0 立即中止并传播；`boot` 省略 = 仅 init 返回 0 |
 
 `shutdown()`：拒新 → 排空 → join 异步请求池，再清空服务表逐个 `deinit`；幂等，假定主线程；**关闭后不支持二次 init**。`deinit()` 四触发时机：`remove()` 单删、`shutdown()` 全关、`add()` 同名替换、进程退出 atexit 兜底。
 

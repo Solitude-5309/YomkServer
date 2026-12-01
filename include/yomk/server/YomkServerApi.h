@@ -46,7 +46,7 @@
  * @li .version() / .instance() / .shutdown(): version string / global snapshot / shut down and release
  * @li .srv<T>(srvName).create(): creates and registers a service; .srv_name(name).srv_ptr(srv).add():
  *     registers an existing instance (ownership is transferred to the framework); .srv_name(name).remove(): unregisters by name
- * @li .boot_ptr(cfg).run(): init + boot orchestration (before/start/after; cfg omitted = init only)
+ * @li .boot(cfg).run(): init + boot orchestration (before/start/after; cfg omitted = init only)
  *
  * @warning The builder holds a url view, use inline in a single expression only, never cache or reuse the builder, otherwise dangling reference!
  */
@@ -66,7 +66,7 @@
 // @zh: li .async_thread(n).init()：初始化单例并启动内置服务（n 省略 = 0 自动检测）
 // @zh: li .version() / .instance() / .shutdown()：版本串 / 全局快照 / 关闭并释放
 // @zh: li .srv<T>(srvName).create()：创建并注册服务；.srv_name(name).srv_ptr(srv).add()：注册已有实例（所有权移交框架）；.srv_name(name).remove()：按名注销
-// @zh: li .boot_ptr(cfg).run()：初始化 + 启动编排（before/start/after；cfg 省略 = 仅 init）
+// @zh: li .boot(cfg).run()：初始化 + 启动编排（before/start/after；cfg 省略 = 仅 init）
 // @zh: warning Builder 持 url 视图，仅限单表达式内联使用，禁止缓存复用，否则悬垂引用！
 // 公开面仅暴露域入口 yomk::server(); builder 机制内敛, 调用方全程以 auto 接收, 从不具名引用类型
 namespace yomk::detail
@@ -165,7 +165,7 @@ class RequestBuilder
     std::size_t m_asyncThreadCount = 0;  // async_thread() 累积, init 用(0 = 自动检测)
     std::string m_srvName;               // srv_name() 累积, add/remove 共用
     YomkService* m_srvPtr = nullptr;     // srv_ptr() 累积, add 用
-    YomkBoot* m_boot = nullptr;          // boot_ptr() 累积, run 用(所有权移交 run)
+    std::unique_ptr<YomkBoot> m_boot;    // boot() 累积, run 用(所有权移交 run)
     // srv<T>() 捕获的实例化工厂: 闭包持有服务名, create() 执行
     std::function<int(const std::shared_ptr<YomkServer>&)> m_newSvc;
 
@@ -370,16 +370,16 @@ public:
         return *this;
     }
     /**
-     * @brief Accumulate the boot orchestration object pointer (used by run)
-     * @param cfg Orchestration object, ownership is transferred to run
+     * @brief Accumulate the boot orchestration object (used by run)
+     * @param cfg Orchestration object (unique_ptr), ownership is transferred to run
      * @return Reference to self for chaining
      */
-    // @zh: 累积启动编排对象指针（run 用）
-    // @zh: cfg 编排对象，所有权移交 run
+    // @zh: 累积启动编排对象（run 用）
+    // @zh: cfg 编排对象（unique_ptr），所有权移交 run
     // @zh: return 自身链式引用
-    RequestBuilder& boot_ptr(YomkBoot* cfg)
+    RequestBuilder& boot(std::unique_ptr<YomkBoot> cfg)
     {
-        m_boot = cfg;
+        m_boot = std::move(cfg);
         return *this;
     }
     /**
@@ -454,16 +454,16 @@ public:
     /**
      * @brief Initialize and run the boot orchestration flow (before -> start -> after)
      * @return 0 on success; non-zero = the return value of the orchestration stage that failed (later stages are not executed)
-     * @note If boot_ptr is omitted, only init is executed and 0 is returned; ownership of the orchestration object is taken over by this terminator
+     * @note If boot is omitted, only init is executed and 0 is returned; ownership of the orchestration object is taken over by this terminator
      */
     // @zh: 初始化并执行启动编排流程（before → start → after）
     // @zh: return 0 成功；非 0 = 编排某阶段返回值（该阶段起后续不再执行）
-    // @zh: note boot_ptr 省略时仅执行 init 并返回 0；编排对象所有权由本终结接管
+    // @zh: note boot 省略时仅执行 init 并返回 0；编排对象所有权由本终结接管
     int run()
     {
         init();
 
-        std::unique_ptr<YomkBoot> bootGuard(m_boot);
+        std::unique_ptr<YomkBoot> bootGuard = std::move(m_boot);
         if (!bootGuard)
             return 0;
 

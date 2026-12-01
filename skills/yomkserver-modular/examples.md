@@ -43,7 +43,7 @@ using namespace yomk::payload;
 
 int main(int argc, char* argv[])
 {
-    yomk::server().boot_ptr(new MyBoot({"/ConfigService"})).run();
+    yomk::server().boot(std::make_unique<MyBoot>(std::vector<std::string>{"/ConfigService"})).run();
     yomk::log().info("running, press Enter to exit.");
     getchar();
     return 0;
@@ -723,7 +723,7 @@ yomk::payload::Response UserService::createUser(YomkConstMsgPtr msg)
 
 ### 5. 启动列表（main.cpp 修改）
 ```cpp
-yomk::server().boot_ptr(new MyBoot({"/ConfigService", "/UserService"})).run();
+yomk::server().boot(std::make_unique<MyBoot>(std::vector<std::string>{"/ConfigService", "/UserService"})).run();
 ```
 
 ### 6. CMakeLists.txt 添加源文件

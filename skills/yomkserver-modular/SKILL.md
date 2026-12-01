@@ -52,7 +52,7 @@ description: 基于 YomkServer 框架的模块化 C++17 编程，核心理念"�
 
 ```
 ProjectName/
-├── main.cpp              // 入口：yomk::server().boot_ptr(new MyBoot(...)).run()
+├── main.cpp              // 入口：yomk::server().boot(std::make_unique<MyBoot>(...)).run()
 ├── boot/
 │   ├── MyBoot.h          // 生命周期：before/start/after
 │   └── MyBoot.cpp
@@ -168,7 +168,7 @@ yomk::payload::Response XxxService::myFunc(YomkConstMsgPtr msg) {
 
 5. **启动列表添加**（`main.cpp` 中 `run()` 的服务名参数）：
 ```cpp
-yomk::server().boot_ptr(new MyBoot({"/ConfigService", "/XxxService"})).run();
+yomk::server().boot(std::make_unique<MyBoot>(std::vector<std::string>{"/ConfigService", "/XxxService"})).run();
 ```
 
 6. **CMakeLists.txt 添加源文件**：

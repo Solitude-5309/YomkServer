@@ -7,7 +7,7 @@ using namespace yomk::payload;
 
 int main(int argc, char* argv[])
 {
-    yomk::server().boot_ptr(new MyBoot({"/ConfigService"})).run();
+    yomk::server().boot(std::make_unique<MyBoot>(std::vector<std::string>{"/ConfigService"})).run();
     yomk::log().info("running, press Enter to exit.");
     getchar();
     return 0;

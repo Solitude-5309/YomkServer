@@ -1,4 +1,4 @@
-// boot_ptr(cfg).run() 三段失败短路/错误码透传/所有权测试
+// boot(cfg).run() 三段失败短路/错误码透传/所有权测试
 //
 // 覆盖内容：
 // 1. boot(nullptr)：内部隐式 init 路径，返回 0 且单例被初始化
@@ -12,6 +12,7 @@
 // 风格：纯 main() + 失败计数，返回非 0 表示存在失败用例（零第三方依赖）
 
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -87,7 +88,7 @@ int main()
     {
         resetGlobals();
         g_beforeRet = -1;
-        int ret = yomk::server().boot_ptr(new BootRecorder).run();
+        int ret = yomk::server().boot(std::make_unique<BootRecorder>()).run();
         YOMK_TEST_CHECK(ret == -1, "before 失败返回原值 -1");
         YOMK_TEST_CHECK(g_beforeCount == 1, "before 执行 1 次");
         YOMK_TEST_CHECK(g_startCount == 0, "start 被短路未执行");
@@ -99,7 +100,7 @@ int main()
     {
         resetGlobals();
         g_startRet = -2;
-        int ret = yomk::server().boot_ptr(new BootRecorder).run();
+        int ret = yomk::server().boot(std::make_unique<BootRecorder>()).run();
         YOMK_TEST_CHECK(ret == -2, "start 失败返回原值 -2（非 -1 错误码同样透传）");
         YOMK_TEST_CHECK(g_beforeCount == 1, "before 执行 1 次");
         YOMK_TEST_CHECK(g_startCount == 1, "start 执行 1 次");
@@ -111,7 +112,7 @@ int main()
     {
         resetGlobals();
         g_afterRet = -3;
-        int ret = yomk::server().boot_ptr(new BootRecorder).run();
+        int ret = yomk::server().boot(std::make_unique<BootRecorder>()).run();
         YOMK_TEST_CHECK(ret == -3, "after 失败返回原值 -3");
         YOMK_TEST_CHECK(
             g_beforeCount == 1 && g_startCount == 1 && g_afterCount == 1, "三段各执行 1 次（after 为末段无短路语义）");
@@ -121,7 +122,7 @@ int main()
     std::cout << "===== 5. 全部成功执行序 =====" << std::endl;
     {
         resetGlobals();
-        int ret = yomk::server().boot_ptr(new BootRecorder).run();
+        int ret = yomk::server().boot(std::make_unique<BootRecorder>()).run();
         YOMK_TEST_CHECK(ret == 0, "三段全部成功返回 0");
         YOMK_TEST_CHECK(
             g_order.size() == 3 && g_order[0] == "before" && g_order[1] == "start" && g_order[2] == "after",
