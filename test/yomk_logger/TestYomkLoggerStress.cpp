@@ -498,7 +498,7 @@ static LatencyStat measureIntrospection(uint64_t rounds, bool useAll, uint64_t& 
     for (uint64_t i = 0; i < rounds; ++i)
     {
         auto t0 = Clock::now();
-        auto resp = useAll ? yomk::log_mgr().all() : yomk::log_mgr().console().list();
+        auto resp = useAll ? yomk::log_mgr().all() : yomk::log_mgr().console().loggers();
         double ms = msSince(t0);
         if (resp.status != yomk::payload::ResStatus::Succeeded)
         {
@@ -613,8 +613,8 @@ int main()
 
     // 起点基线：库内部不使用 log().info 链式发射 → console 表恰为构造函数预置的 main
     {
-        const uint64_t c = unpackLines(yomk::log_mgr().console().list()).size();
-        const uint64_t f = unpackLines(yomk::log_mgr().file().list()).size();
+        const uint64_t c = unpackLines(yomk::log_mgr().console().loggers()).size();
+        const uint64_t f = unpackLines(yomk::log_mgr().file().loggers()).size();
         YOMK_TEST_CHECK(
             (c == 1 && f == 0),
             "起点内省基线 console=1(main)/file=0（实测 " + std::to_string(c) + "/" + std::to_string(f) + "）");
@@ -686,7 +686,7 @@ int main()
         recordBaseline("S1A_console_create_unique_tag", N, elapsedA);
         YOMK_TEST_CHECK(okA == N, "S1A: 唯一 tag 写入 ResStatus::Succeeded 守恒 " + std::to_string(okA) + "/" + std::to_string(N));
 
-        const uint64_t consoleEntries = unpackLines(yomk::log_mgr().console().list()).size();
+        const uint64_t consoleEntries = unpackLines(yomk::log_mgr().console().loggers()).size();
         YOMK_TEST_CHECK(
             consoleEntries == N + 1,
             "S1A: console 表条目 = N + main（实测 " + std::to_string(consoleEntries) + "）");
@@ -907,8 +907,8 @@ int main()
             "S2C: 磁盘 .log 文件数守恒 = N + N/10（实测 " + std::to_string(diskFiles) + "/" + std::to_string(N + M) +
                 "）");
 
-        const uint64_t c = unpackLines(yomk::log_mgr().console().list()).size();
-        const uint64_t f = unpackLines(yomk::log_mgr().file().list()).size();
+        const uint64_t c = unpackLines(yomk::log_mgr().console().loggers()).size();
+        const uint64_t f = unpackLines(yomk::log_mgr().file().loggers()).size();
         YOMK_TEST_CHECK(
             (c == N + 1 && f == N + M),
             "S2C: 内省条目守恒 console=N+1 file=N+N/10（实测 " + std::to_string(c) + "/" + std::to_string(f) + "）");
@@ -944,7 +944,7 @@ int main()
             {
                 for (uint64_t k = 0; k < K; ++k)
                 {
-                    if (yomk::log().to_sink(sinks[static_cast<size_t>(k)]).tag("lg4s3a").info("line_" + std::to_string(r)) ==
+                    if (yomk::log().to_file(sinks[static_cast<size_t>(k)]).tag("lg4s3a").info("line_" + std::to_string(r)) ==
                         yomk::payload::ResStatus::Succeeded)
                     {
                         ++okA;
@@ -976,7 +976,7 @@ int main()
             auto t0 = Clock::now();
             for (uint64_t i = 0; i < bigLines; ++i)
             {
-                if (yomk::log().to_sink(bigName).tag("lg4s3b").info("line_" + std::to_string(i)) ==
+                if (yomk::log().to_file(bigName).tag("lg4s3b").info("line_" + std::to_string(i)) ==
                     yomk::payload::ResStatus::Succeeded)
                 {
                     ++okB;
@@ -1049,7 +1049,7 @@ int main()
                 "S3C: K 个文件行数总和守恒 " + std::to_string(sumLines) + "/" + std::to_string(totalLines));
         }
 
-        // ---- Phase D：空缓冲重复 flush（既有语义：文件不增长，writeFileLog 仍 ResStatus::Succeeded）----
+        // ---- Phase D：空缓冲重复 flush（既有语义：文件不增长，flushFileLogger 仍 ResStatus::Succeeded）----
         std::error_code sizeEc;
         const uintmax_t sizeBefore = fs::file_size(bigPath, sizeEc);
         uint64_t okD = 0;
@@ -1081,9 +1081,9 @@ int main()
     // ========================================================================
     std::cout << "\n--- S4: 内省端点规模响应（P4-c 验证点） ---" << std::endl;
     {
-        const std::vector<std::string> loggersLines = unpackLines(yomk::log_mgr().console().list());
+        const std::vector<std::string> loggersLines = unpackLines(yomk::log_mgr().console().loggers());
         const uint64_t c = loggersLines.size();
-        const uint64_t f = unpackLines(yomk::log_mgr().file().list()).size();
+        const uint64_t f = unpackLines(yomk::log_mgr().file().loggers()).size();
         const uint64_t entries = c + f;
         std::cout << "[CONFIG] S4 entries = " << entries << " (console " << c << " / file " << f
                   << ") rounds = " << introspectionRounds(entries) << std::endl;
@@ -1146,7 +1146,7 @@ int main()
         // ---- Phase C：单查 N 次（偶数查 console 名、奇数查 file 名；两表查找热路径量化点）----
         // probes = N：单次采样进入十毫秒量级、高于计时分辨率，S4C 才是两张表查找
         // 热路径的可解读量化口径（容器选型依据见 YomkLogger.h 注释）：
-        // loggerInfo 按类型单表精确查找（console/file 各自 shared_lock），偶奇交替恰覆盖两表热路径。
+        // entryInfo 按类型单表精确查找（console/file 各自 shared_lock），偶奇交替恰覆盖两表热路径。
         // 名字域校验：偶数 i 的 lg4s1_tag_i 由 S1A 创建（i ∈ 0..N-1）、奇数 i 的 lg4s2_fl_i 由
         // S2A 创建（i ∈ 0..N-1），故 probes 提升到 N 后仍全部命中，YOMK_TEST_CHECK(okProbe == probes) 的
         // 守恒语义不变。口径变更（单查改带 type）须与基线同批采样才可比。
@@ -1159,8 +1159,8 @@ int main()
             for (uint64_t i = 0; i < probes; ++i)
             {
                 const std::string name = (i % 2 == 0) ? makeName("lg4s1_tag_", i) : makeName("lg4s2_fl_", i);
-                if ((i % 2 == 0 ? yomk::log_mgr().console(name).get_info()
-                                : yomk::log_mgr().file(name).get_info())
+                if ((i % 2 == 0 ? yomk::log_mgr().console(name).info()
+                                : yomk::log_mgr().file(name).info())
                         .status
                     == yomk::payload::ResStatus::Succeeded)
                 {
@@ -1313,7 +1313,7 @@ int main()
                             else if (!isLegalStatus(rf))
                                 g_s5BadStatus.fetch_add(1, std::memory_order_relaxed);
 
-                            auto rl = yomk::log().to_sink(name).tag("lg4s5").info("file_line");
+                            auto rl = yomk::log().to_file(name).tag("lg4s5").info("file_line");
                             if (rl == yomk::payload::ResStatus::Succeeded)
                                 g_s5LogOk.fetch_add(1, std::memory_order_relaxed);
                             else if (!isLegalStatus(rl))
@@ -1335,7 +1335,7 @@ int main()
                             else if (!isLegalStatus(rd))
                                 g_s5BadStatus.fetch_add(1, std::memory_order_relaxed);
 
-                            auto rn = yomk::log_mgr().console(name).get_info();
+                            auto rn = yomk::log_mgr().console(name).info();
                             if (rn.status == yomk::payload::ResStatus::Failed)
                                 g_s5PostDeleteNo.fetch_add(1, std::memory_order_relaxed);
                             else if (!isLegalStatus(rn))
@@ -1372,8 +1372,8 @@ int main()
             "S5A: 删除后单查 ResStatus::Failed 守恒 " + std::to_string(g_s5PostDeleteNo.load()) + "/" + std::to_string(churnTotal));
         YOMK_TEST_CHECK(g_s5BadStatus.load() == 0, "S5A: 无非法状态码（异常 " + std::to_string(g_s5BadStatus.load()) + " 次）");
         {
-            const uint64_t c = unpackLines(yomk::log_mgr().console().list()).size();
-            const uint64_t f = unpackLines(yomk::log_mgr().file().list()).size();
+            const uint64_t c = unpackLines(yomk::log_mgr().console().loggers()).size();
+            const uint64_t f = unpackLines(yomk::log_mgr().file().loggers()).size();
             YOMK_TEST_CHECK(
                 (c == N + 1 && f == fileTotal + 1 + 2 * D),
                 "S5A: churn 后条目净变化 0（实测 console " + std::to_string(c) + " / file " + std::to_string(f) + "）");
@@ -1438,8 +1438,8 @@ int main()
             for (int round = 0; round < 3; ++round)
             {
                 // 行内容即 logger 纯名，按类型端点各扫一份
-                const std::vector<std::string> consoleLines = unpackLines(yomk::log_mgr().console().list());
-                const std::vector<std::string> fileLines = unpackLines(yomk::log_mgr().file().list());
+                const std::vector<std::string> consoleLines = unpackLines(yomk::log_mgr().console().loggers());
+                const std::vector<std::string> fileLines = unpackLines(yomk::log_mgr().file().loggers());
                 if (consoleLines.empty() && fileLines.empty())
                 {
                     break;
@@ -1460,8 +1460,8 @@ int main()
                 }
             }
         }
-        const size_t finalLeft = unpackLines(yomk::log_mgr().console().list()).size() +
-                                 unpackLines(yomk::log_mgr().file().list()).size();
+        const size_t finalLeft = unpackLines(yomk::log_mgr().console().loggers()).size() +
+                                 unpackLines(yomk::log_mgr().file().loggers()).size();
         YOMK_TEST_CHECK(
             finalLeft == 0,
             "S5C: 全量回收后 LOGGERS 行数为 0（残量扫除 " + std::to_string(residualDeleted) + " 个，实剩 " +
@@ -1474,11 +1474,11 @@ int main()
                 ThreadSafeCoutCapture cap(true);
                 for (uint64_t i = 0; i < probes; ++i)
                 {
-                    if (yomk::log_mgr().console(makeName("lg4s1_tag_", i)).get_info().status == yomk::payload::ResStatus::Failed)
+                    if (yomk::log_mgr().console(makeName("lg4s1_tag_", i)).info().status == yomk::payload::ResStatus::Failed)
                     {
                         ++goneConsole;
                     }
-                    if (yomk::log_mgr().file(makeName("lg4s2_fl_", i)).get_info().status == yomk::payload::ResStatus::Failed)
+                    if (yomk::log_mgr().file(makeName("lg4s2_fl_", i)).info().status == yomk::payload::ResStatus::Failed)
                     {
                         ++goneFile;
                     }

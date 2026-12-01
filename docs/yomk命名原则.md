@@ -28,7 +28,7 @@
    - `all`：结构化全量导出 → `/all`
 2. 控制动词成对对称：`enable/disable`、`create/destroy`、`load/unload`。
 3. 服务前缀已表达域，路径内不再自我前缀：✅ `/YomkFunctionPool/install`，
-   ❌ `/YomkLogger/write_file_log`（应为 `/flush`）。
+   ❌ `/YomkLogger/write_file_log`（应为 `/flush_file_logger`）。
 4. 端点各层保持同词对应：URL `get_<宾语>` ↔ 客户端点查、`list_<宾语>s` ↔ 枚举；
    改动时 URL 路径、URL 常量、客户端接口、消息、handler 各层一次改齐。
 

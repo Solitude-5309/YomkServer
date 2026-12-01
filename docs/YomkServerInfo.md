@@ -48,7 +48,7 @@ yomk::srv_info().all();                                        // 全量服务�
 
 | 模块 | 自省链 |
 |---|---|
-| 日志 | `yomk::log_mgr().console()/file().list()`、`.console(name)/.file(name).get_info()`、`.status()`、`yomk::log_mgr().all()`（见 [YomkLogger.md](YomkLogger.md)） |
+| 日志 | `yomk::log_mgr().console()/file().loggers()`、`.console(name)/.file(name).info()`、`.status()`、`yomk::log_mgr().all()`（见 [YomkLogger.md](YomkLogger.md)） |
 | 上下文 | `yomk::ctx().keys()`、`.key(k).info()`、`.groups()`、`.all()`（见 [YomkContext.md](YomkContext.md)） |
 | 事件循环 | `yomk::event_loop().loops()`、`.loop(name).info()`、`.all()`（见 [YomkEventLoop.md](YomkEventLoop.md)） |
 | 函数池 | `yomk::fn_pool().fn_names()`、`.fn_name(name).info()`、`.all()`（见 [YomkFunctionPool.md](YomkFunctionPool.md)） |

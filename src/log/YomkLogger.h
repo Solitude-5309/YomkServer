@@ -23,21 +23,21 @@ private:
     yomk::payload::Response setFileLogProxy(YomkConstMsgPtr msg);
     yomk::payload::Response createFileLogger(YomkConstMsgPtr msg);
     yomk::payload::Response fileLog(YomkConstMsgPtr msg);
-    yomk::payload::Response writeFileLog(YomkConstMsgPtr msg);
-    yomk::payload::Response deleteLogger(YomkConstMsgPtr msg);
-    yomk::payload::Response offConsoleLogByLevel(YomkConstMsgPtr msg);
-    yomk::payload::Response onConsoleLogByLevel(YomkConstMsgPtr msg);
+    yomk::payload::Response flushFileLogger(YomkConstMsgPtr msg);
+    yomk::payload::Response removeFileLogger(YomkConstMsgPtr msg);
+    yomk::payload::Response disableConsoleLogByLevel(YomkConstMsgPtr msg);
+    yomk::payload::Response enableConsoleLogByLevel(YomkConstMsgPtr msg);
     // 具名开关唯一写入口:按名查表逐器门控(未命中 ResStatus::Failed 不惰性创建,不触碰全局主闸)
     yomk::payload::Response setNamedConsoleLevel(const std::string& loggerName, yomk::payload::LogLevel level, bool on);
 
-    yomk::payload::Response offFileLogByLevel(YomkConstMsgPtr msg);
-    yomk::payload::Response onFileLogByLevel(YomkConstMsgPtr msg);
+    yomk::payload::Response disableFileLogByLevel(YomkConstMsgPtr msg);
+    yomk::payload::Response enableFileLogByLevel(YomkConstMsgPtr msg);
     // 文件侧具名开关唯一写入口:语义与 setNamedConsoleLevel 对称(未命中 ResStatus::Failed 不惰性创建)
     yomk::payload::Response setNamedFileLevel(const std::string& loggerName, yomk::payload::LogLevel level, bool on);
 
 private:
     yomk::payload::Response loggers(YomkConstMsgPtr msg);
-    yomk::payload::Response loggerInfo(YomkConstMsgPtr msg);
+    yomk::payload::Response entryInfo(YomkConstMsgPtr msg);
     yomk::payload::Response listAll(YomkConstMsgPtr msg);
     yomk::payload::Response consoleGlobalState(YomkConstMsgPtr msg);
     yomk::payload::Response fileGlobalState(YomkConstMsgPtr msg);

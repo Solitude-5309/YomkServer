@@ -2,7 +2,7 @@
 
 ## 链式域入口（七个）
 
-框架全部操作经七个链式域入口暴露，累积方法（`url/msg/srv/key/loop/fn_name/tag/dir` 等）前置、任意顺序组合，终结动作（`request/create/set/start/call/remove/list/get_info` 等）一律无参（唯一例外：log 域六级发射终端接收可变参数包）：
+框架全部操作经七个链式域入口暴露，累积方法（`url/msg/srv/key/loop/fn_name/tag/dir` 等）前置、任意顺序组合，终结动作（`request/create/set/start/call/remove/loggers/get_info` 等）一律无参（唯一例外：log 域六级发射终端接收可变参数包）：
 
 | 入口 | 模块 | 职责 |
 |------|------|------|
@@ -181,7 +181,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 | 非阻塞投递 | `.msg(data).loop(name).handle_fn(fn).tag(t)` | `.post()` → `ResStatus`（仅入队结果）；`handle_fn`/`tag` 可省略 |
 | 异步取结果 | 同上 + `.on_done(cb)` | `.post()` → `ResStatus`；事件执行完毕回调一次，参数即处理函数的 `Response`（回调在循环线程执行，约束见下表） |
 | 阻塞投递 | 同上 | `.post_wait()` → `Response`（阻塞等待执行完成，**返回值即处理函数的执行结果**；与 `.on_done()` 互斥） |
-| 内省 | `.loop(name).tag_count(n)` / — | `.get_info()` 单循环状态 + 队列头 n 条 tag 采样（n 省略 = 3）/ `.list()` 循环名清单 / `.all()` 全量，均 → `Response` |
+| 内省 | `.loop(name).tag_count(n)` / — | `.info()` 单循环状态 + 队列头 n 条 tag 采样（n 省略 = 3）/ `.loops()` 循环名清单 / `.all()` 全量，均 → `Response` |
 
 - **同名 `start()` 不重建**：复用既有实例并触发启动（停止后续跑），本次累积的 `handle_fn`/`msg_name` 不生效；仅新循环名创建并绑定默认处理函数。
 - 投递事件未带 `handle_fn` 时回落循环默认处理函数；两者皆空则以 `Failed` "event has no handler bound" 终结（`.on_done()` / `post_wait()` 都能收到）。
@@ -215,7 +215,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 |---|---|
 | `.info(args...)`（六级：`trace/debug/info/warn/error/fatal`） | 主控制台输出，tag 缺省 `"main"`（tag 即控制台日志器名，首次使用惰性创建）；参数包逐个追加无上限，`bool` 输出 `true/false`；终结返回 `ResStatus` |
 | `.tag(t).info(args...)` | 指定 tag |
-| `.to_sink(name).info(args...)` | 写入具名**文件**日志器；`.tag(t)` 可叠加；未知名 `Failed` 不惰性创建——文件日志器须先经 `log_mgr().dir().file().create()` |
+| `.to_file(name).info(args...)` | 写入具名**文件**日志器；`.tag(t)` 可叠加；未知名 `Failed` 不惰性创建——文件日志器须先经 `log_mgr().dir().file().create()` |
 
 输出行格式：`[YYYY-MM-DD HH:MM:SS.mmm] [级别] [tag] [位置前缀] 内容`，级别定宽 5（`[INFO ]`），位置前缀默认仅行号 `[N]`。发射同步阻塞（经请求域投递至内置 Logger 服务）。
 
@@ -227,9 +227,9 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 | 代理拦截 | `.console().proxy(fn).apply()` / `.file().proxy(fn).apply()`——回调收 `const Log&`，`false` 消费该条（不输出/不落盘）、`true` 穿透默认；`nullptr` 卸载；两侧独立 |
 | 位置前缀 | `.location().show_file(on).show_line(on).show_func(on).apply()`——进程级、控制台与文件同时生效；前缀按 `[file:line:func]` 以 `:` 拼接、关断段整体省略（默认 `[N]`；三项全关无前缀） |
 | 文件日志器生命周期 | `.dir(d).file(name).create()`（`.dir()` 先于 `.file()`；空名/空目录 `Invalid`，同名重复 `Failed`）；`.file(name).flush()`；`.file(name).remove()`（同名 console+file 两表一并清除、两表皆未命中 `Failed`；**不删磁盘 `.log` 文件**，释放时自动落盘） |
-| 内省 | `.console().list()/.file().list()` 名清单（字典序）；`.console(name).get_info()/.file(name).get_info()` 单器 `LoggerInfo`（两表允许同名须按类型精确查）；`.console().status()/.file().status()` 全局主闸 `LoggerState`；`.all()` 全量 LoggerInfoList（每条内嵌逐器门控层真值状态段） |
+| 内省 | `.console().loggers()/.file().loggers()` 名清单（字典序）；`.console(name).info()/.file(name).info()` 单器 `LoggerInfo`（两表允许同名须按类型精确查）；`.console().status()/.file().status()` 全局主闸 `LoggerState`；`.all()` 全量 LoggerInfoList（每条内嵌逐器门控层真值状态段） |
 
-内省归因：`get_info`/`all()` 条目报**逐器门控层**；条目 on 但无输出时查 `.status()` 确认**全局主闸**——两层各自独立。
+内省归因：`info`/`all()` 条目报**逐器门控层**；条目 on 但无输出时查 `.status()` 确认**全局主闸**——两层各自独立。
 
 ## 常用失败契约字符串（断言/排障用）
 

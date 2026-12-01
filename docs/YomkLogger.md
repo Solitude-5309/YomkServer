@@ -22,7 +22,7 @@
 |---|---|
 | `yomk::log().info(args...)` | 主控制台输出，tag 缺省 `main`（tag 即控制台日志器名，首次使用自动创建） |
 | `yomk::log().tag(t).info(args...)` | 指定 tag |
-| `yomk::log().to_sink(name).info(args...)` | 写入具名文件日志器（`Log` 六方法同理）；`.tag(t)` 可叠加；未知名返回 `Failed`，**不惰性创建**——文件日志器须先经 `log_mgr().dir().file().create()` 创建 |
+| `yomk::log().to_file(name).info(args...)` | 写入具名文件日志器（`Log` 六方法同理）；`.tag(t)` 可叠加；未知名返回 `Failed`，**不惰性创建**——文件日志器须先经 `log_mgr().dir().file().create()` 创建 |
 
 输出行格式：`[YYYY-MM-DD HH:MM:SS.mmm] [级别] [tag] [位置前缀] 内容`，级别标签定宽 5（如 `[INFO ]`）保证纵向对齐；位置前缀默认仅行号：
 
@@ -59,8 +59,8 @@
 
 | 链 | 说明 |
 |---|---|
-| `yomk::log_mgr().console().list()` / `.file().list()` | 该类型全部日志器名（StringArray 字典序） |
-| `yomk::log_mgr().console(name).get_info()` / `.file(name).get_info()` | 单器状态 `LoggerInfo`（两表允许同名，须按类型精确单查；未注册 `Failed`） |
+| `yomk::log_mgr().console().loggers()` / `.file().loggers()` | 该类型全部日志器名（StringArray 字典序） |
+| `yomk::log_mgr().console(name).info()` / `.file(name).info()` | 单器状态 `LoggerInfo`（两表允许同名，须按类型精确单查；未注册 `Failed`） |
 | `yomk::log_mgr().console().status()` / `.file().status()` | 全局主闸状态 `LoggerState`（六级别开关 + `proxyOn`；与逐器门控层相互独立） |
 | `yomk::log_mgr().all()` | 全部日志器及逐器门控状态（LoggerInfoList；每条内嵌 `LoggerState` 状态段为该器门控层真值） |
 
@@ -78,9 +78,9 @@ yomk::log().info("server port:", 8080);
 yomk::log().tag("Network").warn("resource running low");
 yomk::log().error("failed to connect:", false);        // bool 输出 false
 
-// 文件日志：先创建，再经 to_sink 写入，最后显式刷盘
+// 文件日志：先创建，再经 to_file 写入，最后显式刷盘
 yomk::log_mgr().dir("./logs").file("app").create();
-yomk::log().to_sink("app").info("app started");
+yomk::log().to_file("app").info("app started");
 yomk::log_mgr().file("app").flush();
 
 // 门控：关控制台全局 DEBUG，再单独恢复 Network 器的 DEBUG（两级 AND 都开才输出）
@@ -106,15 +106,15 @@ yomk::log_mgr().file("app").remove();
 
 - 门控/代理在受理内生效；返回 `ResStatus` 表示该条已被受理。
 - 两级门控并联：全局主闸（`console()/file()` 空名形态）与逐器门控（具名形态）做 AND；控制台开关只影响控制台、文件开关只影响文件。具名门控未命中日志器返回 `Failed`，不惰性创建。
-- 内省归因：`get_info`/`all()` 条目报**逐器门控层**真值（未做具名开关恒全 on）；条目 on 但无输出/未落盘时，查 `console()/file().status()` 确认对应侧**全局主闸**——两层状态各自独立，可唯一归因。
+- 内省归因：`info`/`all()` 条目报**逐器门控层**真值（未做具名开关恒全 on）；条目 on 但无输出/未落盘时，查 `console()/file().status()` 确认对应侧**全局主闸**——两层状态各自独立，可唯一归因。
 - tag 即控制台日志器名、首次使用自动创建；文件日志器必须先 `create()`，向未知名发射返回 `Failed`。
 - 代理回调返回 `false` = 消费该条（控制台不再输出 / 文件不落盘），`true` = 穿透走框架默认行为；控制台与文件代理各自独立，`nullptr` 卸载。
 - `log()` 域入口在调用行捕获位置信息，链须单表达式内联，缓存 builder 会导致位置前缀记录在缓存行而非使用行。
 
 ## 常见问题 FAQ
 
-- **日志没输出/没落盘怎么排查？** 两级门控 AND 归因：`get_info()` / `all()` 条目报逐器门控层真值，`console()/file().status()` 报对应侧全局主闸，两层独立、唯一归因；另确认该条未被代理消费（代理返回 `false` 即不再输出/落盘）。
-- **`to_sink()` 未知名为什么返回 `Failed`？** 文件日志器不惰性创建——须先 `log_mgr().dir().file().create()`，向未知名发射直接失败。
+- **日志没输出/没落盘怎么排查？** 两级门控 AND 归因：`info()` / `all()` 条目报逐器门控层真值，`console()/file().status()` 报对应侧全局主闸，两层独立、唯一归因；另确认该条未被代理消费（代理返回 `false` 即不再输出/落盘）。
+- **`to_file()` 未知名为什么返回 `Failed`？** 文件日志器不惰性创建——须先 `log_mgr().dir().file().create()`，向未知名发射直接失败。
 - **tag 需要预先创建吗？** 控制台 tag 首次使用自动创建；文件日志器必须显式 `create()`。
 
 ## 相关跳转

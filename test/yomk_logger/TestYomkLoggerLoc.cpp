@@ -3,7 +3,7 @@
 // 覆盖内容（4 个 Section）：
 // 1. 默认配置（仅行号开）：链式发射注入行号与真实调用行逐行核对；四级 + 自定义 tag 变体；
 // 缺省 tag 链与显式 tag 链同捕获窗输出结构一致（字节级兼容基线）；零正文/多参折叠
-// 2. 文件日志双路径：log_mgr().dir().file().create() → log().to_sink(name) 发射与 emit 直调同源
+// 2. 文件日志双路径：log_mgr().dir().file().create() → log().to_file(name) 发射与 emit 直调同源
 // → flush() → 落盘读回断言 [N] 前缀、marker 与 tag
 // 3. 开关矩阵：3 开关 × 开/关 8 组合逐组断言精确前缀
 // （[N] / [file:N] / [file:N:main] / [N:main] / [file] / [main] / 全关无前缀），收尾恢复默认
@@ -216,7 +216,7 @@ int main()
         }
     }
 
-    // ============ Section 2: 文件日志发射与落盘读回（to_sink 链, 缺省/显式 tag） ============
+    // ============ Section 2: 文件日志发射与落盘读回（to_file 链, 缺省/显式 tag） ============
     {
         const std::string logName = "lgL_s2"; // file().create() 落盘为 <dir>/<name>.log（init 补扩展名）
         fs::path logFile =
@@ -230,21 +230,21 @@ int main()
             "file().create() 成功");
 
         const unsigned infoLine = __LINE__ + 1;
-        YOMK_TEST_CHECK(yomk::log().to_sink(logName).info("lgL_s2_info") == yomk::payload::ResStatus::Succeeded,
-            "log().to_sink(...).info 返回 Succeeded");
-        YOMK_TEST_CHECK(yomk::log().to_sink(logName).tag("lgLTag").info("lgL_s2_info_tag") == yomk::payload::ResStatus::Succeeded,
-            "log().to_sink(...).tag(...).info 返回 Succeeded");
-        YOMK_TEST_CHECK(yomk::log().to_sink(logName).warn("lgL_s2_warn") == yomk::payload::ResStatus::Succeeded, "log().to_sink(...).warn");
-        YOMK_TEST_CHECK(yomk::log().to_sink(logName).error("lgL_s2_error") == yomk::payload::ResStatus::Succeeded,
-            "log().to_sink(...).error");
-        YOMK_TEST_CHECK(yomk::log().to_sink(logName).debug("lgL_s2_debug") == yomk::payload::ResStatus::Succeeded,
-            "log().to_sink(...).debug");
+        YOMK_TEST_CHECK(yomk::log().to_file(logName).info("lgL_s2_info") == yomk::payload::ResStatus::Succeeded,
+            "log().to_file(...).info 返回 Succeeded");
+        YOMK_TEST_CHECK(yomk::log().to_file(logName).tag("lgLTag").info("lgL_s2_info_tag") == yomk::payload::ResStatus::Succeeded,
+            "log().to_file(...).tag(...).info 返回 Succeeded");
+        YOMK_TEST_CHECK(yomk::log().to_file(logName).warn("lgL_s2_warn") == yomk::payload::ResStatus::Succeeded, "log().to_file(...).warn");
+        YOMK_TEST_CHECK(yomk::log().to_file(logName).error("lgL_s2_error") == yomk::payload::ResStatus::Succeeded,
+            "log().to_file(...).error");
+        YOMK_TEST_CHECK(yomk::log().to_file(logName).debug("lgL_s2_debug") == yomk::payload::ResStatus::Succeeded,
+            "log().to_file(...).debug");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(logName).tag("main").info("lgL_s2_direct") == yomk::payload::ResStatus::Succeeded,
-            "to_sink({}) 发射返回 Succeeded");
+            yomk::log().to_file(logName).tag("main").info("lgL_s2_direct") == yomk::payload::ResStatus::Succeeded,
+            "to_file({}) 发射返回 Succeeded");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(logName).tag("lgLTag").info("lgL_s2_direct_tag") == yomk::payload::ResStatus::Succeeded,
-            "to_sink + 自定义 tag 发射返回 Succeeded");
+            yomk::log().to_file(logName).tag("lgLTag").info("lgL_s2_direct_tag") == yomk::payload::ResStatus::Succeeded,
+            "to_file + 自定义 tag 发射返回 Succeeded");
 
         YOMK_TEST_CHECK(yomk::log_mgr().file(logName).flush() == yomk::payload::ResStatus::Succeeded, "file().flush() 成功");
 

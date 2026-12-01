@@ -29,8 +29,8 @@
  * @li Arguments appended one by one (template pack, no upper limit), bool prints true/false
  *
  * @par Named file emission
- * yomk::log().to_sink(name).info(...) etc., x6
- * @li .tag(t) stackable; the to_sink facet carries the calling-line location
+ * yomk::log().to_file(name).info(...) etc., x6
+ * @li .tag(t) stackable; the to_file facet carries the calling-line location
  *
  * @par Gating (management domain)
  * yomk::log_mgr().console(name).level(lv).enable() / .disable()
@@ -50,9 +50,9 @@
  * @li yomk::log_mgr().file(name).remove(): remove the logger
  *
  * @par Introspection (management domain)
- * @li yomk::log_mgr().console().list() / yomk::log_mgr().file().list():
+ * @li yomk::log_mgr().console().loggers() / yomk::log_mgr().file().loggers():
  *     all logger names of that type (StringArray, lexicographic order)
- * @li yomk::log_mgr().console(name).get_info() / yomk::log_mgr().file(name).get_info():
+ * @li yomk::log_mgr().console(name).info() / yomk::log_mgr().file(name).info():
  *     specified logger state (the two tables allow duplicate names, must query exactly by type)
  * @li yomk::log_mgr().console().status() / yomk::log_mgr().file().status():
  *     global master switch state (6 levels + proxy, the two master switches are independent)
@@ -71,8 +71,8 @@
 // @zh: tag 缺省 main，.tag(t) 累积更换
 // @zh: 参数逐个追加（模板 pack，无上限），bool 输出 true/false
 // @zh: 具名文件发射
-// @zh: yomk::log().to_sink(name).info(...) 等 ×6
-// @zh: .tag(t) 可叠加；to_sink 分面携带调用行位置
+// @zh: yomk::log().to_file(name).info(...) 等 ×6
+// @zh: .tag(t) 可叠加；to_file 分面携带调用行位置
 // @zh: 门控（管理域）
 // @zh: name 省略/空 = 全局主闸，具名 = 逐器门控（文件路径未知名返回 Failed）
 // @zh: .level(lv) 缺省 Info
@@ -85,8 +85,8 @@
 // @zh: yomk::log_mgr().file(name).flush()：缓冲落盘
 // @zh: yomk::log_mgr().file(name).remove()：删除日志器
 // @zh: 内省（管理域）
-// @zh: yomk::log_mgr().console().list() / yomk::log_mgr().file().list()：该类型全部日志器名（StringArray，字典序）
-// @zh: yomk::log_mgr().console(name).get_info() / yomk::log_mgr().file(name).get_info()：指定日志器状态（两表允许同名，须按类型精确单查）
+// @zh: yomk::log_mgr().console().loggers() / yomk::log_mgr().file().loggers()：该类型全部日志器名（StringArray，字典序）
+// @zh: yomk::log_mgr().console(name).info() / yomk::log_mgr().file(name).info()：指定日志器状态（两表允许同名，须按类型精确单查）
 // @zh: yomk::log_mgr().console().status() / yomk::log_mgr().file().status()：全局主闸状态（6 级别 + proxy，两套主闸相互独立）
 // @zh: yomk::log_mgr().all()：全部日志器及逐器门控状态（LoggerInfoList）
 // @zh: 版本
@@ -245,16 +245,16 @@ inline yomk::payload::ResStatus setLogByLevel(
     bool console, bool on, yomk::payload::LogLevel lv, const std::string& loggerName)
 {
     std::string_view url = console
-        ? (on ? yomk::url::kLoggerOnConsoleLogByLevel : yomk::url::kLoggerOffConsoleLogByLevel)
-        : (on ? yomk::url::kLoggerOnFileLogByLevel : yomk::url::kLoggerOffFileLogByLevel);
+        ? (on ? yomk::url::kLoggerEnableConsoleLogByLevel : yomk::url::kLoggerDisableConsoleLogByLevel)
+        : (on ? yomk::url::kLoggerEnableFileLogByLevel : yomk::url::kLoggerDisableFileLogByLevel);
     return yomk::server().url(url).msg(yomk::msgs::Log::shared(yomk::payload::Log{lv, "", loggerName})).status();
 }
 
 /**
- * @brief Named file emission facet: keep accumulating after log().to_sink(name), terminate with a level method
+ * @brief Named file emission facet: keep accumulating after log().to_file(name), terminate with a level method
  * @note The six level emit terminals block until the log write completes, return Invalid if uninitialized; the location prefix is captured from the log() calling line
  */
-// @zh: 具名文件发射分面：log().to_sink(name) 之后继续累积并以级别方法终结
+// @zh: 具名文件发射分面：log().to_file(name) 之后继续累积并以级别方法终结
 // @zh: note 六级别发射终端阻塞至日志写入完成，未初始化返回 Invalid；位置前缀捕获自 log() 调用行
 class SinkLogBuilder
 {
@@ -324,10 +324,10 @@ public:
 };
 
 /**
- * @brief Emission domain builder: main console emission body (the main console path without going through the to_sink facet)
+ * @brief Emission domain builder: main console emission body (the main console path without going through the to_file facet)
  * @note The six level emit terminals block until the log write completes, return Invalid if uninitialized; the location prefix is captured from the log() calling line
  */
-// @zh: 发射域 builder：主控制台发射本体（不经 to_sink 分面即主控制台路径）
+// @zh: 发射域 builder：主控制台发射本体（不经 to_file 分面即主控制台路径）
 // @zh: note 六级别发射终端阻塞至日志写入完成，未初始化返回 Invalid；位置前缀捕获自 log() 调用行
 class LogBuilder
 {
@@ -361,7 +361,7 @@ public:
     // @zh: name 目标文件日志器名
     // @zh: return 文件发射分面（携带本调用行位置）
     // @zh: warning 未知名写入返回 Failed，不惰性创建
-    SinkLogBuilder to_sink(std::string_view name)  // cppcheck-suppress passedByValue ; string_view 16B trivially copyable, by-value is faster
+    SinkLogBuilder to_file(std::string_view name)  // cppcheck-suppress passedByValue ; string_view 16B trivially copyable, by-value is faster
     {
         return SinkLogBuilder(m_loc, name);
     }
@@ -493,7 +493,7 @@ public:
      */
     // @zh: 查询该类型全部文件日志器名
     // @zh: return Response 携带 StringArray（字典序）；未初始化返回 Invalid
-    yomk::payload::Response list()
+    yomk::payload::Response loggers()
     {
         if (!detail::requireServer())
         {
@@ -509,13 +509,13 @@ public:
     // @zh: 查询指定文件日志器状态
     // @zh: return Response；未初始化返回 Invalid
     // @zh: note 两表允许同名，本查询按类型（file）精确单查
-    yomk::payload::Response get_info()
+    yomk::payload::Response info()
     {
         if (!detail::requireServer())
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kLoggerLogger).msg(yomk::msgs::LoggerQuery::shared(yomk::payload::LoggerQuery{m_file, "file"})).request();
+        return yomk::server().url(yomk::url::kLoggerEntryInfo).msg(yomk::msgs::LoggerQuery::shared(yomk::payload::LoggerQuery{m_file, "file"})).request();
     }
     /**
      * @brief Query the file global master switch state (6 levels + proxy)
@@ -549,7 +549,7 @@ public:
     // @zh: return 三态 ResStatus；未知名返回 Failed
     yomk::payload::ResStatus flush()
     {
-        return yomk::server().url(yomk::url::kLoggerWriteFileLog).msg(yomk::msgs::String::shared(m_file)).status();
+        return yomk::server().url(yomk::url::kLoggerFlushFileLogger).msg(yomk::msgs::String::shared(m_file)).status();
     }
     /**
      * @brief Remove the specified logger (does not delete the .log file on disk)
@@ -559,7 +559,7 @@ public:
     // @zh: return 三态 ResStatus；未知名返回 Failed
     yomk::payload::ResStatus remove()
     {
-        return yomk::server().url(yomk::url::kLoggerDeleteLogger).msg(yomk::msgs::String::shared(m_file)).status();
+        return yomk::server().url(yomk::url::kLoggerRemoveFileLogger).msg(yomk::msgs::String::shared(m_file)).status();
     }
 
 private:
@@ -648,7 +648,7 @@ public:
      */
     // @zh: 查询全部控制台日志器名
     // @zh: return Response 携带 StringArray（字典序）；未初始化返回 Invalid
-    yomk::payload::Response list()
+    yomk::payload::Response loggers()
     {
         if (!detail::requireServer())
         {
@@ -664,13 +664,13 @@ public:
     // @zh: 查询指定控制台日志器状态
     // @zh: return Response；未初始化返回 Invalid
     // @zh: note 两表允许同名，本查询按类型（console）精确单查
-    yomk::payload::Response get_info()
+    yomk::payload::Response info()
     {
         if (!detail::requireServer())
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kLoggerLogger).msg(yomk::msgs::LoggerQuery::shared(yomk::payload::LoggerQuery{m_name, "console"})).request();
+        return yomk::server().url(yomk::url::kLoggerEntryInfo).msg(yomk::msgs::LoggerQuery::shared(yomk::payload::LoggerQuery{m_name, "console"})).request();
     }
     /**
      * @brief Query the console global master switch state (6 levels + proxy)
@@ -785,11 +785,11 @@ public:
     }
     /**
      * @brief Switch into the file logger management facet
-     * @param name Target logger name, empty = global master switch semantics (proxy/status/list do not use the name)
+     * @param name Target logger name, empty = global master switch semantics (proxy/status/loggers do not use the name)
      * @return File management facet (carries the dir accumulation)
      */
     // @zh: 切入文件日志器管理分面
-    // @zh: name 目标日志器名，空 = 全局主闸语义（proxy/status/list 不用名）
+    // @zh: name 目标日志器名，空 = 全局主闸语义（proxy/status/loggers 不用名）
     // @zh: return 文件管理分面（携带 dir 累积）
     FileLogBuilder file(std::string_view name = "")  // cppcheck-suppress passedByValue ; string_view 16B trivially copyable, by-value is faster
     {

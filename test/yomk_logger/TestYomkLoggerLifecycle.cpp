@@ -14,7 +14,7 @@
 // 以维持 S4-S7 依赖的「proxy:on + 穿透」不变量
 // 4. 文件日志闭环：CREATE 建空文件→四级别入缓冲（write 前文件仍空）→WRITE 落盘读回断言
 // 行数与行格式（含 FILE_INFO_TAG 自定义 tag 变体）；重复创建 ResStatus::Failed；未创建 logger 的
-// to_sink 发射/flush ResStatus::Failed（空名/空 dir ResStatus::Invalid、不可建 dir ResStatus::Failed
+// to_file 发射/flush ResStatus::Failed（空名/空 dir ResStatus::Invalid、不可建 dir ResStatus::Failed
 // 且不注册幽灵 logger、失败后同名重试成功）
 // 5. 内省三端点：LOGGERS 按类型（console/file）纯名列表 / LOGGER(name) console/file 两格式与未注册 ResStatus::Failed /
 // ALL 控制台状态段五 bool 与开关翻转联动 + 日志器清单段
@@ -24,13 +24,13 @@
 // 7. 异常路径：console_log 收 nullptr 包 / 错类型包（String）均 ResStatus::Failed；console_log 空
 // logger 名回退 main / file_log 空名 ResStatus::Failed（raw 注入触达）；LOGGER 空名 ResStatus::Failed
 // （空名注册已被堵死）；未知端点 ResStatus::Failed
-// 8. logger 删除接口（/delete_logger）：空名 ResStatus::Invalid、两表未命中 ResStatus::Failed +
+// 8. logger 删除接口（/remove_file_logger）：空名 ResStatus::Invalid、两表未命中 ResStatus::Failed +
 // "logger '<名>' not found"；console-only / file-only / 同名双表三种命中形态
-// （"deleted console:c file:f"）；file 侧删除释放最后引用 → ~FileLogger 锁外自动落盘
+// （"removed console:c file:f"）；file 侧删除释放最后引用 → ~FileLogger 锁外自动落盘
 // （写 2 行未 flush 即删 → 文件恰 2 行，数据不丢）；重复删除幂等 ResStatus::Failed；删除后单查 ResStatus::Failed
 // 与 LOGGERS/ALL 行数递减守恒；console 惰性重建；main 无特殊保护（可删，重建须走
 // 空 logger 名回退路径——log().info 链的 logger 名是裸 "main"，[行号] 拼在内容头部）；
-// delete_logger 空包/错类型包契约分支
+// remove_file_logger 空包/错类型包契约分支
 // 9. 服务级具名开关与全局态端点（两级主闸并联）：具名 OFF/ON 逐器隔离与恢复、未知名 ResStatus::Failed
 // （不惰性创建）、主闸×逐器组合两层归因（console().status() 报主闸 off 与条目逐器 on
 // 各自真实呈现）、条目逐器真值与两层正交、console().status() 全局主闸态基线与主闸翻转联动
@@ -159,8 +159,8 @@ static std::vector<std::string> unpackLines(const yomk::payload::Response& resp)
 // 双表合计行数（console/file 端点各取一次，行内容即 logger 纯名）
 static size_t loggersTotal()
 {
-    return unpackLines(yomk::log_mgr().console().list()).size() +
-           unpackLines(yomk::log_mgr().file().list()).size();
+    return unpackLines(yomk::log_mgr().console().loggers()).size() +
+           unpackLines(yomk::log_mgr().file().loggers()).size();
 }
 
 // 从 ALL 清单取首条 console 条目的控制台状态段（无 console 条目返回 nullptr）
@@ -547,18 +547,18 @@ int main()
 
     // 六级别入缓冲：write 前文件仍空（缓冲语义）
     YOMK_TEST_CHECK(
-        yomk::log().to_sink("lg1_file_logger").trace("lg1_s4_trace_marker") == yomk::payload::ResStatus::Succeeded,
+        yomk::log().to_file("lg1_file_logger").trace("lg1_s4_trace_marker") == yomk::payload::ResStatus::Succeeded,
         "FILE_TRACE 返回 ResStatus::Succeeded（六等级扩展新增）");
     YOMK_TEST_CHECK(
-        yomk::log().to_sink("lg1_file_logger").info("lg1_s4_info_marker ", 7) == yomk::payload::ResStatus::Succeeded,
+        yomk::log().to_file("lg1_file_logger").info("lg1_s4_info_marker ", 7) == yomk::payload::ResStatus::Succeeded,
         "FILE_INFO 返回 ResStatus::Succeeded");
-    YOMK_TEST_CHECK(yomk::log().to_sink("lg1_file_logger").warn("lg1_s4_warn_marker") == yomk::payload::ResStatus::Succeeded, "FILE_WARN 返回 ResStatus::Succeeded");
+    YOMK_TEST_CHECK(yomk::log().to_file("lg1_file_logger").warn("lg1_s4_warn_marker") == yomk::payload::ResStatus::Succeeded, "FILE_WARN 返回 ResStatus::Succeeded");
     YOMK_TEST_CHECK(
-        yomk::log().to_sink("lg1_file_logger").error("lg1_s4_error_marker") == yomk::payload::ResStatus::Succeeded, "FILE_ERROR 返回 ResStatus::Succeeded");
+        yomk::log().to_file("lg1_file_logger").error("lg1_s4_error_marker") == yomk::payload::ResStatus::Succeeded, "FILE_ERROR 返回 ResStatus::Succeeded");
     YOMK_TEST_CHECK(
-        yomk::log().to_sink("lg1_file_logger").debug("lg1_s4_debug_marker") == yomk::payload::ResStatus::Succeeded, "FILE_DEBUG 返回 ResStatus::Succeeded");
+        yomk::log().to_file("lg1_file_logger").debug("lg1_s4_debug_marker") == yomk::payload::ResStatus::Succeeded, "FILE_DEBUG 返回 ResStatus::Succeeded");
     YOMK_TEST_CHECK(
-        yomk::log().to_sink("lg1_file_logger").fatal("lg1_s4_fatal_marker") == yomk::payload::ResStatus::Succeeded,
+        yomk::log().to_file("lg1_file_logger").fatal("lg1_s4_fatal_marker") == yomk::payload::ResStatus::Succeeded,
         "FILE_FATAL 返回 ResStatus::Succeeded（六等级扩展新增）");
     YOMK_TEST_CHECK(fs::file_size(logFile, ec) == 0, "WRITE 前文件仍为空（stringstream 缓冲语义）");
 
@@ -576,7 +576,7 @@ int main()
         "logger 名仅作路由 key");
     // 自定义内容 tag 变体：FILE_INFO_TAG 的 tag 进内容行
     YOMK_TEST_CHECK(
-        yomk::log().to_sink("lg1_file_logger").tag("lg1CustomTag").info("lg1_s4_customtag_marker") == yomk::payload::ResStatus::Succeeded,
+        yomk::log().to_file("lg1_file_logger").tag("lg1CustomTag").info("lg1_s4_customtag_marker") == yomk::payload::ResStatus::Succeeded,
         "FILE_INFO_TAG 自定义 tag 返回 ResStatus::Succeeded");
     YOMK_TEST_CHECK(yomk::log_mgr().file("lg1_file_logger").flush() == yomk::payload::ResStatus::Succeeded, "自定义 tag 内容 WRITE ResStatus::Succeeded");
     bool readOkTag = false;
@@ -601,9 +601,9 @@ int main()
     auto dup = yomk::log_mgr().dir(logDir.string()).file("lg1_file_logger").create();
     YOMK_TEST_CHECK(dup == yomk::payload::ResStatus::Failed, "重复创建同名 file logger 返回 ResStatus::Failed");
 
-    // 未创建 logger：to_sink 发射 / file().flush() 均 ResStatus::Failed
-    auto noLogger = yomk::log().to_sink("lg1_never_created").info("x");
-    YOMK_TEST_CHECK(noLogger == yomk::payload::ResStatus::Failed, "to_sink 发射未创建 logger 返回 ResStatus::Failed");
+    // 未创建 logger：to_file 发射 / file().flush() 均 ResStatus::Failed
+    auto noLogger = yomk::log().to_file("lg1_never_created").info("x");
+    YOMK_TEST_CHECK(noLogger == yomk::payload::ResStatus::Failed, "to_file 发射未创建 logger 返回 ResStatus::Failed");
     auto noWrite = yomk::log_mgr().file("lg1_never_created").flush();
     YOMK_TEST_CHECK(noWrite == yomk::payload::ResStatus::Failed, "file().flush() 未创建 logger 返回 ResStatus::Failed");
 
@@ -627,7 +627,7 @@ int main()
     YOMK_TEST_CHECK(
         badDir == yomk::payload::ResStatus::Failed,
         "不可创建 dir 返回 ResStatus::Failed + init file logger '<名>' failed（P2-b 已处置，异常不穿透）");
-    auto ghostInfo = yomk::log_mgr().file("lg1_bad_dir_logger").get_info();
+    auto ghostInfo = yomk::log_mgr().file("lg1_bad_dir_logger").info();
     YOMK_TEST_CHECK(
         (ghostInfo.status == yomk::payload::ResStatus::Failed && ghostInfo.msg == "file logger 'lg1_bad_dir_logger' not found"),
         "init 失败的 logger 未注册（无幽灵 key，内省 not found）");
@@ -642,8 +642,8 @@ int main()
 // ============ Section 5: 内省三端点 ============
 {
     // LOGGERS：按类型查询，行内容即 logger 纯名
-    auto consoleResp = yomk::log_mgr().console().list();
-    YOMK_TEST_CHECK(consoleResp.status == yomk::payload::ResStatus::Succeeded, "console().list() 返回 ResStatus::Succeeded");
+    auto consoleResp = yomk::log_mgr().console().loggers();
+    YOMK_TEST_CHECK(consoleResp.status == yomk::payload::ResStatus::Succeeded, "console().loggers() 返回 ResStatus::Succeeded");
     auto consoleArr = yomk::msgs::unpack<yomk::msgs::StringArray>(consoleResp.data);
     bool hasMain = false;
     bool hasTag = false;
@@ -663,8 +663,8 @@ int main()
     }
     YOMK_TEST_CHECK((consoleArr && hasMain), "LOGGERS(console) 含 main 行");
     YOMK_TEST_CHECK(hasTag, "LOGGERS(console) 含 S2 自建 tag logger 行");
-    auto fileResp = yomk::log_mgr().file().list();
-    YOMK_TEST_CHECK(fileResp.status == yomk::payload::ResStatus::Succeeded, "file().list() 返回 ResStatus::Succeeded");
+    auto fileResp = yomk::log_mgr().file().loggers();
+    YOMK_TEST_CHECK(fileResp.status == yomk::payload::ResStatus::Succeeded, "file().loggers() 返回 ResStatus::Succeeded");
     auto fileArr = yomk::msgs::unpack<yomk::msgs::StringArray>(fileResp.data);
     bool hasFile = false;
     if (fileArr)
@@ -680,7 +680,7 @@ int main()
     YOMK_TEST_CHECK(hasFile, "LOGGERS(file) 含 lg1_file_logger 行（dir 经 LOGGER 单查 dir 校验）");
 
     // LOGGER(name)：console/file 命中结构化返回（LoggerInfo 包，msg 恒 "ok"）与未注册
-    auto consoleInfo = yomk::log_mgr().console("main").get_info();
+    auto consoleInfo = yomk::log_mgr().console("main").info();
     YOMK_TEST_CHECK(
         (consoleInfo.status == yomk::payload::ResStatus::Succeeded && consoleInfo.msg == "ok"),
         "LOGGER(main) 命中 msg 恒为 ok");
@@ -689,7 +689,7 @@ int main()
     YOMK_TEST_CHECK(consoleMsg && consoleMsg->d.loggerName == "main" && consoleMsg->d.type == "console",
           "LOGGER(main) 字段 loggerName/type 一致");
     YOMK_TEST_CHECK(consoleMsg && consoleMsg->d.dir.empty(), "console 命中 dir 为空");
-    auto fileInfo = yomk::log_mgr().file("lg1_file_logger").get_info();
+    auto fileInfo = yomk::log_mgr().file("lg1_file_logger").info();
     YOMK_TEST_CHECK(
         (fileInfo.status == yomk::payload::ResStatus::Succeeded && fileInfo.msg == "ok"),
         "LOGGER(lg1_file_logger) 命中 msg 恒为 ok");
@@ -698,7 +698,7 @@ int main()
     YOMK_TEST_CHECK(fileMsg && fileMsg->d.loggerName == "lg1_file_logger" && fileMsg->d.type == "file",
           "LOGGER(lg1_file_logger) 字段 loggerName/type 一致");
     YOMK_TEST_CHECK(fileMsg && fileMsg->d.dir == (tmpDir / "s4").string(), "file 命中 dir 为创建目录");
-    auto noInfo = yomk::log_mgr().console("lg1_never_registered").get_info();
+    auto noInfo = yomk::log_mgr().console("lg1_never_registered").info();
     YOMK_TEST_CHECK(
         (noInfo.status == yomk::payload::ResStatus::Failed && noInfo.msg == "console logger 'lg1_never_registered' not found"),
         "LOGGER 未注册名返回 ResStatus::Failed + console logger '<名>' not found");
@@ -773,7 +773,7 @@ int main()
     YOMK_TEST_CHECK(
         yomk::log_mgr().dir(bigDir.string()).file("lg1_big_logger").create() == yomk::payload::ResStatus::Succeeded,
         "超大内容用 file logger 创建 ResStatus::Succeeded");
-    YOMK_TEST_CHECK(yomk::log().to_sink("lg1_big_logger").info(big) == yomk::payload::ResStatus::Succeeded, "1MB 超大内容文件日志返回 ResStatus::Succeeded");
+    YOMK_TEST_CHECK(yomk::log().to_file("lg1_big_logger").info(big) == yomk::payload::ResStatus::Succeeded, "1MB 超大内容文件日志返回 ResStatus::Succeeded");
     YOMK_TEST_CHECK(yomk::log_mgr().file("lg1_big_logger").flush() == yomk::payload::ResStatus::Succeeded, "超大内容 WRITE 返回 ResStatus::Succeeded");
     bool readOk = false;
     std::string content = readFile(bigDir / "lg1_big_logger.log", readOk);
@@ -813,7 +813,7 @@ int main()
     yomk::payload::Response rOff(yomk::payload::ResStatus::Invalid);
     {
         CoutCapture cap;
-        rOff = yomk::server().url("/YomkLogger/off_console_log_by_level").msg(yomk::msgs::Log::shared(yomk::payload::Log{static_cast<yomk::payload::LogLevel>(99), "", ""})).request();
+        rOff = yomk::server().url("/YomkLogger/disable_console_log_by_level").msg(yomk::msgs::Log::shared(yomk::payload::Log{static_cast<yomk::payload::LogLevel>(99), "", ""})).request();
         outOff = cap.str();
     }
     YOMK_TEST_CHECK(
@@ -823,7 +823,7 @@ int main()
     yomk::payload::Response rOn(yomk::payload::ResStatus::Invalid);
     {
         CoutCapture cap;
-        rOn = yomk::server().url("/YomkLogger/on_console_log_by_level").msg(yomk::msgs::Log::shared(yomk::payload::Log{static_cast<yomk::payload::LogLevel>(99), "", ""})).request();
+        rOn = yomk::server().url("/YomkLogger/enable_console_log_by_level").msg(yomk::msgs::Log::shared(yomk::payload::Log{static_cast<yomk::payload::LogLevel>(99), "", ""})).request();
         outOn = cap.str();
     }
     YOMK_TEST_CHECK(
@@ -853,15 +853,15 @@ int main()
         YOMK_TEST_CHECK(r.status == yomk::payload::ResStatus::Failed, "console_log 错类型包返回 ResStatus::Failed");
         YOMK_TEST_CHECK(r.msg == std::string("msg is not ") + yomk::msgs::Log::kTypeName + ", got '" + yomk::msgs::String::kTypeName + "'", "console_log 错类型包契约消息(实际类型名)");
     }
-    // file_log / write_file_log / create_file_logger / logger 空包
+    // file_log / flush_file_logger / create_file_logger / entry_info 空包
     YOMK_TEST_CHECK(yomk::server().url("/YomkLogger/file_log").request().status == yomk::payload::ResStatus::Failed, "file_log nullptr 包返回 ResStatus::Failed");
     YOMK_TEST_CHECK(
-        yomk::server().url("/YomkLogger/write_file_log").request().status == yomk::payload::ResStatus::Failed,
-        "write_file_log nullptr 包返回 ResStatus::Failed");
+        yomk::server().url("/YomkLogger/flush_file_logger").request().status == yomk::payload::ResStatus::Failed,
+        "flush_file_logger nullptr 包返回 ResStatus::Failed");
     YOMK_TEST_CHECK(
         yomk::server().url("/YomkLogger/create_file_logger").request().status == yomk::payload::ResStatus::Failed,
         "create_file_logger nullptr 包返回 ResStatus::Failed");
-    YOMK_TEST_CHECK(yomk::server().url("/YomkLogger/logger").request().status == yomk::payload::ResStatus::Failed, "logger nullptr 包返回 ResStatus::Failed");
+    YOMK_TEST_CHECK(yomk::server().url("/YomkLogger/entry_info").request().status == yomk::payload::ResStatus::Failed, "entry_info nullptr 包返回 ResStatus::Failed");
     // console_log 空 logger 名 → 回退 main 分支（链式发射 tag 恒非空, raw 注入才可触达）
     // 注：YOMK_TEST_CHECK 须在捕获作用域外（否则断言输出被 rdbuf 重定向吞没）
     {
@@ -893,8 +893,8 @@ int main()
             (r.status == yomk::payload::ResStatus::Failed && r.msg == "file logger name is empty"),
             "file_log 空 logger 名返回 ResStatus::Failed + 契约消息");
     }
-    // get_info 空名 → ResStatus::Failed（空名注册不可达，幽灵 logger 命中路径已堵死）
-    auto emptyNameInfo = yomk::log_mgr().console("").get_info();
+    // info 空名 → ResStatus::Failed（空名注册不可达，幽灵 logger 命中路径已堵死）
+    auto emptyNameInfo = yomk::log_mgr().console("").info();
     YOMK_TEST_CHECK(
         (emptyNameInfo.status == yomk::payload::ResStatus::Failed && emptyNameInfo.msg == "console logger '' not found"),
         "LOGGER 空名返回 ResStatus::Failed + console logger '<名>' not found（P2-a 处置后无幽灵 key）");
@@ -904,7 +904,7 @@ int main()
     YOMK_TEST_CHECK(unknown.msg == "function not found: /no_such_func", "未知端点契约消息（路由剥离服务前缀）");
 }
 
-// ============ Section 8: logger 删除接口（/delete_logger 全语义） ============
+// ============ Section 8: logger 删除接口（/remove_file_logger 全语义） ============
 {
     // 控制台写入一律经此 lambda：捕获作用域内调用、作用域外取响应，
     // 既避免输出噪声，也规避 YOMK_TEST_CHECK 在捕获域内被吞没
@@ -930,7 +930,7 @@ int main()
             "S8: 删除空名返回 ResStatus::Invalid + 契约消息");
     }
 
-    // 8.2 两表均未命中 → ResStatus::Failed + not-found 契约消息（对齐 writeFileLog/loggerInfo）
+    // 8.2 两表均未命中 → ResStatus::Failed + not-found 契约消息（对齐 flushFileLogger/entryInfo）
     {
         std::string out;
         auto r = yomk::payload::ResStatus::Succeeded;
@@ -949,18 +949,18 @@ int main()
         const std::string name = "lg1_s8_console_only";
         YOMK_TEST_CHECK(
             consoleInfo(name, "lg1_s8_console_marker") == yomk::payload::ResStatus::Succeeded, "S8: console-only 预热创建 ResStatus::Succeeded");
-        YOMK_TEST_CHECK(yomk::log_mgr().console(name).get_info().status == yomk::payload::ResStatus::Succeeded, "S8: 创建后单查命中 ResStatus::Succeeded");
+        YOMK_TEST_CHECK(yomk::log_mgr().console(name).info().status == yomk::payload::ResStatus::Succeeded, "S8: 创建后单查命中 ResStatus::Succeeded");
 
         auto del = yomk::log_mgr().file(name).remove();
         YOMK_TEST_CHECK(
             del == yomk::payload::ResStatus::Succeeded,
-            "S8: console-only 删除 ResStatus::Succeeded（msg 计数 deleted console:1 file:0）");
-        YOMK_TEST_CHECK(yomk::log_mgr().console(name).get_info().status == yomk::payload::ResStatus::Failed, "S8: console 删除后单查 ResStatus::Failed");
+            "S8: console-only 删除 ResStatus::Succeeded（msg 计数 removed console:1 file:0）");
+        YOMK_TEST_CHECK(yomk::log_mgr().console(name).info().status == yomk::payload::ResStatus::Failed, "S8: console 删除后单查 ResStatus::Failed");
         // 惰性重建：同名再写一条 → consoleLog 双检锁重建路径
         YOMK_TEST_CHECK(
             consoleInfo(name, "lg1_s8_rebuild_marker") == yomk::payload::ResStatus::Succeeded,
             "S8: 删除后同名再写 ResStatus::Succeeded（惰性重建）");
-        YOMK_TEST_CHECK(yomk::log_mgr().console(name).get_info().status == yomk::payload::ResStatus::Succeeded, "S8: 惰性重建后单查恢复 ResStatus::Succeeded");
+        YOMK_TEST_CHECK(yomk::log_mgr().console(name).info().status == yomk::payload::ResStatus::Succeeded, "S8: 惰性重建后单查恢复 ResStatus::Succeeded");
         YOMK_TEST_CHECK(yomk::log_mgr().file(name).remove() == yomk::payload::ResStatus::Succeeded, "S8: 清理重建 logger ResStatus::Succeeded");
     }
 
@@ -971,10 +971,10 @@ int main()
         const std::string name = "lg1_s8_file_only";
         YOMK_TEST_CHECK(yomk::log_mgr().dir(dir.string()).file(name).create() == yomk::payload::ResStatus::Succeeded, "S8: file logger 创建 ResStatus::Succeeded");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(name).tag("s8Tag").info("lg1_s8_file_marker_1") == yomk::payload::ResStatus::Succeeded,
+            yomk::log().to_file(name).tag("s8Tag").info("lg1_s8_file_marker_1") == yomk::payload::ResStatus::Succeeded,
             "S8: file 写入第 1 行 ResStatus::Succeeded");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(name).tag("s8Tag").info("lg1_s8_file_marker_2") == yomk::payload::ResStatus::Succeeded,
+            yomk::log().to_file(name).tag("s8Tag").info("lg1_s8_file_marker_2") == yomk::payload::ResStatus::Succeeded,
             "S8: file 写入第 2 行 ResStatus::Succeeded");
         // 前置对照：未 flush 前 init 建的空文件仍为空
         bool okBefore = false;
@@ -984,7 +984,7 @@ int main()
         auto del = yomk::log_mgr().file(name).remove();
         YOMK_TEST_CHECK(
             del == yomk::payload::ResStatus::Succeeded,
-            "S8: file-only 删除 ResStatus::Succeeded（msg 计数 deleted console:0 file:1）");
+            "S8: file-only 删除 ResStatus::Succeeded（msg 计数 removed console:0 file:1）");
         bool okAfter = false;
         std::string content = readFile(dir / (name + ".log"), okAfter);
         YOMK_TEST_CHECK((okAfter && countLines(content) == 2), "S8: 删除触发析构自动落盘恰 2 行");
@@ -1008,10 +1008,10 @@ int main()
         auto del = yomk::log_mgr().file(name).remove();
         YOMK_TEST_CHECK(
             del == yomk::payload::ResStatus::Succeeded,
-            "S8: 同名双表一次删除 ResStatus::Succeeded（msg 计数 deleted console:1 file:1）");
+            "S8: 同名双表一次删除 ResStatus::Succeeded（msg 计数 removed console:1 file:1）");
         YOMK_TEST_CHECK(
-            (yomk::log_mgr().console(name).get_info().status == yomk::payload::ResStatus::Failed &&
-             yomk::log_mgr().file(name).get_info().status == yomk::payload::ResStatus::Failed),
+            (yomk::log_mgr().console(name).info().status == yomk::payload::ResStatus::Failed &&
+             yomk::log_mgr().file(name).info().status == yomk::payload::ResStatus::Failed),
             "S8: 双表删除后按类型单查均 ResStatus::Failed（两表均已清理）");
         std::string out2;
         auto del2 = yomk::payload::ResStatus::Succeeded;
@@ -1048,7 +1048,7 @@ int main()
         YOMK_TEST_CHECK(
             yomk::log_mgr().file("main").remove() == yomk::payload::ResStatus::Succeeded,
             "S8: main 可删除 ResStatus::Succeeded（无特殊保护）");
-        YOMK_TEST_CHECK(yomk::log_mgr().console("main").get_info().status == yomk::payload::ResStatus::Failed, "S8: main 删除后单查 ResStatus::Failed");
+        YOMK_TEST_CHECK(yomk::log_mgr().console("main").info().status == yomk::payload::ResStatus::Failed, "S8: main 删除后单查 ResStatus::Failed");
         std::string rebuildOut;
         yomk::payload::Response rebuild(yomk::payload::ResStatus::Invalid);
         {
@@ -1058,7 +1058,7 @@ int main()
         }
         YOMK_TEST_CHECK(rebuild.status == yomk::payload::ResStatus::Succeeded, "S8: main 删除后空名回退写入 ResStatus::Succeeded");
         YOMK_TEST_CHECK(
-            yomk::log_mgr().console("main").get_info().status == yomk::payload::ResStatus::Succeeded,
+            yomk::log_mgr().console("main").info().status == yomk::payload::ResStatus::Succeeded,
             "S8: main 惰性重建后单查恢复 ResStatus::Succeeded");
         YOMK_TEST_CHECK(
             rebuildOut.find("[main] lg1_s8_main_rebuild_marker") != std::string::npos,
@@ -1070,14 +1070,14 @@ int main()
 
     // 8.7 异常路径：空包 / 错类型包（unpack 契约分支）
     {
-        auto rNull = yomk::server().url("/YomkLogger/delete_logger").request();
+        auto rNull = yomk::server().url("/YomkLogger/remove_file_logger").request();
         YOMK_TEST_CHECK(
             (rNull.status == yomk::payload::ResStatus::Failed && rNull.msg == std::string("msg is not ") + yomk::msgs::String::kTypeName + ", got 'null'"),
-            "S8: delete_logger nullptr 包返回 ResStatus::Failed + 具体契约消息(实际类型 null)");
-        auto rWrong = yomk::server().url("/YomkLogger/delete_logger").msg(yomk::msgs::Log::shared(yomk::payload::Log{yomk::payload::LogLevel::Info, "x", "y"})).request();
+            "S8: remove_file_logger nullptr 包返回 ResStatus::Failed + 具体契约消息(实际类型 null)");
+        auto rWrong = yomk::server().url("/YomkLogger/remove_file_logger").msg(yomk::msgs::Log::shared(yomk::payload::Log{yomk::payload::LogLevel::Info, "x", "y"})).request();
         YOMK_TEST_CHECK(
             (rWrong.status == yomk::payload::ResStatus::Failed && rWrong.msg == std::string("msg is not ") + yomk::msgs::String::kTypeName + ", got '" + yomk::msgs::Log::kTypeName + "'"),
-            "S8: delete_logger 错类型包（Log）返回 ResStatus::Failed + 具体契约消息(实际类型名)");
+            "S8: remove_file_logger 错类型包（Log）返回 ResStatus::Failed + 具体契约消息(实际类型名)");
     }
 }
 
@@ -1128,7 +1128,7 @@ int main()
             onNo == yomk::payload::ResStatus::Failed,
             "S9c: 具名 ON 未知名返回 ResStatus::Failed");
         YOMK_TEST_CHECK(
-            yomk::log_mgr().console("lg1_s9_never_created").get_info().status == yomk::payload::ResStatus::Failed,
+            yomk::log_mgr().console("lg1_s9_never_created").info().status == yomk::payload::ResStatus::Failed,
             "S9c: 未知名未被惰性创建（单查 ResStatus::Failed）");
     }
 
@@ -1148,7 +1148,7 @@ int main()
         auto gResp = yomk::log_mgr().console().status();
         auto gs = yomk::msgs::unpack<yomk::msgs::LoggerState>(gResp.data);
         YOMK_TEST_CHECK(gs && !gs->d.infoOn, "S9d: console().status() 报主闸 infoOff");
-        auto liResp = yomk::log_mgr().console(tagA).get_info();
+        auto liResp = yomk::log_mgr().console(tagA).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(liResp.data);
         YOMK_TEST_CHECK(
             lp && lp->d.loggerState.infoOn,
@@ -1167,10 +1167,10 @@ int main()
 
     // 9.5 条目逐器真值与两层正交：具名关断直接反映在条目、不波及全局态
     {
-        auto liAResp = yomk::log_mgr().console(tagA).get_info();
+        auto liAResp = yomk::log_mgr().console(tagA).info();
         auto la = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(liAResp.data);
         YOMK_TEST_CHECK(la && la->d.loggerState.infoOn, "S9e: tagA 条目 infoOn（具名恢复后逐器态）");
-        auto liBResp = yomk::log_mgr().console(tagB).get_info();
+        auto liBResp = yomk::log_mgr().console(tagB).info();
         auto lb = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(liBResp.data);
         YOMK_TEST_CHECK(
             lb && lb->d.loggerState.infoOn,
@@ -1179,7 +1179,7 @@ int main()
         auto gResp = yomk::log_mgr().console().status();
         auto gs = yomk::msgs::unpack<yomk::msgs::LoggerState>(gResp.data);
         YOMK_TEST_CHECK(gs && gs->d.infoOn, "S9e: 具名关断不影响全局主闸（两层正交）");
-        auto liA2Resp = yomk::log_mgr().console(tagA).get_info();
+        auto liA2Resp = yomk::log_mgr().console(tagA).info();
         auto la2 = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(liA2Resp.data);
         YOMK_TEST_CHECK(
             la2 && !la2->d.loggerState.infoOn,
@@ -1234,7 +1234,7 @@ int main()
             YOMK_TEST_CHECK(cap.str().find("lg1_s9g_off_a_marker") == std::string::npos, "S9g: 具名关断后 tagA Trace 无输出");
             YOMK_TEST_CHECK(cap.str().find("lg1_s9g_off_b_marker") != std::string::npos, "S9g: 具名关断不波及 tagB（逐器隔离）");
         }
-        auto liResp = yomk::log_mgr().console(tagA).get_info();
+        auto liResp = yomk::log_mgr().console(tagA).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(liResp.data);
         YOMK_TEST_CHECK(lp && !lp->d.loggerState.traceOn, "S9g: 条目报逐器 traceOff（具名关断直接反映）");
         YOMK_TEST_CHECK(
@@ -1263,17 +1263,17 @@ int main()
         yomk::log_mgr().file(flName).level(yomk::payload::LogLevel::Info).disable() == yomk::payload::ResStatus::Succeeded,
         "S10a: 具名 disableFileLogInfo(fl) 返回 ResStatus::Succeeded");
     {
-        auto liResp = yomk::log_mgr().file(flName).get_info();
+        auto liResp = yomk::log_mgr().file(flName).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(liResp.data);
         YOMK_TEST_CHECK(
             lp && !lp->d.loggerState.infoOn && lp->d.loggerState.warnOn,
             "S10a: 单查条目 infoOff 且 warnOn（文件逐器门控真值）");
     }
     YOMK_TEST_CHECK(
-        yomk::log().to_sink(flName).tag("lg1s10").info("lg1_s10a_off_marker") == yomk::payload::ResStatus::Succeeded,
+        yomk::log().to_file(flName).tag("lg1s10").info("lg1_s10a_off_marker") == yomk::payload::ResStatus::Succeeded,
         "S10a: 关断后 FILE_INFO 仍 ResStatus::Succeeded");
     YOMK_TEST_CHECK(
-        yomk::log().to_sink(flName).tag("lg1s10").warn("lg1_s10a_warn_marker") == yomk::payload::ResStatus::Succeeded,
+        yomk::log().to_file(flName).tag("lg1s10").warn("lg1_s10a_warn_marker") == yomk::payload::ResStatus::Succeeded,
         "S10a: WARN 写入 ResStatus::Succeeded");
     YOMK_TEST_CHECK(yomk::log_mgr().file(flName).flush() == yomk::payload::ResStatus::Succeeded, "S10a: WRITE ResStatus::Succeeded");
     {
@@ -1292,12 +1292,12 @@ int main()
         yomk::log_mgr().file(flName).level(yomk::payload::LogLevel::Info).enable() == yomk::payload::ResStatus::Succeeded,
         "S10b: 具名 file(fl).level(Info).enable() 返回 ResStatus::Succeeded");
     {
-        auto liResp = yomk::log_mgr().file(flName).get_info();
+        auto liResp = yomk::log_mgr().file(flName).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(liResp.data);
         YOMK_TEST_CHECK(lp && lp->d.loggerState.infoOn, "S10b: 条目 infoOn 恢复");
     }
     YOMK_TEST_CHECK(
-        yomk::log().to_sink(flName).tag("lg1s10").info("lg1_s10b_on_marker") == yomk::payload::ResStatus::Succeeded,
+        yomk::log().to_file(flName).tag("lg1s10").info("lg1_s10b_on_marker") == yomk::payload::ResStatus::Succeeded,
         "S10b: 恢复后 FILE_INFO ResStatus::Succeeded");
     YOMK_TEST_CHECK(yomk::log_mgr().file(flName).flush() == yomk::payload::ResStatus::Succeeded, "S10b: WRITE ResStatus::Succeeded");
     {
@@ -1316,7 +1316,7 @@ int main()
         YOMK_TEST_CHECK(
             onNo == yomk::payload::ResStatus::Failed,
             "S10c: 具名 ON 未知名返回 ResStatus::Failed");
-        auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(yomk::log_mgr().file().list().data);
+        auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(yomk::log_mgr().file().loggers().data);
         bool ghostFound = false;
         if (arr)
         {
@@ -1338,13 +1338,13 @@ int main()
         auto gResp = yomk::log_mgr().file().status();
         auto gs = yomk::msgs::unpack<yomk::msgs::LoggerState>(gResp.data);
         YOMK_TEST_CHECK(gs && !gs->d.infoOn, "S10d: file().status() 报文件主闸 infoOff");
-        auto liResp = yomk::log_mgr().file(flName).get_info();
+        auto liResp = yomk::log_mgr().file(flName).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(liResp.data);
         YOMK_TEST_CHECK(
             lp && lp->d.loggerState.infoOn,
             "S10d: 条目报逐器 infoOn（与文件主闸态相反，两层归因唯一）");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(flName).tag("lg1s10").info("lg1_s10d_gate_marker") == yomk::payload::ResStatus::Succeeded,
+            yomk::log().to_file(flName).tag("lg1s10").info("lg1_s10d_gate_marker") == yomk::payload::ResStatus::Succeeded,
             "S10d: 主闸关断后 FILE_INFO 仍 ResStatus::Succeeded");
         YOMK_TEST_CHECK(yomk::log_mgr().file(flName).flush() == yomk::payload::ResStatus::Succeeded, "S10d: WRITE ResStatus::Succeeded");
         {
@@ -1356,7 +1356,7 @@ int main()
         }
         YOMK_TEST_CHECK(yomk::log_mgr().file().level(yomk::payload::LogLevel::Info).enable() == yomk::payload::ResStatus::Succeeded, "S10d: 无参 ON（文件主闸）恢复 ResStatus::Succeeded");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(flName).tag("lg1s10").info("lg1_s10d_on_marker") == yomk::payload::ResStatus::Succeeded,
+            yomk::log().to_file(flName).tag("lg1s10").info("lg1_s10d_on_marker") == yomk::payload::ResStatus::Succeeded,
             "S10d: 主闸恢复后 FILE_INFO ResStatus::Succeeded");
         YOMK_TEST_CHECK(yomk::log_mgr().file(flName).flush() == yomk::payload::ResStatus::Succeeded, "S10d: WRITE ResStatus::Succeeded");
         {
@@ -1422,10 +1422,10 @@ int main()
     {
         YOMK_TEST_CHECK(yomk::log_mgr().file().level(yomk::payload::LogLevel::Fatal).disable() == yomk::payload::ResStatus::Succeeded, "S10g: 无参 disableFileLogFatal 返回 ResStatus::Succeeded");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(flName).tag("lg1s10").fatal("lg1_s10g_off_fatal_marker") == yomk::payload::ResStatus::Succeeded,
+            yomk::log().to_file(flName).tag("lg1s10").fatal("lg1_s10g_off_fatal_marker") == yomk::payload::ResStatus::Succeeded,
             "S10g: 主闸关断后 FILE_FATAL 仍 ResStatus::Succeeded");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(flName).tag("lg1s10").error("lg1_s10g_error_marker") == yomk::payload::ResStatus::Succeeded,
+            yomk::log().to_file(flName).tag("lg1s10").error("lg1_s10g_error_marker") == yomk::payload::ResStatus::Succeeded,
             "S10g: 关断 FATAL 后 FILE_ERROR 不受影响");
         YOMK_TEST_CHECK(yomk::log_mgr().file(flName).flush() == yomk::payload::ResStatus::Succeeded, "S10g: WRITE ResStatus::Succeeded");
         {
@@ -1436,7 +1436,7 @@ int main()
         }
         YOMK_TEST_CHECK(yomk::log_mgr().file().level(yomk::payload::LogLevel::Fatal).enable() == yomk::payload::ResStatus::Succeeded, "S10g: 主闸 file().level(Fatal).enable() 恢复 ResStatus::Succeeded");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(flName).tag("lg1s10").fatal("lg1_s10g_on_fatal_marker") == yomk::payload::ResStatus::Succeeded,
+            yomk::log().to_file(flName).tag("lg1s10").fatal("lg1_s10g_on_fatal_marker") == yomk::payload::ResStatus::Succeeded,
             "S10g: 主闸恢复后 FILE_FATAL ResStatus::Succeeded");
         YOMK_TEST_CHECK(yomk::log_mgr().file(flName).flush() == yomk::payload::ResStatus::Succeeded, "S10g: 恢复后 WRITE ResStatus::Succeeded");
         {
@@ -1479,7 +1479,7 @@ int main()
     };
     YOMK_TEST_CHECK(yomk::log_mgr().file().proxy(fileProxy).apply() == yomk::payload::ResStatus::Succeeded, "S11b: file().proxy().apply() 返回 ResStatus::Succeeded");
     {
-        auto r = yomk::log().to_sink(flName11).tag("lg1s11").info("lg1_s11b_intercept_marker");
+        auto r = yomk::log().to_file(flName11).tag("lg1s11").info("lg1_s11b_intercept_marker");
         YOMK_TEST_CHECK(r == yomk::payload::ResStatus::Succeeded, "S11b: 拦截态 FILE_INFO 返回 ResStatus::Succeeded");
         YOMK_TEST_CHECK(yomk::log_mgr().file(flName11).flush() == yomk::payload::ResStatus::Succeeded, "S11b: WRITE ResStatus::Succeeded");
         {
@@ -1495,7 +1495,7 @@ int main()
     // 11.3 穿透态：文件 proxy 返回 true → 走默认落盘；file().status() proxy 联动
     {
         g_fileProxyIntercept.store(false);
-        auto r = yomk::log().to_sink(flName11).tag("lg1s11").info("lg1_s11c_pass_marker");
+        auto r = yomk::log().to_file(flName11).tag("lg1s11").info("lg1_s11c_pass_marker");
         YOMK_TEST_CHECK(r == yomk::payload::ResStatus::Succeeded, "S11c: 穿透态 FILE_INFO ResStatus::Succeeded + success.");
         YOMK_TEST_CHECK(yomk::log_mgr().file(flName11).flush() == yomk::payload::ResStatus::Succeeded, "S11c: WRITE ResStatus::Succeeded");
         {
@@ -1514,7 +1514,7 @@ int main()
     // 11.4 卸载：先把代理切回拦截态确认在链路上，再传 nullptr 卸载
     {
         g_fileProxyIntercept.store(true);
-        auto r = yomk::log().to_sink(flName11).tag("lg1s11").info("lg1_s11d_pre_unload_marker");
+        auto r = yomk::log().to_file(flName11).tag("lg1s11").info("lg1_s11d_pre_unload_marker");
         YOMK_TEST_CHECK(
             r == yomk::payload::ResStatus::Succeeded,
             "S11d: 卸载前拦截态契约消息（文件代理确实在链路上）");
@@ -1526,7 +1526,7 @@ int main()
         YOMK_TEST_CHECK(gsF && !gsF->d.proxyOn, "S11d: 卸载后 status()(\"file\") 回 proxyOff");
         const long hitsBefore = g_fileProxyHits.load();
         YOMK_TEST_CHECK(
-            yomk::log().to_sink(flName11).tag("lg1s11").info("lg1_s11d_post_unload_marker") == yomk::payload::ResStatus::Succeeded,
+            yomk::log().to_file(flName11).tag("lg1s11").info("lg1_s11d_post_unload_marker") == yomk::payload::ResStatus::Succeeded,
             "S11d: 卸载后 FILE_INFO ResStatus::Succeeded（走默认路径而非代理短路）");
         YOMK_TEST_CHECK(yomk::log_mgr().file(flName11).flush() == yomk::payload::ResStatus::Succeeded, "S11d: WRITE ResStatus::Succeeded");
         {

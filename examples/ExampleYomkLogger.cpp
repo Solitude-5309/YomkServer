@@ -21,7 +21,7 @@
 // 场景 1 showArmLogLevels   [log().info/warn/error/debug + .tag(...) 版]
 // 班前点检报文分级：四级日志按 DEBUG 详单 -> INFO 通报 -> WARN 预警 ->
 // ERROR 告警递进；默认 tag 与自定义 tag 双填兼容，[行号] 随行定位。
-// 场景 2 showArmSilentMode  [log_mgr() console 门控 enable/disable（主闸/具名）+ console().status() + get_info]
+// 场景 2 showArmSilentMode  [log_mgr() console 门控 enable/disable（主闸/具名）+ console().status() + info]
 // 产线静默模式：全局静默四级别逐级全关（空窗由 WARN/ERROR 锚点桥接，调用仍返回
 // ResStatus::Succeeded）；逐级恢复后单查 main 状态段复查五开关全 on；随后逐器静默——具名
 // 关断 arm.joint 仅其报文消失（main/arm.demo 对照不受影响），
@@ -30,11 +30,11 @@
 // 安全黑匣子：代理把 WARN/ERROR 转写文件后消费、DEBUG 噪声消化、INFO
 // 放行——结果行 msg 区分消费与放行；传 nullptr 卸载恢复默认。文件代理段
 // 用 file().status() 复查 proxy 态并演示拦截/卸载，与控制台代理相互独立。
-// 场景 4 showArmShiftLog    [log().to_sink(...).info/warn/error/debug + .tag(...) 版 + log_mgr() 门控 enable/disable + file().status()]
+// 场景 4 showArmShiftLog    [log().to_file(...).info/warn/error/debug + .tag(...) 版 + log_mgr() 门控 enable/disable + file().status()]
 // 班次存档：双 tag 四级写入内存缓冲，显式 WRITE 刷盘；控制台 DEBUG 全关
 // 期间文件 DEBUG 照常落盘（两套开关独立）；文件具名关断期间 INFO 静默
 // 吞条而文件主闸仍 on——两层归因，恢复后落盘回归。
-// 场景 5 showArmLoggerDashboard [console().list / file().list / get_info / all + console()/file().status()]
+// 场景 5 showArmLoggerDashboard [console().loggers / file().loggers / info / all + console()/file().status()]
 // 运维面板：console/file 清单（字典序）、单查结构化 LoggerInfo（含未
 // 注册 ResStatus::Failed）、全量导出——console/file 条目各自承载逐器门控层真值与
 // 对应侧代理态，再查 console().status()/file().status() 复核两套主闸态，
@@ -131,7 +131,7 @@ static void logAction(const std::string& op)
 }
 
 // 自省结果展开：单个日志器 LoggerInfo 的字段逐行展示（名称行 + type/状态行），
-// get_info 与 all() 共用；console 条目状态段单行承载五开关
+// info 与 all() 共用；console 条目状态段单行承载五开关
 static void logLoggerInfo(const std::string& api, const yomk::payload::LoggerInfo& info)
 {
     std::ostringstream oss;
@@ -157,7 +157,7 @@ static void logLoggerInfo(const std::string& api, const yomk::payload::LoggerInf
     yomk::log().tag("arm.demo").info(oss.str());
 }
 
-// list() 清单行：日志器名列表逐行展示（" - " 无序列表风格）
+// loggers() 清单行：日志器名列表逐行展示（" - " 无序列表风格）
 static void logLoggerLine(const std::string& api, const std::string& loggerName)
 {
     yomk::log().tag("arm.demo").info("[" + api + "] - " + loggerName);
@@ -195,11 +195,11 @@ bool blackboxProxy(const yomk::payload::Log& log)
         oss << log.log << " (tag: " << log.tag << ")";
         if (log.level == yomk::payload::LogLevel::Warn)
         {
-            yomk::log().to_sink("blackbox").warn(oss.str());
+            yomk::log().to_file("blackbox").warn(oss.str());
         }
         else
         {
-            yomk::log().to_sink("blackbox").error(oss.str());
+            yomk::log().to_file("blackbox").error(oss.str());
         }
         return false;
     }
@@ -265,7 +265,7 @@ static void showArmSilentMode()
     logScene(
         2,
         "产线静默模式",
-        "log_mgr() console 门控 enable/disable（主闸/具名）+ console().status() + get_info",
+        "log_mgr() console 门控 enable/disable（主闸/具名）+ console().status() + info",
         "夜间无人值守降噪：四级别逐级全关（调用仍返回 ResStatus::Succeeded，仅输出被抑制），"
         "空窗段无任何控制台输出；恢复后单查状态段复查五开关全 on。");
 
@@ -295,12 +295,12 @@ static void showArmSilentMode()
     logAction("恢复 DEBUG 详单", "console().level(Debug).enable()", [&] { return yomk::log_mgr().console().level(yomk::payload::LogLevel::Debug).enable(); });
 
     logAction("复查 main 开关状态");
-    yomk::payload::Response resp = yomk::log_mgr().console("main").get_info();
-    logResp("console(main).get_info()", resp);
+    yomk::payload::Response resp = yomk::log_mgr().console("main").info();
+    logResp("console(main).info()", resp);
     auto info = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(resp.data);
     if (info)
     {
-        logLoggerInfo("get_info", info->d);
+        logLoggerInfo("info", info->d);
     }
     logVerify("五开关全 on：无参 OFF/ON 作用于全局主闸，状态段报逐器门控层真值（本段未用具名开关，两者一致）");
 
@@ -323,11 +323,11 @@ static void showArmSilentMode()
             << " error=" << (gs->d.errorOn ? "on" : "off") << " proxy=" << (gs->d.proxyOn ? "on" : "off");
         yomk::log().tag("arm.demo").info(oss.str());
     }
-    yomk::payload::Response jResp = yomk::log_mgr().console("arm.joint").get_info();
+    yomk::payload::Response jResp = yomk::log_mgr().console("arm.joint").info();
     auto jInfo = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(jResp.data);
     if (jInfo)
     {
-        logLoggerInfo("get_info arm.joint", jInfo->d);
+        logLoggerInfo("info arm.joint", jInfo->d);
     }
     logVerify("主闸 info=on 而条目 info=off——两层状态各自真实呈现：输出被关是逐器层所致，具名 ON 即恢复");
     logAction("逐器恢复：仅重开 arm.joint 的 INFO（具名恢复）", "console(arm.joint).level(Info).enable()",
@@ -360,12 +360,12 @@ static void showArmBlackbox(const std::string& logDir)
         "4 条演示中仅 INFO 出现在控制台，WARN/ERROR 已转写黑匣子");
 
     logAction("查看代理安装状态");
-    yomk::payload::Response resp = yomk::log_mgr().console("main").get_info();
-    logResp("console(main).get_info()", resp);
+    yomk::payload::Response resp = yomk::log_mgr().console("main").info();
+    logResp("console(main).info()", resp);
     auto proxyInfo = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(resp.data);
     if (proxyInfo)
     {
-        logLoggerInfo("get_info", proxyInfo->d);
+        logLoggerInfo("info", proxyInfo->d);
     }
     logVerify("state 段 proxy=on：代理是框架全局单点，接管全部控制台日志");
 
@@ -377,12 +377,12 @@ static void showArmBlackbox(const std::string& logDir)
 
     logAction("卸载代理恢复默认输出", "console().proxy(nullptr).apply()", [&] { return yomk::log_mgr().console().proxy(nullptr).apply(); });
     logAction("复查代理状态");
-    resp = yomk::log_mgr().console("main").get_info();
-    logResp("console(main).get_info()", resp);
+    resp = yomk::log_mgr().console("main").info();
+    logResp("console(main).info()", resp);
     auto offInfo = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(resp.data);
     if (offInfo)
     {
-        logLoggerInfo("get_info", offInfo->d);
+        logLoggerInfo("info", offInfo->d);
     }
     logVerify("proxy 回到 off：传 nullptr 即卸载，控制台恢复框架默认输出格式");
 
@@ -399,9 +399,9 @@ static void showArmBlackbox(const std::string& logDir)
             << " error=" << (fgs->d.errorOn ? "on" : "off") << " proxy=" << (fgs->d.proxyOn ? "on" : "off");
         yomk::log().tag("arm.demo").info(oss.str());
     }
-    logAction("记录调试详单（DEBUG，文件代理拦截）", "log().to_sink(...).debug blackbox", [&] { return yomk::log().to_sink("blackbox").debug("视觉对位耗时 350ms，阈值 500ms"); });
+    logAction("记录调试详单（DEBUG，文件代理拦截）", "log().to_file(...).debug blackbox", [&] { return yomk::log().to_file("blackbox").debug("视觉对位耗时 350ms，阈值 500ms"); });
     logAction("卸载文件代理恢复落盘", "file().proxy(nullptr).apply()", [&] { return yomk::log_mgr().file().proxy(nullptr).apply(); });
-    logAction("卸载后记录调试详单（DEBUG，穿透落盘）", "log().to_sink(...).debug blackbox", [&] { return yomk::log().to_sink("blackbox").debug("卸载代理后此行正常写入缓冲"); });
+    logAction("卸载后记录调试详单（DEBUG，穿透落盘）", "log().to_file(...).debug blackbox", [&] { return yomk::log().to_file("blackbox").debug("卸载代理后此行正常写入缓冲"); });
     logVerify("proxy=on 时 DEBUG 被拦（msg=file log proxy is success.）、nullptr 卸载后 DEBUG 恢复写入——文件代理与控制台代理相互独立");
 }
 
@@ -411,8 +411,8 @@ static void showArmShiftLog(const std::string& logDir)
     logScene(
         4,
         "班次存档",
-        "log().to_sink(...).info/warn/error/debug + .tag(...) 版 + log_mgr() 门控 enable/disable + file().status()",
-        "全级别班次存档：to_sink(...) 系列写入内存缓冲，flush() 显式刷盘到 dir/name.log；"
+        "log().to_file(...).info/warn/error/debug + .tag(...) 版 + log_mgr() 门控 enable/disable + file().status()",
+        "全级别班次存档：to_file(...) 系列写入内存缓冲，flush() 显式刷盘到 dir/name.log；"
         "文件开关与控制台开关两套相互独立——控制台 DEBUG 全关期间文件 DEBUG 照常"
         "落盘，文件具名关断期间条目静默吞条（msg 仍 success.），落盘与否回读实证。");
 
@@ -420,30 +420,30 @@ static void showArmShiftLog(const std::string& logDir)
         "创建班次存档文件器 shiftlog", "dir(...).file(shiftlog).create()", [&] { return yomk::log_mgr().dir(logDir).file("shiftlog").create(); });
 
     // 默认 tag 写入（内容前缀仅 [行号]）
-    logAction("存档流程通报（INFO）", "log().to_sink(...).info shiftlog", [&] { return yomk::log().to_sink("shiftlog").info("班次开始，工单 W-1024 就绪"); });
-    logAction("存档隐患预警（WARN）", "log().to_sink(...).warn shiftlog", [&] { return yomk::log().to_sink("shiftlog").warn("工位 A 气压 0.55MPa，低于额定 0.6"); });
-    logAction("存档故障告警（ERROR）", "log().to_sink(...).error shiftlog", [&] { return yomk::log().to_sink("shiftlog").error("工位 B 视觉检测连续 3 次超时"); });
-    logAction("存档节拍详单（DEBUG）", "log().to_sink(...).debug shiftlog", [&] { return yomk::log().to_sink("shiftlog").debug("节拍 12.4s/件，缓存占用 31%"); });
+    logAction("存档流程通报（INFO）", "log().to_file(...).info shiftlog", [&] { return yomk::log().to_file("shiftlog").info("班次开始，工单 W-1024 就绪"); });
+    logAction("存档隐患预警（WARN）", "log().to_file(...).warn shiftlog", [&] { return yomk::log().to_file("shiftlog").warn("工位 A 气压 0.55MPa，低于额定 0.6"); });
+    logAction("存档故障告警（ERROR）", "log().to_file(...).error shiftlog", [&] { return yomk::log().to_file("shiftlog").error("工位 B 视觉检测连续 3 次超时"); });
+    logAction("存档节拍详单（DEBUG）", "log().to_file(...).debug shiftlog", [&] { return yomk::log().to_file("shiftlog").debug("节拍 12.4s/件，缓存占用 31%"); });
 
     // 自定义 tag 写入（内容前缀 [tag] [行号]，文件内区分模块）
-    logAction("关节模块存档插补通报（tag 版 INFO）", "log().to_sink(...).tag(...).info shiftlog arm.joint",
-        [&] { return yomk::log().to_sink("shiftlog").tag("arm.joint").info("j1 轴完成 1200 次插补"); });
-    logAction("关节模块存档温升预警（tag 版 WARN）", "log().to_sink(...).tag(...).warn shiftlog arm.joint",
-        [&] { return yomk::log().to_sink("shiftlog").tag("arm.joint").warn("j2 轴温度 71℃，建议班后保养"); });
-    logAction("关节模块存档力矩超限告警（tag 版 ERROR）", "log().to_sink(...).tag(...).error shiftlog arm.joint",
-        [&] { return yomk::log().to_sink("shiftlog").tag("arm.joint").error("j3 轴力矩超限 118%"); });
-    logAction("关节模块存档间隙补偿详单（tag 版 DEBUG）", "log().to_sink(...).tag(...).debug shiftlog arm.joint",
-        [&] { return yomk::log().to_sink("shiftlog").tag("arm.joint").debug("j4 轴反向间隙补偿 0.03mm"); });
+    logAction("关节模块存档插补通报（tag 版 INFO）", "log().to_file(...).tag(...).info shiftlog arm.joint",
+        [&] { return yomk::log().to_file("shiftlog").tag("arm.joint").info("j1 轴完成 1200 次插补"); });
+    logAction("关节模块存档温升预警（tag 版 WARN）", "log().to_file(...).tag(...).warn shiftlog arm.joint",
+        [&] { return yomk::log().to_file("shiftlog").tag("arm.joint").warn("j2 轴温度 71℃，建议班后保养"); });
+    logAction("关节模块存档力矩超限告警（tag 版 ERROR）", "log().to_file(...).tag(...).error shiftlog arm.joint",
+        [&] { return yomk::log().to_file("shiftlog").tag("arm.joint").error("j3 轴力矩超限 118%"); });
+    logAction("关节模块存档间隙补偿详单（tag 版 DEBUG）", "log().to_file(...).tag(...).debug shiftlog arm.joint",
+        [&] { return yomk::log().to_file("shiftlog").tag("arm.joint").debug("j4 轴反向间隙补偿 0.03mm"); });
 
     // 交叉验证：控制台 DEBUG 全关期间，文件 DEBUG 照常落盘
     logAction("关闭 DEBUG 详单（交叉验证）", "console().level(Debug).disable()", [&] { return yomk::log_mgr().console().level(yomk::payload::LogLevel::Debug).disable(); });
-    logAction("开关关闭期间存档详单（DEBUG）", "log().to_sink(...).debug shiftlog",
-        [&] { return yomk::log().to_sink("shiftlog").debug("交叉验证：控制台 DEBUG 已关，此行仍应落盘"); });
+    logAction("开关关闭期间存档详单（DEBUG）", "log().to_file(...).debug shiftlog",
+        [&] { return yomk::log().to_file("shiftlog").debug("交叉验证：控制台 DEBUG 已关，此行仍应落盘"); });
     logAction("恢复 DEBUG 详单", "console().level(Debug).enable()", [&] { return yomk::log_mgr().console().level(yomk::payload::LogLevel::Debug).enable(); });
 
     // 存档静默段：文件具名关断期间 INFO 静默吞条（msg 仍 success.），文件主闸仍 on——两层归因
     logAction("存档静默：具名关断 shiftlog 的 INFO", "file(shiftlog).level(Info).disable()", [&] { return yomk::log_mgr().file("shiftlog").level(yomk::payload::LogLevel::Info).disable(); });
-    logAction("静默期间存档通报（INFO，被门控吞掉）", "log().to_sink(...).info shiftlog", [&] { return yomk::log().to_sink("shiftlog").info("静默期间此行不应落盘"); });
+    logAction("静默期间存档通报（INFO，被门控吞掉）", "log().to_file(...).info shiftlog", [&] { return yomk::log().to_file("shiftlog").info("静默期间此行不应落盘"); });
     yomk::payload::Response resp = yomk::log_mgr().file().status();
     logResp("file().status()", resp);
     auto fgs = yomk::msgs::unpack<yomk::msgs::LoggerState>(resp.data);
@@ -470,51 +470,51 @@ static void showArmLoggerDashboard()
     logScene(
         5,
         "日志系统运维面板",
-        "console().list / file().list / get_info / all + console()/file().status()",
-        "班中巡检日志系统：console().list()/file().list() 按侧拉取日志器名清单（字典序）；get_info() 按侧"
+        "console().loggers / file().loggers / info / all + console()/file().status()",
+        "班中巡检日志系统：console().loggers()/file().loggers() 按侧拉取日志器名清单（字典序）；info() 按侧"
         "单查结构化 LoggerInfo（两表允许同名，须精确指定）；all() 全量导出——"
         "框架只回结构化数据，展示格式由用户定义；末尾 console().status()/file().status()"
         "分流单查控制台/文件两套主闸态，与条目逐器真值两层一起看全。");
 
     logAction("巡检控制台日志器清单");
-    yomk::payload::Response consoleResp = yomk::log_mgr().console().list();
-    logResp("console().list()", consoleResp);
+    yomk::payload::Response consoleResp = yomk::log_mgr().console().loggers();
+    logResp("console().loggers()", consoleResp);
     auto consoleArr = yomk::msgs::unpack<yomk::msgs::StringArray>(consoleResp.data);
     if (consoleArr)
     {
         for (const auto& loggerName : consoleArr->d)
         {
-            logLoggerLine("list()", loggerName);
+            logLoggerLine("loggers()", loggerName);
         }
     }
     logVerify("main（预创建）与 arm.demo/arm.joint（tag 惰性创建）均在列：清单按名字字典序排列");
 
     logAction("巡检文件日志器清单");
-    yomk::payload::Response fileResp = yomk::log_mgr().file().list();
-    logResp("file().list()", fileResp);
+    yomk::payload::Response fileResp = yomk::log_mgr().file().loggers();
+    logResp("file().loggers()", fileResp);
     auto fileArr = yomk::msgs::unpack<yomk::msgs::StringArray>(fileResp.data);
     if (fileArr)
     {
         for (const auto& loggerName : fileArr->d)
         {
-            logLoggerLine("list()", loggerName);
+            logLoggerLine("loggers()", loggerName);
         }
     }
     logVerify("blackbox 与 shiftlog 在列：控制台与文件是两张独立的日志器表");
 
     logAction("单查班次存档器 shiftlog");
-    yomk::payload::Response resp = yomk::log_mgr().file("shiftlog").get_info();
-    logResp("file(shiftlog).get_info()", resp);
+    yomk::payload::Response resp = yomk::log_mgr().file("shiftlog").info();
+    logResp("file(shiftlog).info()", resp);
     auto shiftInfo = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(resp.data);
     if (shiftInfo)
     {
-        logLoggerInfo("get_info", shiftInfo->d);
+        logLoggerInfo("info", shiftInfo->d);
     }
     logVerify("type=file、dir 承载日志目录：msg 恒 \"ok\"，数据走 data 结构化包");
 
     logAction("单查未注册日志器 ghost");
-    resp = yomk::log_mgr().console("ghost").get_info();
-    logResp("console(ghost).get_info()", resp);
+    resp = yomk::log_mgr().console("ghost").info();
+    logResp("console(ghost).info()", resp);
     logVerify("未注册名字 -> ResStatus::Failed(logger not found.)：not-found 是框架统一惯例");
 
     logAction("全量导出日志器状态");
@@ -570,13 +570,13 @@ static void showArmLogCleanup(const std::string& logDir)
 
     logAction("清档安全黑匣子 blackbox", "file(blackbox).remove()", [&] { return yomk::log_mgr().file("blackbox").remove(); });
     logAction("清档班次存档 shiftlog", "file(shiftlog).remove()", [&] { return yomk::log_mgr().file("shiftlog").remove(); });
-    logVerify("msg=deleted console:0 file:1：blackbox 只在 file 表，remove() 报告两表各自清理数");
+    logVerify("msg=removed console:0 file:1：blackbox 只在 file 表，remove() 报告两表各自清理数");
 
     logAction("清档未注册日志器 ghost", "file(ghost).remove()", [&] { return yomk::log_mgr().file("ghost").remove(); });
     logVerify("两表均未命中 -> ResStatus::Failed(logger not found.)：not-found 是框架统一惯例");
 
     logAction("清档默认日志器 main", "file(main).remove()", [&] { return yomk::log_mgr().file("main").remove(); });
-    logVerify("msg=deleted console:1 file:0：main 只在 console 表（框架预创建）");
+    logVerify("msg=removed console:1 file:0：main 只在 console 表（框架预创建）");
 
     logAction("回读班次存档文件确认保留");
     yomk::log().tag("arm.demo").info("---- shiftlog.log 内容（日志器已删、磁盘仍在） ----");
@@ -585,14 +585,14 @@ static void showArmLogCleanup(const std::string& logDir)
 
     logAction("再写默认日志（验证惰性重建）", "log().info", [&] { return yomk::log().info("main recreated on demand"); });
     logAction("复查控制台清单确认重建");
-    yomk::payload::Response resp = yomk::log_mgr().console().list();
-    logResp("console().list()", resp);
+    yomk::payload::Response resp = yomk::log_mgr().console().loggers();
+    logResp("console().loggers()", resp);
     auto consoleArr = yomk::msgs::unpack<yomk::msgs::StringArray>(resp.data);
     if (consoleArr)
     {
         for (const auto& loggerName : consoleArr->d)
         {
-            logLoggerLine("list()", loggerName);
+            logLoggerLine("loggers()", loggerName);
         }
     }
     logVerify("main 回归清单：日志器按名惰性创建，无需手动注册；班次结束，arm.demo 叙事仍在");

@@ -42,16 +42,16 @@ int YomkLogger::init()
     installFunc("/console_log", &YomkLogger::consoleLog, yomk::msgs::Log::kTypeName, yomk::url::kLoggerConsoleLogDesc);
     installFunc("/create_file_logger", &YomkLogger::createFileLogger, yomk::msgs::LogFile::kTypeName, yomk::url::kLoggerCreateFileLoggerDesc);
     installFunc("/file_log", &YomkLogger::fileLog, yomk::msgs::Log::kTypeName, yomk::url::kLoggerFileLogDesc);
-    installFunc("/write_file_log", &YomkLogger::writeFileLog, yomk::msgs::String::kTypeName, yomk::url::kLoggerWriteFileLogDesc);
-    installFunc("/delete_logger", &YomkLogger::deleteLogger, yomk::msgs::String::kTypeName, yomk::url::kLoggerDeleteLoggerDesc);
-    installFunc("/off_console_log_by_level", &YomkLogger::offConsoleLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerOffConsoleLogByLevelDesc);
-    installFunc("/on_console_log_by_level", &YomkLogger::onConsoleLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerOnConsoleLogByLevelDesc);
+    installFunc("/flush_file_logger", &YomkLogger::flushFileLogger, yomk::msgs::String::kTypeName, yomk::url::kLoggerFlushFileLoggerDesc);
+    installFunc("/remove_file_logger", &YomkLogger::removeFileLogger, yomk::msgs::String::kTypeName, yomk::url::kLoggerRemoveFileLoggerDesc);
+    installFunc("/disable_console_log_by_level", &YomkLogger::disableConsoleLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerDisableConsoleLogByLevelDesc);
+    installFunc("/enable_console_log_by_level", &YomkLogger::enableConsoleLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerEnableConsoleLogByLevelDesc);
     installFunc("/loggers", &YomkLogger::loggers, yomk::msgs::String::kTypeName, yomk::url::kLoggerLoggersDesc);
-    installFunc("/logger", &YomkLogger::loggerInfo, yomk::msgs::LoggerQuery::kTypeName, yomk::url::kLoggerLoggerDesc);
+    installFunc("/entry_info", &YomkLogger::entryInfo, yomk::msgs::LoggerQuery::kTypeName, yomk::url::kLoggerEntryInfoDesc);
     installFunc("/all", &YomkLogger::listAll, "", yomk::url::kLoggerAllDesc);
     installFunc("/console_global_state", &YomkLogger::consoleGlobalState, "", yomk::url::kLoggerConsoleGlobalStateDesc);
-    installFunc("/off_file_log_by_level", &YomkLogger::offFileLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerOffFileLogByLevelDesc);
-    installFunc("/on_file_log_by_level", &YomkLogger::onFileLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerOnFileLogByLevelDesc);
+    installFunc("/disable_file_log_by_level", &YomkLogger::disableFileLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerDisableFileLogByLevelDesc);
+    installFunc("/enable_file_log_by_level", &YomkLogger::enableFileLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerEnableFileLogByLevelDesc);
     installFunc("/file_global_state", &YomkLogger::fileGlobalState, "", yomk::url::kLoggerFileGlobalStateDesc);
     return 0;
 }
@@ -281,7 +281,7 @@ yomk::payload::Response YomkLogger::fileLog(YomkConstMsgPtr msg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "success");
 }
 
-yomk::payload::Response YomkLogger::writeFileLog(YomkConstMsgPtr msg)
+yomk::payload::Response YomkLogger::flushFileLogger(YomkConstMsgPtr msg)
 {
     auto str = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!str)
@@ -299,7 +299,7 @@ yomk::payload::Response YomkLogger::writeFileLog(YomkConstMsgPtr msg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "success");
 }
 
-yomk::payload::Response YomkLogger::deleteLogger(YomkConstMsgPtr msg)
+yomk::payload::Response YomkLogger::removeFileLogger(YomkConstMsgPtr msg)
 {
     auto yName = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!yName)
@@ -342,10 +342,10 @@ yomk::payload::Response YomkLogger::deleteLogger(YomkConstMsgPtr msg)
     // 不删除磁盘上的 .log 文件(清理归调用方)
     return yomk::payload::Response(
         yomk::payload::ResStatus::Succeeded,
-        "deleted console:" + std::to_string(deletedConsole) + " file:" + std::to_string(deletedFile));
+        "removed console:" + std::to_string(deletedConsole) + " file:" + std::to_string(deletedFile));
 }
 
-yomk::payload::Response YomkLogger::offConsoleLogByLevel(YomkConstMsgPtr msg)
+yomk::payload::Response YomkLogger::disableConsoleLogByLevel(YomkConstMsgPtr msg)
 {
     auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
     if (!logMsg)
@@ -388,7 +388,7 @@ yomk::payload::Response YomkLogger::offConsoleLogByLevel(YomkConstMsgPtr msg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "success");
 }
 
-yomk::payload::Response YomkLogger::onConsoleLogByLevel(YomkConstMsgPtr msg)
+yomk::payload::Response YomkLogger::enableConsoleLogByLevel(YomkConstMsgPtr msg)
 {
     auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
     if (!logMsg)
@@ -396,7 +396,7 @@ yomk::payload::Response YomkLogger::onConsoleLogByLevel(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
     }
 
-    // 具名请求:逐器门控路径(同 offConsoleLogByLevel)
+    // 具名请求:逐器门控路径(同 disableConsoleLogByLevel)
     if (!logMsg->d.logger.empty())
     {
         return setNamedConsoleLevel(logMsg->d.logger, logMsg->d.level, true);
@@ -471,7 +471,7 @@ yomk::payload::Response YomkLogger::setNamedConsoleLevel(const std::string& logg
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "success");
 }
 
-yomk::payload::Response YomkLogger::offFileLogByLevel(YomkConstMsgPtr msg)
+yomk::payload::Response YomkLogger::disableFileLogByLevel(YomkConstMsgPtr msg)
 {
     auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
     if (!logMsg)
@@ -479,7 +479,7 @@ yomk::payload::Response YomkLogger::offFileLogByLevel(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
     }
 
-    // 具名请求:逐器门控路径(同 offConsoleLogByLevel)
+    // 具名请求:逐器门控路径(同 disableConsoleLogByLevel)
     if (!logMsg->d.logger.empty())
     {
         return setNamedFileLevel(logMsg->d.logger, logMsg->d.level, false);
@@ -514,7 +514,7 @@ yomk::payload::Response YomkLogger::offFileLogByLevel(YomkConstMsgPtr msg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "success");
 }
 
-yomk::payload::Response YomkLogger::onFileLogByLevel(YomkConstMsgPtr msg)
+yomk::payload::Response YomkLogger::enableFileLogByLevel(YomkConstMsgPtr msg)
 {
     auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
     if (!logMsg)
@@ -522,7 +522,7 @@ yomk::payload::Response YomkLogger::onFileLogByLevel(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
     }
 
-    // 具名请求:逐器门控路径(同 offConsoleLogByLevel)
+    // 具名请求:逐器门控路径(同 disableConsoleLogByLevel)
     if (!logMsg->d.logger.empty())
     {
         return setNamedFileLevel(logMsg->d.logger, logMsg->d.level, true);
@@ -627,7 +627,7 @@ yomk::payload::Response YomkLogger::loggers(YomkConstMsgPtr msg)
     return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::StringArray::shared(std::move(names))};
 }
 
-yomk::payload::Response YomkLogger::loggerInfo(YomkConstMsgPtr msg)
+yomk::payload::Response YomkLogger::entryInfo(YomkConstMsgPtr msg)
 {
     auto query = yomk::msgs::unpack<yomk::msgs::LoggerQuery>(msg);
     if (!query)
@@ -769,7 +769,7 @@ yomk::payload::Response YomkLogger::listAll(YomkConstMsgPtr msg)
     }
     std::vector<yomk::payload::LoggerInfo> loggers;
     {
-        // 按锁序嵌套双读锁取跨段快照(与 loggerInfo 命中分支同构)
+        // 按锁序嵌套双读锁取跨段快照(与 entryInfo 命中分支同构)
         std::shared_lock<std::shared_mutex> consoleLock(m_consoleLoggersMutex);
         std::shared_lock<std::shared_mutex> fileLock(m_fileLoggersMutex);
         loggers.reserve(m_consoleLoggers.size() + m_fileLoggers.size());

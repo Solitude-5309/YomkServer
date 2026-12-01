@@ -13,14 +13,14 @@ inline constexpr std::string_view kLoggerSetFileLogProxy = "/YomkLogger/set_file
 inline constexpr std::string_view kLoggerConsoleLog = "/YomkLogger/console_log";
 inline constexpr std::string_view kLoggerCreateFileLogger = "/YomkLogger/create_file_logger";
 inline constexpr std::string_view kLoggerFileLog = "/YomkLogger/file_log";
-inline constexpr std::string_view kLoggerWriteFileLog = "/YomkLogger/write_file_log";
-inline constexpr std::string_view kLoggerDeleteLogger = "/YomkLogger/delete_logger";
-inline constexpr std::string_view kLoggerOnConsoleLogByLevel = "/YomkLogger/on_console_log_by_level";
-inline constexpr std::string_view kLoggerOffConsoleLogByLevel = "/YomkLogger/off_console_log_by_level";
-inline constexpr std::string_view kLoggerOnFileLogByLevel = "/YomkLogger/on_file_log_by_level";
-inline constexpr std::string_view kLoggerOffFileLogByLevel = "/YomkLogger/off_file_log_by_level";
+inline constexpr std::string_view kLoggerFlushFileLogger = "/YomkLogger/flush_file_logger";
+inline constexpr std::string_view kLoggerRemoveFileLogger = "/YomkLogger/remove_file_logger";
+inline constexpr std::string_view kLoggerEnableConsoleLogByLevel = "/YomkLogger/enable_console_log_by_level";
+inline constexpr std::string_view kLoggerDisableConsoleLogByLevel = "/YomkLogger/disable_console_log_by_level";
+inline constexpr std::string_view kLoggerEnableFileLogByLevel = "/YomkLogger/enable_file_log_by_level";
+inline constexpr std::string_view kLoggerDisableFileLogByLevel = "/YomkLogger/disable_file_log_by_level";
 inline constexpr std::string_view kLoggerLoggers = "/YomkLogger/loggers";
-inline constexpr std::string_view kLoggerLogger = "/YomkLogger/logger";
+inline constexpr std::string_view kLoggerEntryInfo = "/YomkLogger/entry_info";
 inline constexpr std::string_view kLoggerAll = "/YomkLogger/all";
 inline constexpr std::string_view kLoggerFileGlobalState = "/YomkLogger/file_global_state";
 inline constexpr std::string_view kLoggerConsoleGlobalState = "/YomkLogger/console_global_state";
@@ -85,14 +85,14 @@ LogFile 包：logger 日志器名；dir 落盘目录（不存在时自动创建�
 data 无负载，msg "success"。
 
 # Behavior
-同步执行：创建目录与 <dir>/<logger>.log 文件并登记到文件日志器表；四级日志先入内存缓冲，落盘由 /write_file_log 触发。
+同步执行：创建目录与 <dir>/<logger>.log 文件并登记到文件日志器表；四级日志先入内存缓冲，落盘由 /flush_file_logger 触发。
 
 # Notes
 非幂等——重名创建必 Failed；Invalid=名/目录为空；Failed=重名/初始化失败；请求消息非 LogFile → Failed。
 )";
 inline constexpr const char* kLoggerFileLogDesc = R"(
 # Overview
-向指定文件日志器缓冲写入一条日志；不落盘，需 /write_file_log 触发。
+向指定文件日志器缓冲写入一条日志；不落盘，需 /flush_file_logger 触发。
 
 # Inputs
 Log 包：logger 日志器名（不可为空）；level/log/tag 语义同控制台侧。
@@ -106,7 +106,7 @@ data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
 # Notes
 日志器不存在 → Failed；logger 为空 → Failed；请求消息非 Log → Failed。
 )";
-inline constexpr const char* kLoggerWriteFileLogDesc = R"(
+inline constexpr const char* kLoggerFlushFileLoggerDesc = R"(
 # Overview
 把指定文件日志器的内存缓冲落盘并清空缓冲。
 
@@ -122,7 +122,7 @@ data 无负载，msg "success"。
 # Notes
 日志器不存在 → Failed；落盘 I/O 在本端点调用线程内完成；请求消息非 String → Failed。
 )";
-inline constexpr const char* kLoggerDeleteLoggerDesc = R"(
+inline constexpr const char* kLoggerRemoveFileLoggerDesc = R"(
 # Overview
 删除指定名字的日志器：控制台表与文件表各删一次同名项。
 
@@ -130,7 +130,7 @@ inline constexpr const char* kLoggerDeleteLoggerDesc = R"(
 String 包，d 为日志器名。
 
 # Outputs
-data 无负载，msg "deleted console:<N> file:<M>"（N/M 为各表实际删除条数）。
+data 无负载，msg "removed console:<N> file:<M>"（N/M 为各表实际删除条数）。
 
 # Behavior
 同步执行：分段持两把写锁不嵌套，文件日志器对象锁外析构以保证析构期落盘 I/O 不阻塞其它日志写入；两表都不存在同名项时 Failed。
@@ -138,7 +138,7 @@ data 无负载，msg "deleted console:<N> file:<M>"（N/M 为各表实际删除�
 # Notes
 不删除磁盘上的 .log 文件（清理归调用方）；名空 → Invalid；"main" 控制台日志器也可被删除，之后再次发日志会按名重建；请求消息非 String → Failed。
 )";
-inline constexpr const char* kLoggerOnConsoleLogByLevelDesc = R"(
+inline constexpr const char* kLoggerEnableConsoleLogByLevelDesc = R"(
 # Overview
 打开 Log 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
@@ -154,7 +154,7 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 # Notes
 逐器路径不惰性创建，日志器不存在 → Failed；两级 AND 生效，任一级关闭即不输出；请求消息非 Log → Failed。
 )";
-inline constexpr const char* kLoggerOffConsoleLogByLevelDesc = R"(
+inline constexpr const char* kLoggerDisableConsoleLogByLevelDesc = R"(
 # Overview
 关闭 Log 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
@@ -170,7 +170,7 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 # Notes
 逐器路径不惰性创建，日志器不存在 → Failed；两级 AND 生效，任一级关闭即不输出；请求消息非 Log → Failed。
 )";
-inline constexpr const char* kLoggerOnFileLogByLevelDesc = R"(
+inline constexpr const char* kLoggerEnableFileLogByLevelDesc = R"(
 # Overview
 打开 Log 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
@@ -186,7 +186,7 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 # Notes
 文件侧主闸与控制台侧互相独立；逐器路径不惰性创建，日志器不存在 → Failed；请求消息非 Log → Failed。
 )";
-inline constexpr const char* kLoggerOffFileLogByLevelDesc = R"(
+inline constexpr const char* kLoggerDisableFileLogByLevelDesc = R"(
 # Overview
 关闭 Log 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
@@ -218,7 +218,7 @@ data 为 StringArray 包（map 字典序），msg "ok"。
 # Notes
 其他取值 → Failed（msg 带实际类型值）；请求消息非 String → Failed。
 )";
-inline constexpr const char* kLoggerLoggerDesc = R"(
+inline constexpr const char* kLoggerEntryInfoDesc = R"(
 # Overview
 按类型 + 名查询单日志器内省快照：逐器六级别门控态、proxyOn、文件日志器目录。
 

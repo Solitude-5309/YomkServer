@@ -129,17 +129,17 @@ int main()
             yomk::log_mgr().file("guard.log").flush() == yomk::payload::ResStatus::Invalid,
             "file().flush() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink("guard.log").tag("tag").info("hello") == yomk::payload::ResStatus::Invalid,
-            "log().to_sink().info 未初始化返回 ResStatus::Invalid");
+            yomk::log().to_file("guard.log").tag("tag").info("hello") == yomk::payload::ResStatus::Invalid,
+            "log().to_file().info 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink("guard.log").tag("tag").warn("hello") == yomk::payload::ResStatus::Invalid,
-            "log().to_sink().warn 未初始化返回 ResStatus::Invalid");
+            yomk::log().to_file("guard.log").tag("tag").warn("hello") == yomk::payload::ResStatus::Invalid,
+            "log().to_file().warn 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink("guard.log").tag("tag").error("hello") == yomk::payload::ResStatus::Invalid,
-            "log().to_sink().error 未初始化返回 ResStatus::Invalid");
+            yomk::log().to_file("guard.log").tag("tag").error("hello") == yomk::payload::ResStatus::Invalid,
+            "log().to_file().error 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::log().to_sink("guard.log").tag("tag").debug("hello") == yomk::payload::ResStatus::Invalid,
-            "log().to_sink().debug 未初始化返回 ResStatus::Invalid");
+            yomk::log().to_file("guard.log").tag("tag").debug("hello") == yomk::payload::ResStatus::Invalid,
+            "log().to_file().debug 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
             yomk::log_mgr().console().level(yomk::payload::LogLevel::Info).disable() == yomk::payload::ResStatus::Invalid,
             "console().level(Info).disable() 未初始化返回 ResStatus::Invalid");
@@ -165,11 +165,11 @@ int main()
             yomk::log_mgr().console().level(yomk::payload::LogLevel::Debug).enable() == yomk::payload::ResStatus::Invalid,
             "console().level(Debug).enable() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::log_mgr().console().list().status == yomk::payload::ResStatus::Invalid,
-            "console().list() 未初始化返回 ResStatus::Invalid");
+            yomk::log_mgr().console().loggers().status == yomk::payload::ResStatus::Invalid,
+            "console().loggers() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::log_mgr().console("guard_logger").get_info().status == yomk::payload::ResStatus::Invalid,
-            "console().get_info() 未初始化返回 ResStatus::Invalid");
+            yomk::log_mgr().console("guard_logger").info().status == yomk::payload::ResStatus::Invalid,
+            "console().info() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(yomk::log_mgr().all().status == yomk::payload::ResStatus::Invalid, "all() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
             yomk::log_mgr().file("guard_logger").remove() == yomk::payload::ResStatus::Invalid,

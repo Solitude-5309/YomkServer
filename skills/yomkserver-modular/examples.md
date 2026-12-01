@@ -1028,15 +1028,15 @@ yomk::log_mgr().dir("/tmp").file("info_logger").create();          // 创建文�
 yomk::log().tag("auto_logger").info("hello");  // tag 即控制台日志器名：按需自动创建并显示 [auto_logger]
 
 // 日志器名清单：按类型查询（StringArray，纯名、字典序）
-yomk::payload::Response resp = yomk::log_mgr().console().list();
+yomk::payload::Response resp = yomk::log_mgr().console().loggers();
 // arr->d: ["auto_logger", "main"]（main 为框架预创建的默认日志器）
-resp = yomk::log_mgr().file().list();
+resp = yomk::log_mgr().file().loggers();
 // arr->d: ["info_logger"]
 
 // 单器状态（LoggerInfo：loggerName/type/dir，msg 恒 "ok"；两表允许同名，须按类型精确单查）
-resp = yomk::log_mgr().console("main").get_info();       // Succeeded，type="console"，dir 空串
-resp = yomk::log_mgr().file("info_logger").get_info();   // Succeeded，type="file"，dir="/tmp"
-resp = yomk::log_mgr().console("not_exist").get_info();  // Failed
+resp = yomk::log_mgr().console("main").info();       // Succeeded，type="console"，dir 空串
+resp = yomk::log_mgr().file("info_logger").info();   // Succeeded，type="file"，dir="/tmp"
+resp = yomk::log_mgr().console("not_exist").info();  // Failed
 
 // 全量清单（LoggerInfoList，每条内嵌 LoggerState 状态段=逐器门控层真值 + proxyOn 报对应侧代理态）
 resp = yomk::log_mgr().all();
@@ -1053,20 +1053,20 @@ yomk::log_mgr().console("auto_logger").level(yomk::payload::LogLevel::Info).enab
 ## 示例6：文件日志与门控/代理
 
 ```cpp
-// 创建文件日志器（.dir() 须先于 .file() 累积），再经 to_sink 写入，最后显式刷盘
+// 创建文件日志器（.dir() 须先于 .file() 累积），再经 to_file 写入，最后显式刷盘
 yomk::log_mgr().dir("./logs").file("app").create();
-yomk::log().to_sink("app").info("Application started");
-yomk::log().to_sink("app").tag("Security").warn("Suspicious activity");   // .tag 可与 to_sink 叠加
+yomk::log().to_file("app").info("Application started");
+yomk::log().to_file("app").tag("Security").warn("Suspicious activity");   // .tag 可与 to_file 叠加
 yomk::log_mgr().file("app").flush();
 
 // 文件门控两级 AND：无具名 = 全局主闸，具名 = 仅该日志器（未命中 Failed 不惰性创建）
 yomk::log_mgr().file("app").level(yomk::payload::LogLevel::Info).disable();
-yomk::log().to_sink("app").info("hidden while off");    // 被门控吞掉，缓冲无此行
+yomk::log().to_file("app").info("hidden while off");    // 被门控吞掉，缓冲无此行
 yomk::log_mgr().file("app").level(yomk::payload::LogLevel::Info).enable();
 
 // 删除日志器：同名 console/file 两表一并清除（均无命中才 Failed）；移除时析构自动落盘，
 // 但不删除磁盘上的 .log 文件（数据保全，清理归调用方）
-yomk::payload::Response del = yomk::log_mgr().file("app").remove();   // Succeeded, msg: "deleted console:0 file:1"
+yomk::payload::Response del = yomk::log_mgr().file("app").remove();   // Succeeded, msg: "removed console:0 file:1"
 yomk::log_mgr().file("app").remove();                                 // Failed, msg: "logger 'app' not found"
 // 注：默认日志器 "main" 无特殊保护，删除后下次写控制台日志惰性重建
 
