@@ -213,6 +213,8 @@ int main()
         YOMK_TEST_CHECK(arr, "listAll 数据为 ContextGroupInfoList");
         YOMK_TEST_CHECK(arr && arr->d.size() == 1, "listAll 返回 1 个组信息");
         YOMK_TEST_CHECK(arr && arr->d[0].groupName == "main", "listAll 组名为 main");
+        YOMK_TEST_CHECK(arr && !arr->d[0].checkerEnabled && !arr->d[0].monitorEnabled,
+              "listAll 组级 checker/monitor 开关状态为关（未显式开启）");
         // 组内 keys 为 std::map 快照，中序遍历字典序：int_key < str_key；逐字段断言（均未挂 checker/monitor）
         YOMK_TEST_CHECK(arr && arr->d[0].keys.size() == 2, "listAll 返回 2 个键信息");
         YOMK_TEST_CHECK(arr && arr->d[0].keys[0].key == "int_key" && arr->d[0].keys[1].key == "str_key",

@@ -74,11 +74,13 @@ struct ContextEntryInfo
     std::string group = "main";         // key 所属组名
 };
 
-/** @brief Single-group introspection snapshot (group name + metadata of all keys) */
-// @zh: 单组内省快照（组名 + 全键元信息）
+/** @brief Single-group introspection snapshot (group name, checker/monitor switches, metadata of all keys) */
+// @zh: 单组内省快照（组名 + 组级开关状态 + 全键元信息）
 struct ContextGroupInfo
 {
-    std::string groupName;             // 组名
+    std::string groupName;               // 组名
+    bool checkerEnabled = false;         // 组级门控是否开启
+    bool monitorEnabled = false;         // 组级监听是否开启
     std::vector<ContextEntryInfo> keys;  // 该组全部键的内省元信息(map 字典序)
 };
 

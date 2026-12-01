@@ -398,6 +398,8 @@ yomk::payload::Response YomkContext::listAll(YomkConstMsgPtr msg)
     std::vector<yomk::payload::ContextGroupInfo> groups;
     yomk::payload::ContextGroupInfo mainInfo;
     mainInfo.groupName = m_main.name();
+    mainInfo.checkerEnabled = m_main.checkerEnabled();
+    mainInfo.monitorEnabled = m_main.monitorEnabled();
     mainInfo.keys = m_main.listAll();
     groups.push_back(std::move(mainInfo));
 
@@ -414,6 +416,8 @@ yomk::payload::Response YomkContext::listAll(YomkConstMsgPtr msg)
     {
         yomk::payload::ContextGroupInfo info;
         info.groupName = group->name();
+        info.checkerEnabled = group->checkerEnabled();
+        info.monitorEnabled = group->monitorEnabled();
         info.keys = group->listAll();
         groups.push_back(std::move(info));
     }

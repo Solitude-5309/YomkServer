@@ -26,7 +26,7 @@
 | 键级校验门控 | `yomk::ctx().key(k).group(g).checker_fn(fn)` | `.apply()` → `ResStatus` |
 | 键级变更监听 | `yomk::ctx().key(k).group(g).monitor_fn(fn).async(on)` | `.apply()` → `ResStatus`；`.async(on)` 可省略 = 同步 |
 | 组级开关 | `yomk::ctx().group(g).checker()` / `.monitor()` | `.enable()` / `.disable()` → `ResStatus`（**建组默认关**，须显式开启才生效；回调保留不删除） |
-| 内省 | `yomk::ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键元信息 / `.groups()` 全部组名 / `.all()` 跨组聚合，均 → `Response` |
+| 内省 | `yomk::ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键元信息 / `.groups()` 全部组名 / `.all()` 跨组聚合（含组级 checker/monitor 开关状态），均 → `Response` |
 | 版本 | `yomk::ctx().version()` | 模块版本号字符串（编译期常量，不经请求通道，返回 `std::string`） |
 
 键级回调（`checker_fn` / `monitor_fn`）与组级开关分面（`checker()` / `monitor()`）按命名分层，`apply()` 未累积任何回调时返回 `Invalid`。
@@ -69,7 +69,7 @@ yomk::ctx().group("main").monitor().enable();
 yomk::ctx().keys();                                    // 组内键名清单（StringArray，缺省 main 组）
 yomk::ctx().key("config").info();                      // 单键元信息（ContextEntryInfo，含所属组 group）
 yomk::ctx().groups();                                  // 全部组名（StringArray）
-yomk::ctx().all();                                     // 跨组聚合（ContextGroupInfoList：组 → 键元信息）
+yomk::ctx().all();                                     // 跨组聚合（ContextGroupInfoList：组 → 键元信息，含组级开关）
 yomk::ctx().key("config").destroy();                   // 删除键
 ```
 

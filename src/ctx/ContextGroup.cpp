@@ -34,6 +34,16 @@ const std::string& ContextGroup::name() const
     return m_name;
 }
 
+bool ContextGroup::checkerEnabled() const
+{
+    return m_checkerEnabled.load();
+}
+
+bool ContextGroup::monitorEnabled() const
+{
+    return m_monitorEnabled.load();
+}
+
 int ContextGroup::create(const std::string& key, const YomkConstMsgPtr& value)
 {
     if (key.empty())

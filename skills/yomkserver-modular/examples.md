@@ -966,7 +966,7 @@ yomk::payload::Response resp = yomk::ctx().keys();                // arr->d: ["s
 resp = yomk::ctx().key("str_key").info();     // Succeeded
 resp = yomk::ctx().key("not_exist").info();   // Failed
 
-// 组名清单（StringArray）与跨组聚合（ContextGroupInfoList：组名 groupName + 该组全部键元信息 keys）
+// 组名清单（StringArray）与跨组聚合（ContextGroupInfoList：组名 groupName + 组级开关 checkerEnabled/monitorEnabled + 该组全部键元信息 keys）
 resp = yomk::ctx().groups();
 resp = yomk::ctx().all();
 ```

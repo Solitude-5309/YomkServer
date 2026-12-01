@@ -139,8 +139,18 @@ int main()
         auto on = yomk::ctx().group().checker().enable();
         YOMK_TEST_CHECK(on == yomk::payload::ResStatus::Succeeded, "enable_checker 返回 ResStatus::Succeeded");
 
+        auto snapOn = yomk::ctx().all();
+        auto arrOn = yomk::msgs::unpack<yomk::msgs::ContextGroupInfoList>(snapOn.data);
+        YOMK_TEST_CHECK(arrOn && arrOn->d[0].checkerEnabled && !arrOn->d[0].monitorEnabled,
+              "all 组级快照 checker 开、monitor 关（enable_checker 生效）");
+
         auto off = yomk::ctx().group().checker().disable();
         YOMK_TEST_CHECK(off == yomk::payload::ResStatus::Succeeded, "disable_checker 返回 ResStatus::Succeeded");
+
+        auto snapOff = yomk::ctx().all();
+        auto arrOff = yomk::msgs::unpack<yomk::msgs::ContextGroupInfoList>(snapOff.data);
+        YOMK_TEST_CHECK(arrOff && !arrOff->d[0].checkerEnabled,
+              "all 组级快照 checker 关（disable_checker 生效）");
     }
 
     // ============ Section 3: checker accept/reject ============
@@ -221,8 +231,18 @@ int main()
         auto on = yomk::ctx().group().monitor().enable();
         YOMK_TEST_CHECK(on == yomk::payload::ResStatus::Succeeded, "enable_monitor 返回 ResStatus::Succeeded");
 
+        auto snapOn = yomk::ctx().all();
+        auto arrOn = yomk::msgs::unpack<yomk::msgs::ContextGroupInfoList>(snapOn.data);
+        YOMK_TEST_CHECK(arrOn && arrOn->d[0].monitorEnabled,
+              "all 组级快照 monitor 开（enable_monitor 生效）");
+
         auto off = yomk::ctx().group().monitor().disable();
         YOMK_TEST_CHECK(off == yomk::payload::ResStatus::Succeeded, "disable_monitor 返回 ResStatus::Succeeded");
+
+        auto snapOff = yomk::ctx().all();
+        auto arrOff = yomk::msgs::unpack<yomk::msgs::ContextGroupInfoList>(snapOff.data);
+        YOMK_TEST_CHECK(arrOff && !arrOff->d[0].monitorEnabled,
+              "all 组级快照 monitor 关（disable_monitor 生效）");
     }
 
     // ============ Section 8: 同步 monitor 触发 ============

@@ -65,6 +65,9 @@ public:
     void disableChecker();
     void enableMonitor();
     void disableMonitor();
+    // 开关状态查询(建组默认关)
+    bool checkerEnabled() const;
+    bool monitorEnabled() const;
     // 返回:0 成功 / 1 key 为空 / 2 checkFunc 为空 / 3 key 不存在
     int setChecker(const std::string& key, YomkContextCheckerFunc checkFunc);
     // 返回:0 成功 / 1 key 为空 / 2 monitorFunc 为空 / 3 key 不存在

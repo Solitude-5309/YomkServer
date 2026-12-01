@@ -204,6 +204,20 @@ static void logKeyInfo(const std::string& api, const yomk::payload::ContextEntry
     yomk::log().tag("arm.demo").info(oss.str());
 }
 
+// 自省结果展开：单组 ContextGroupInfo 的组级字段展示（组名行 + 组级开关行），
+// INFO_ALL 逐组在键展开前输出；组名行以 "-" 起头、组级开关行缩进对齐（与 logKeyInfo 同款）
+static void logGroupInfo(const std::string& api, const yomk::payload::ContextGroupInfo& group)
+{
+    std::ostringstream oss;
+    oss << "[" << api << "] - group: " << group.groupName;
+    yomk::log().tag("arm.demo").info(oss.str());
+
+    oss.str("");
+    oss << "[" << api << "]     checker: " << (group.checkerEnabled ? "on" : "off")
+        << ", monitor: " << (group.monitorEnabled ? "on" : "off");
+    yomk::log().tag("arm.demo").info(oss.str());
+}
+
 // CREATE 幂等化封装：键已存在（排他 ResStatus::Failed）视为就绪跳过。
 // 本身即 yomk::ctx().key().create() 的工程化用法：排他 ResStatus::Failed 在正式代码中按"已初始化"
 // 处理而非错误——后启动的模块靠它安全补建自己关心的键。
@@ -580,13 +594,14 @@ static void showArmDashboard()
     logAction("查询未注册键", "INFO_KEY arm.ghost", [&] { return yomk::ctx().key("arm.ghost").info(); });
     logVerify("查询未注册的键 -> ResStatus::Failed(key is not exist)");
 
-    // 全量导出（组 → 键元信息两层结构化包），逐组逐键展开全部字段
+    // 全量导出（组 → 键元信息两层结构化包），逐组展开组级开关、逐键展开全部字段
     yomk::payload::Response allResp = logAction("全量导出键值表", "INFO_ALL", [&] { return yomk::ctx().all(); });
     auto allArr = yomk::msgs::unpack<yomk::msgs::ContextGroupInfoList>(allResp.data);
     if (allArr)
     {
         for (const auto& group : allArr->d)
         {
+            logGroupInfo("INFO_ALL", group);
             for (const auto& info : group.keys)
             {
                 logKeyInfo("INFO_ALL", info);
