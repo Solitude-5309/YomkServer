@@ -225,7 +225,7 @@ class ContextBuilder:
                 CTX_SET_CHECKER,
                 ContextChecker(self._key, self._checker, self._group)))
         if self._cb_kind == "monitor":
-            # 单回调 + 布尔标志：async_monitor 决定同步派发或异步池投递
+            # 单回调 + 布尔标志：enable_async 决定同步派发或异步池投递
             msg = ContextMonitor(self._key, self._monitor,
                                  self._async_monitor, self._group)
             return _facade.chain_status(

@@ -13,14 +13,14 @@ class EventOpts(YomkMsg):
     运行时状态（事件 id、合并后处理器）存放于事件循环内部执行单元，不上 wire。
     """
 
-    def __init__(self, event_loop_name="", msg=None, func=None, tag="", on_done=None):
+    def __init__(self, loop_name="", msg=None, func=None, tag="", on_done_func=None):
         # 事件数据任意类型；处理器自行决定是否 unpack / 守卫。
-        # on_done 仅为异步 post 的完成回调（可空 = 丢弃结果）；与 post_wait 互斥
-        self.event_loop_name = event_loop_name
+        # on_done_func 仅为异步 post 的完成回调（可空 = 丢弃结果）；与 post_wait 互斥
+        self.loop_name = loop_name
         self.msg = msg
-        self.service_func = func
+        self.handle_func = func
         self.tag = tag
-        self.on_done = on_done
+        self.on_done_func = on_done_func
 
 
 class EventLoopOpts(YomkMsg):
@@ -29,9 +29,9 @@ class EventLoopOpts(YomkMsg):
     启动配置载荷：循环名、默认处理函数与期望消息类型。
     """
 
-    def __init__(self, event_loop_name="", default_service_func=None, msg_name=""):
-        self.event_loop_name = event_loop_name
-        self.default_service_func = default_service_func
+    def __init__(self, loop_name="", default_handle_func=None, msg_name=""):
+        self.loop_name = loop_name
+        self.default_handle_func = default_handle_func
         self.msg_name = msg_name
 
 
@@ -52,12 +52,12 @@ class EventLoopEntryInfo(YomkMsg):
     循环内省条目：运行态、积压数、默认函数与队头 tag。
     """
 
-    def __init__(self, loop_name="", running=False, pending=0,
-                 has_default_func=False, msg_name="", next_tags=None):
+    def __init__(self, loop_name="", running=False, pending_count=0,
+                 has_default_handle_func=False, msg_name="", next_tags=None):
         self.loop_name = loop_name
         self.running = running
-        self.pending = pending
-        self.has_default_func = has_default_func
+        self.pending_count = pending_count
+        self.has_default_handle_func = has_default_handle_func
         self.msg_name = msg_name
         self.next_tags = next_tags if next_tags is not None else []  # 空串保留原值
 

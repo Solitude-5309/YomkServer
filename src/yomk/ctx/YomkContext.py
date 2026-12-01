@@ -137,7 +137,7 @@ class YomkContext(YomkService):
         rc = group.set_monitor(
             r.msg.key,
             r.msg.monitor_func,
-            r.msg.async_monitor)
+            r.msg.enable_async)
         if rc == 1:
             return Response(ResStatus.Invalid, "set monitor key is empty")
         if rc == 2:

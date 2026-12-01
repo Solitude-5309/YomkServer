@@ -35,7 +35,7 @@ LOOP_START_DESC = """
 创建事件循环并启动专用消费线程；同名循环已存在则复用既有实例并再次触发启动。
 
 # Inputs
-EventLoopOpts 包：event_loop_name 循环名；default_service_func 默认处理函数（事件未携带 service_func 时使用）；msg_name 期望消息类型名（仅内省元数据，可空）。
+EventLoopOpts 包：loop_name 循环名；default_handle_func 默认处理函数（事件未携带 handle_func 时使用）；msg_name 期望消息类型名（仅内省元数据，可空）。
 
 # Outputs
 data 无负载，msg "event loop start success"。
@@ -44,7 +44,7 @@ data 无负载，msg "event loop start success"。
 同步执行：新名创建 EventLoop、绑定默认处理函数、启动 worker 线程并登记到循环表；同名复用既有实例并 start；已在运行则幂等早退。
 
 # Notes
-循环名不做非空校验（空名按空串键登记）；同名复用时本次携带的 default_service_func/msg_name 不生效；msg 非 EventLoopOpts → Failed。
+循环名不做非空校验（空名按空串键登记）；同名复用时本次携带的 default_handle_func/msg_name 不生效；msg 非 EventLoopOpts → Failed。
 """
 LOOP_STOP_DESC = """
 # Overview
@@ -67,23 +67,23 @@ LOOP_POST_DESC = """
 向事件循环投递事件：FIFO 入队后立即返回，由消费线程异步执行。
 
 # Inputs
-EventOpts 包：event_loop_name 目标循环；msg 事件负载；service_func 处理函数（None 则用循环默认处理函数）；tag 标签（内省采样用）；on_done 异步完成回调（可空，仅本端点生效）。
+EventOpts 包：loop_name 目标循环；msg 事件负载；handle_func 处理函数（None 则用循环默认处理函数）；tag 标签（内省采样用）；on_done_func 异步完成回调（可空，仅本端点生效）。
 
 # Outputs
 data 无负载，msg "event loop post success"。
 
 # Behavior
-异步非阻塞：入队即返回，本端点三态仅表示入队结果而非执行结果；事件由 worker 线程按 FIFO 顺序执行，执行完毕后 on_done 回调恰一次（参数为处理函数返回的 Response；回调在 worker 线程执行，不得阻塞；异常由框架捕获记诊断）。
+异步非阻塞：入队即返回，本端点三态仅表示入队结果而非执行结果；事件由 worker 线程按 FIFO 顺序执行，执行完毕后 on_done_func 回调恰一次（参数为处理函数返回的 Response；回调在 worker 线程执行，不得阻塞；异常由框架捕获记诊断）。
 
 # Notes
-循环不存在或未运行 → Failed（未入队）；需要同步取结果请用 /post_wait（与 on_done 互斥）；处理函数为 None 时结果为 Failed "event has no handler bound" 经 on_done 回传；msg 非 EventOpts → Failed。
+循环不存在或未运行 → Failed（未入队）；需要同步取结果请用 /post_wait（与 on_done_func 互斥）；处理函数为 None 时结果为 Failed "event has no handler bound" 经 on_done_func 回传；msg 非 EventOpts → Failed。
 """
 LOOP_POST_WAIT_DESC = """
 # Overview
 投递事件并阻塞调用线程，直到该事件在消费线程执行完毕。
 
 # Inputs
-EventOpts 包：event_loop_name 目标循环；msg 事件负载；service_func 处理函数（None 则用循环默认处理函数）；tag 标签。本端点不接受 on_done——请求侧与 on_done() 同设时不发请求直接 Invalid。
+EventOpts 包：loop_name 目标循环；msg 事件负载；handle_func 处理函数（None 则用循环默认处理函数）；tag 标签。本端点不接受 on_done_func——请求侧与 on_done() 同设时不发请求直接 Invalid。
 
 # Outputs
 处理函数的执行结果原样透传（status/msg/data 语义同 request：处理函数返回的 Response，或框架包装的 Failed "event has no handler bound" / "event handler threw: ..."）。
@@ -92,7 +92,7 @@ EventOpts 包：event_loop_name 目标循环；msg 事件负载；service_func �
 同步阻塞：入队后等待执行完成；在目标 worker 线程内调用会被识别为自锁，改为就地执行该事件并 ERROR 留痕（结果就地返回）；非幂等。
 
 # Notes
-循环不存在或未运行 → Failed（未入队未执行）；循环被 /destroy 丢弃时等待者收 Failed "event loop destroyed, pending event discarded"；msg 非 EventOpts → Failed。
+循环不存在或未运行 → Failed（未入队未执行）；循环被 /destroy 丢弃时等待者收 Failed "event loop destroyed, pending_count event discarded"；msg 非 EventOpts → Failed。
 """
 LOOP_DESTROY_DESC = """
 # Overview
@@ -134,7 +134,7 @@ LOOP_ENTRY_INFO_DESC = """
 EventLoopLocator 包：loop_name 循环名（按字面量精确匹配，不做切分）；tag_count 队列头采样条数（缺省 3）。
 
 # Outputs
-data 为 EventLoopEntryInfo 包（loop_name/running/pending/has_default_func/msg_name/next_tags），msg "ok"。
+data 为 EventLoopEntryInfo 包（loop_name/running/pending_count/has_default_handle_func/msg_name/next_tags），msg "ok"。
 
 # Behavior
 同步快照读取，持队列锁拷贝后逐项填充；幂等。

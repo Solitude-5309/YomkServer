@@ -237,13 +237,13 @@ LOG_ENTRY_INFO_DESC = """
 LoggerLocator 包：logger_name 日志器名；type "console" 或 "file"（两表允许同名，由 type 消歧）。
 
 # Outputs
-data 为 LoggerEntryInfo 包（logger_name/type/dir/logger_state），msg "ok"。
+data 为 LoggerEntryInfo 包（logger_name/type/dir/logger_status），msg "ok"。
 
 # Behavior
 同步执行：按类型单表精确查找，锁内取引用、锁外构造快照；幂等。
 
 # Notes
-logger_state 六级别为逐器门控真值（非全局主闸），proxy_on 为该侧全局代理态且控制台/文件各自独立；type 未知或名未命中 → Failed；msg 非 LoggerLocator → Failed。
+logger_status 六级别为逐器门控真值（非全局主闸），proxy_on 为该侧全局代理态且控制台/文件各自独立；type 未知或名未命中 → Failed；msg 非 LoggerLocator → Failed。
 """
 LOG_ALL_DESC = """
 # Overview

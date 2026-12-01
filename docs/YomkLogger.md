@@ -48,7 +48,7 @@
 | 链 | 说明 |
 |---|---|
 | `log_mgr().console().loggers()` / `.file().loggers()` | 该类型全部日志器名（`data` 为字典序名字列表） |
-| `log_mgr().console(name).info()` / `.file(name).info()` | 单器状态 `LoggerEntryInfo`（`logger_name / type / dir / logger_state`；两表允许同名，须按类型精确单查；未注册 `Failed`） |
+| `log_mgr().console(name).info()` / `.file(name).info()` | 单器状态 `LoggerEntryInfo`（`logger_name / type / dir / logger_status`；两表允许同名，须按类型精确单查；未注册 `Failed`） |
 | `log_mgr().console().status()` / `.file().status()` | 全局主闸状态 `LoggerStatus`（六级别开关 `trace_on…fatal_on` + `proxy_on`；与逐器门控层相互独立） |
 | `log_mgr().all()` | 全部日志器及逐器门控状态（每条内嵌 `LoggerStatus` 状态段为该器门控层真值） |
 

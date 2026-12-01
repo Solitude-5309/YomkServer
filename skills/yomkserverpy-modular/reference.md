@@ -108,12 +108,12 @@ class ContextChecker:
     def __init__(self, key="", check_func=None, group="main")   # check_func: (ContextOpts) -> CheckStatus
 
 class ContextMonitor:
-    def __init__(self, key="", monitor_func=None, async_monitor=False, group="main")
-        # monitor_func: (ContextOpts) -> None；async_monitor=False 同步形态；
+    def __init__(self, key="", monitor_func=None, enable_async=False, group="main")
+        # monitor_func: (ContextOpts) -> None；enable_async=False 同步形态；
         # async 形态经 ctx().monitor_fn(fn).async_(True).apply() 设置
 
 class ContextEntryInfo:                        # /YomkContext/entry_info 单查数据；亦是 ContextGroupInfo.keys 元素
-    key / type_name / checker_on / monitor_count / async_monitor_count / group
+    key / type_name / enable_checker / monitor_count / async_monitor_count / group
     # type_name：值类型名（值为 None 时空串）；group：键所属组名
 
 class ContextLocator:                       # 组寻址载体（/destroy 与 /key 请求报文）
@@ -134,24 +134,24 @@ class FunctionEntryInfo:                              # 功能函数元信息（
     description: str    # 函数说明（使用者自定义，框架透传不解析；内置端点为五章节文本）
 
 class EventOpts:                             # 事件循环投递包（仅用户输入，运行时状态在内部执行单元）
-    def __init__(self, event_loop_name="", msg=None, func=None, tag="", on_done=None)
-    # 属性：event_loop_name, msg, service_func, tag, on_done
+    def __init__(self, loop_name="", msg=None, handle_func=None, tag="", on_done_func=None)
+    # 属性：loop_name, msg, handle_func, tag, on_done_func
 
 class EventLoopOpts:                         # start 请求报文
-    def __init__(self, event_loop_name="", default_service_func=None, msg_name="")
+    def __init__(self, loop_name="", default_handle_func=None, msg_name="")
 
 class EventLoopEntryInfo:                         # /YomkEventLoop/loop 单查与 /all 元素
     loop_name: str      # 循环名
     running: bool       # worker 是否运行中
-    pending: int        # 积压事件数
-    has_default_func: bool
+    pending_count: int        # 积压事件数
+    has_default_handle_func: bool
     msg_name: str       # 默认处理函数期望消息类型名（可空）
     next_tags: list[str]  # 队列头起最多 tag_count 条事件 tag（存原值，空串保留）
 
 class LoggerEntryInfo:                            # /YomkLogger/logger 单查与 /all 元素
     logger_name: str; type: str             # type："console" 或 "file"（两表允许同名，按类型精确单查）
     dir: str                                # file 类型的日志目录（console 时空串）
-    logger_state: LoggerStatus               # 该器门控层真值（见下）
+    logger_status: LoggerStatus               # 该器门控层真值（见下）
 
 class LoggerStatus:                           # 日志器状态：六级别开关 + 代理位（共七开关）
     trace_on / debug_on / info_on / warn_on / error_on / fatal_on: bool

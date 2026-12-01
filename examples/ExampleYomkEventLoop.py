@@ -111,8 +111,8 @@ def log_action_start(op):
 def log_entry_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.loop_name}")
     log().tag("arm.demo").info(f"[{api}]     running: {'on' if info.running else 'off'}")
-    log().tag("arm.demo").info(f"[{api}]     pending: {info.pending}")
-    log().tag("arm.demo").info(f"[{api}]     defaultFunc: {'on' if info.has_default_func else 'off'}")
+    log().tag("arm.demo").info(f"[{api}]     pending: {info.pending_count}")
+    log().tag("arm.demo").info(f"[{api}]     defaultFunc: {'on' if info.has_default_handle_func else 'off'}")
     # msg_name 为空表示启动时未指定元数据，防御展示
     msg_text = info.msg_name if info.msg_name else "(未指定)"
     log().tag("arm.demo").info(f"[{api}]     msgName: {msg_text}")

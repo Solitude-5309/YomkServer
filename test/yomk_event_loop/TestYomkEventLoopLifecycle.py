@@ -11,7 +11,7 @@ TestYomkEventLoopLifecycle.py - EventLoop 三段语义（start 重启续跑 / st
 8.   未运行幂等 / 停止态拒收（rc=2）/ 无 handler 结果契约（"event has no handler bound"）/ 默认处理函数 / infoLine 分支
 9.   API 层路径（门面 event_loop_*）：停止保留 / 重启续跑 / 销毁移除 / POST_WAIT 结果原样透传 / 不存在名 Failed /
      停止态投递 Failed / INFO_LOOP 数字路径与越界回退 / INFO_LOOPS / INFO_ALL / 空名与超长名边界
-13.  on_done 正常路径（恰一次/收 handler 结果/晚于执行）+ 与 post_wait 互斥三分支（Invalid/回调未调/pending==0）
+13.  on_done 正常路径（恰一次/收 handler 结果/晚于执行）+ 与 post_wait 互斥三分支（Invalid/回调未调/pending_count==0）
      + 无 on_done 默认丢弃语义（API 层）
 14.  handler 异常 → on_done 仍回调一次、收 Failed 含 threw 文案（白盒）
 11.  delService("/YomkEventLoop") 残留 loop 收尾与重注册（服务 deinit 承载析构兜底链；
@@ -127,9 +127,9 @@ def _info_line(loop, loop_name, tag_count=3):
     loop.info_snapshot(info, tag_count)
     tag_list = ", ".join(tag if tag else "-" for tag in info.next_tags)
     return (loop_name + (" running:on" if info.running else " running:off") +
-            " pending:" + str(info.pending) +
-            (" defaultFunc:on" if info.has_default_func else " defaultFunc:off") +
-            ((" [" + info.msg_name + "]") if info.has_default_func and info.msg_name else "") +
+            " pending:" + str(info.pending_count) +
+            (" defaultFunc:on" if info.has_default_handle_func else " defaultFunc:off") +
+            ((" [" + info.msg_name + "]") if info.has_default_handle_func and info.msg_name else "") +
             " nextNEventTag(" + str(tag_count) + "): " + tag_list)
 
 
@@ -423,14 +423,14 @@ def section_9():
     check(order_snapshot() == [], "API 停止后排队事件未执行")
     info = info_of_api("api_loop")
     check(info is not None and not info.running, "API 停止后未运行（running=False）")
-    check(info is not None and info.pending == 2, "API 停止后 pending=2（未执行事件保留）")
+    check(info is not None and info.pending_count == 2, "API 停止后 pending_count=2（未执行事件保留）")
 
     # 停止态投递被拒（契约回归）：服务层映射 Failed，调用方可区分"已入队"与"被拒"
     check(event_loop().msg(String("rx")).loop("api_loop").handle_fn(counting_handler("rx")).tag("rx").post() == ResStatus.Failed,
           "停止态 POST 返回 Failed（投递被拒）")
     check(event_loop().msg(String("rx2")).loop("api_loop").handle_fn(counting_handler("rx2")).tag("rx2").post_wait().status == ResStatus.Failed,
           "停止态 POST_WAIT 返回 Failed（被拒且不等待）")
-    check((lambda o: o is not None and o.pending == 2)(info_of_api("api_loop")),
+    check((lambda o: o is not None and o.pending_count == 2)(info_of_api("api_loop")),
           "被拒投递未入队（pending 仍为 2）")
 
     # 越界数字 tagCount（D3 回归）：int 越界回退不再崩溃，回退默认 3；
@@ -677,7 +677,7 @@ def section_13():
     check(event_loop().loop("od_loop").handle_fn(counting_handler("noop")).start()
           == ResStatus.Succeeded, "START od_loop 返回 Succeeded")
 
-    # 互斥三分支：Invalid + 回调未被调用 + pending==0（不发请求旁证）
+    # 互斥三分支：Invalid + 回调未被调用 + pending_count==0（不发请求旁证）
     done_hits = []
 
     conflict = event_loop().msg(String("od0")).loop("od_loop").on_done(
@@ -687,7 +687,7 @@ def section_13():
           "on_done+post_wait 互斥：返回 Invalid 并携带契约消息")
     check(done_hits == [], "互斥拦截不发请求：on_done 回调未被调用")
     info_conflict = info_of_api("od_loop")
-    check(info_conflict is not None and info_conflict.pending == 0,
+    check(info_conflict is not None and info_conflict.pending_count == 0,
           "互斥拦截不发请求：pending 保持 0")
 
     # 正常路径：on_done 回调恰一次、收到 handler 结果、回调晚于执行
@@ -751,7 +751,7 @@ def section_15():
                               lambda r: (drop_hits.append(1), drop_status.append(r)))) == 0,
           "post 带回调排队事件返回 0")
     check(wait_until(lambda: "pending:1" in line_of(loop, "wb"), 2.0),
-          "od3 已入队（pending==1）")
+          "od3 已入队（pending_count==1）")
 
     destroyer = threading.Thread(target=loop.destroy)
     destroyer.start()

@@ -161,7 +161,7 @@ def main():
           "keyInfo 数据为 ContextEntryInfo 包")
     check(resp.data.key == "str_key", "keyInfo 字段 key 一致")
     check(resp.data.type_name == "yomk.msgs.String", "keyInfo 字段 type_name 为全限定 TYPE_NAME")
-    check(resp.data.checker_on is False, "keyInfo 字段 checker_on 为 False")
+    check(resp.data.enable_checker is False, "keyInfo 字段 enable_checker 为 False")
     check(resp.data.monitor_count == 0 and resp.data.async_monitor_count == 0,
           "keyInfo 字段 monitor 计数为 0")
     check(resp.data.group == "main", "keyInfo 字段 group 一致")
@@ -197,7 +197,7 @@ def main():
           "listAll 类型名为全限定 TYPE_NAME")
     check(resp.data[0].keys[0].group == "main" and resp.data[0].keys[1].group == "main",
           "listAll 键所属组一致")
-    check(all(not i.checker_on and i.monitor_count == 0
+    check(all(not i.enable_checker and i.monitor_count == 0
               and i.async_monitor_count == 0 for i in resp.data[0].keys),
           "listAll checker/monitor 计数为 0")
 

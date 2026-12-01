@@ -35,7 +35,7 @@ arm.watch 通知 / arm.telemetry 上报），日志流即执行序、顺着读�
 场景 5 show_arm_watch_servo_power [/YomkContext/set_monitor(同步) / /YomkContext/enable_monitor / /YomkContext/disable_monitor]
        安全 PLC 订阅伺服电源指令：追加式多播（上电告警 + 操作黑匣子）；
        全局开/关控制通知启停——OFF 后 monitor 保留但不执行。
-场景 6 show_arm_report_pose      [/YomkContext/set_monitor(async_monitor=True)]
+场景 6 show_arm_report_pose      [/YomkContext/set_monitor(enable_async=True)]
        数字孪生异步上报末端位姿：单线程池按 set 提交序保序送达，
        执行线程是池线程——上报不阻塞运动控制回路。
 场景 7 show_arm_dashboard        [/YomkContext/keys / /YomkContext/entry_info / /YomkContext/all]
@@ -133,7 +133,7 @@ def log_key_info(api, info):
     # 类型名为空表示键值为空（尚未 set），防御展示
     type_text = info.type_name if info.type_name else "(空)"
     log().tag("arm.demo").info(f"[{api}]     type: {type_text}")
-    log().tag("arm.demo").info(f"[{api}]     checker: {'on' if info.checker_on else 'off'}")
+    log().tag("arm.demo").info(f"[{api}]     checker: {'on' if info.enable_checker else 'off'}")
     log().tag("arm.demo").info(f"[{api}]     monitors: {info.monitor_count}")
     log().tag("arm.demo").info(f"[{api}]     async: {info.async_monitor_count}")
     log().tag("arm.demo").info(f"[{api}]     group: {info.group}")
@@ -179,7 +179,7 @@ def monitor_servo_power_log(ctx: ContextOpts) -> None:
     state = "ON" if r and r.msg.value else "OFF"
     log().tag("arm.watch").info(f"[黑匣子] 记录操作: {ctx.key}->{state}（追加式多播：与告警回调按注册序同批执行）")
 
-# 数字孪生位姿上报：async_monitor=True 经单线程池送达（按 set 提交序保序），
+# 数字孪生位姿上报：enable_async=True 经单线程池送达（按 set 提交序保序），
 # 执行线程是池线程——上报动作不阻塞运动控制回路
 def monitor_pose_telemetry(ctx: ContextOpts) -> None:
     r = unpack(ctx.value, FloatArray)
@@ -360,8 +360,8 @@ def show_arm_report_pose():
     log_scene(
         6,
         "末端位姿遥测上报",
-        "/YomkContext/set_monitor(async_monitor=True)",
-        "数字孪生订阅末端位姿：async_monitor=True 的 monitor 经单线程池送达（按 set 提交序"
+        "/YomkContext/set_monitor(enable_async=True)",
+        "数字孪生订阅末端位姿：enable_async=True 的 monitor 经单线程池送达（按 set 提交序"
         "保序），执行线程是池线程——上报不阻塞运动控制回路。")
 
     # 位姿键可能晚于主控创建（数字孪生模块后启动），幂等补建

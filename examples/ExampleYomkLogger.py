@@ -116,7 +116,7 @@ def log_entry_info(api, info):
     if info.type == "file":
         log().tag("arm.demo").info(f"[{api}]     dir: {info.dir}")
         return
-    state = info.logger_state
+    state = info.logger_status
     log().tag("arm.demo").info(f"[{api}]     state: debug={'on' if state.debug_on else 'off'}"
         f" info={'on' if state.info_on else 'off'}"
         f" warn={'on' if state.warn_on else 'off'}"
@@ -154,7 +154,7 @@ def log_file_content(path):
 def blackbox_proxy(msg: LogOpts) -> bool:
     # WARN/ERROR 关键事件：预拼一行（原文 + tag）转写黑匣子，控制台不再输出
     if msg.level == LogOpts.eWarn or msg.level == LogOpts.eError:
-        text = f"{msg.log} (tag: {msg.tag})"
+        text = f"{msg.content} (tag: {msg.tag})"
         if msg.level == LogOpts.eWarn:
             log().to_file("blackbox").warn(text)
         else:

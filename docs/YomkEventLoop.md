@@ -77,7 +77,7 @@ event_loop().loop("TaskLoop").destroy()
 - 投递事件未携带 `handle_fn` 时回落到循环默认处理函数；两者皆空则结果为 `Failed` `"event has no handler bound"`（经 `on_done` 回传或 `post_wait` 返回）。
 - 失败契约（`Failed`）：循环不存在 `"event loop '<name>' does not exist"`（stop/destroy/post/post_wait/info 五处，伴随同文案 WARN 诊断日志）；已停止（未销毁）时投递 `"event loop '<name>' not running, post rejected"`，`post_wait` 同族消息 `"event loop '<name>' not running, post wait rejected"`；处理器 `unpack` 判假时返回 `"msg is not <类型名>, got '<实际类型>'"`（无诊断日志；发送侧不校验，见 [YomkMsg.md](YomkMsg.md#载荷契约任意载荷端点自守卫)）。
 - `post()` 收敛为三态 `ResStatus`（仅入队标记）；执行结果经 `.on_done(cb)` 交付；`post_wait()` 返回处理函数的 `Response` 原样透传（无包装层），或裸链 `server().url("/YomkEventLoop/post_wait").msg(EventOpts(...)).request()` 直取同一 Response。
-- 单查 `info()` 的 `data` 为 `EventLoopEntryInfo`：`loop_name`、`running`（worker 运行中）、`pending`（积压事件数）、`has_default_func`、`msg_name`、`next_tags`（队列头起最多 n 条 tag，空串保留）。
+- 单查 `info()` 的 `data` 为 `EventLoopEntryInfo`：`loop_name`、`running`（worker 运行中）、`pending_count`（积压事件数）、`has_default_handle_func`、`msg_name`、`next_tags`（队列头起最多 n 条 tag，空串保留）。
 - 工作线程内调用 `post_wait` 会触发死锁自检：直接在本线程执行当前事件并就地返回结果（诊断日志 `"EventLoop: <loop名> post wait in worker thread detected deadlock..."`，携带循环名）。
 - 服务成员函数注册为事件处理函数或 `on_done` 回调时须用 `self.weak_func(...)` 弱绑定，见 [YomkServer.md](YomkServer.md) 弱绑定一节。
 - URL 常量池：裸链端点建议用 `yomk.url.event_loop` 的 `LOOP_START/LOOP_STOP/LOOP_POST/LOOP_POST_WAIT/LOOP_DESTROY/LOOP_LOOPS/LOOP_ENTRY_INFO/LOOP_ALL`（与 C++ `YomkEventLoopUrl.h` 逐字一致），如 `server().url(LOOP_POST_WAIT).msg(EventOpts(...)).request()`。

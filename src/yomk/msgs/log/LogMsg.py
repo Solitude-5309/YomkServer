@@ -7,13 +7,13 @@ from yomk.msgs.YomkMsg import YomkMsg
 
 
 class LogFileOpts(YomkMsg):
-    """File logger creation payload: logger name and directory.
+    """File logger_name creation payload: logger_name name and directory.
 
     文件日志器创建载荷：日志器名与目录。
     """
 
-    def __init__(self, logger="", dir=""):
-        self.logger = logger
+    def __init__(self, logger_name="", dir=""):
+        self.logger_name = logger_name
         self.dir = dir
 
 
@@ -30,11 +30,11 @@ class LogOpts(YomkMsg):
     eError = 4
     eFatal = 5
 
-    def __init__(self, level=eInfo, log_msg="", logger="", tag=""):
+    def __init__(self, level=eInfo, content="", logger_name="", tag=""):
         self.level = level
-        self.log = log_msg
-        self.logger = logger   # 日志器名：服务端按其查找或惰性创建
-        self.tag = tag         # 日志标签：记录显示 [tag] 段，区别于 logger
+        self.content = content
+        self.logger_name = logger_name   # 日志器名：服务端按其查找或惰性创建
+        self.tag = tag         # 日志标签：记录显示 [tag] 段，区别于 logger_name
 
 
 class ConsoleLogProxy(YomkMsg):
@@ -58,7 +58,7 @@ class FileLogProxy(YomkMsg):
 
 
 class LoggerLocator(YomkMsg):
-    """Single logger query; name plus type because both tables may share names.
+    """Single logger_name query; name plus type because both tables may share names.
 
     单个日志器查询载荷：名+类型，控制台与文件两表允许同名。
     """
@@ -74,17 +74,17 @@ class LoggerEntryInfo(YomkMsg):
     日志器内省条目：名、类型、目录与逐器门控状态。
     """
 
-    def __init__(self, logger_name="", type="", dir="", logger_state=None):
+    def __init__(self, logger_name="", type="", dir="", logger_status=None):
         self.logger_name = logger_name
         self.type = type
         self.dir = dir                  # file 类型的日志目录，console 为空串
         # 逐器门控真值；全局主闸经 /console_global_state 或 /file_global_state 查询
-        self.logger_state = (logger_state if logger_state is not None
+        self.logger_status = (logger_status if logger_status is not None
                              else LoggerStatus())
 
 
 class LoggerStatus(YomkMsg):
-    """Per-logger switch state: six levels plus the proxy flag.
+    """Per-logger_name switch state: six levels plus the proxy flag.
 
     逐器门控状态：六个级别开关与代理标志；控制台与文件两套代理相互独立。
     """

@@ -150,7 +150,7 @@ def first_console_state(data):
     # 从 ALL 清单取首条 console 条目的控制台状态段（无 console 条目返回 None）
     for lg in (data if data else []):
         if lg.type == "console":
-            return lg.logger_state
+            return lg.logger_status
     return None
 
 def measure_introspection(rounds, use_all):

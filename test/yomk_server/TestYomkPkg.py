@@ -7,7 +7,7 @@ TestYomkPkg.py
 覆盖内容（3 个 Section）：
 S3. Event / EventLoopOpts（start 配置消息类，闭环 4 定名 Opts）结构契约：
     默认构造字段、带参构造透传、EventOpts 载荷字段、赋号初值
-    （入队时由框架分配）、on_done 槽赋值执行、tag 透传
+    （入队时由框架分配）、on_done_func 槽赋值执行、tag 透传
 S4. Response 契约：默认构造（Invalid/空 msg/None data）、枚举值序
     （Invalid=-1/Succeeded=0/Failed=1）、双参构造、三参构造 data 透传
 S5. 框架结构体默认值：FunctionOpts/FunctionCaller/ContextOpts/
@@ -59,18 +59,18 @@ def s3_event_and_msg():
     # EventOpts 投递载荷契约（对齐 main TestYomkMsg S3）：仅用户输入，
     # 运行时状态（eventId/合并后 handler/结果出口槽）在事件循环内部执行单元
     ev = EventOpts()
-    check(ev.event_loop_name == "" and ev.msg is None and ev.service_func is None,
+    check(ev.loop_name == "" and ev.msg is None and ev.handle_func is None,
           "EventOpts 默认构造：loop 名空/msg None/func None")
-    check(ev.tag == "" and ev.on_done is None,
+    check(ev.tag == "" and ev.on_done_func is None,
           "EventOpts 默认构造：tag 空/onDone 空")
 
     msg3 = String("p")
     ev3 = EventOpts("/L1", msg3, None)  # 三参形态（tag 走默认参）
-    check(ev3.event_loop_name == "/L1" and ev3.msg is msg3 and ev3.tag == "",
+    check(ev3.loop_name == "/L1" and ev3.msg is msg3 and ev3.tag == "",
           "EventOpts 三参构造：字段透传（msg 为消息实例），无运行时字段")
 
     ev4 = EventOpts("/L2", None, None, "tag1")  # 四参形态
-    check(ev4.tag == "tag1" and ev4.service_func is None,
+    check(ev4.tag == "tag1" and ev4.handle_func is None,
           "EventOpts 四参形态：tag 透传，func 可空")
 
     waited = {"flag": False, "result": None}
@@ -79,8 +79,8 @@ def s3_event_and_msg():
         waited["flag"] = True
         waited["result"] = result
 
-    ev5 = EventOpts("/L3", None, None, "", on_done_cb)  # 五参形态（on_done 透传）
-    ev5.on_done("failed-result")
+    ev5 = EventOpts("/L3", None, None, "", on_done_cb)  # 五参形态（on_done_func 透传）
+    ev5.on_done_func("failed-result")
     check(waited["flag"] and waited["result"] == "failed-result",
           "EventOpts onDone：五参透传且可调用（异步完成回调唯一结果出口）")
 
@@ -88,11 +88,11 @@ def s3_event_and_msg():
         return Response(ResStatus.Succeeded, "handled")
 
     msg = EventLoopOpts("/LP", func, String.TYPE_NAME)
-    check(msg.event_loop_name == "/LP" and msg.default_service_func is func
+    check(msg.loop_name == "/LP" and msg.default_handle_func is func
           and msg.msg_name == String.TYPE_NAME,
           "EventLoopOpts 构造：loop 名/默认 func/msg 名（全限定 TYPE_NAME）透传")
     msg_def = EventLoopOpts()
-    check(msg_def.event_loop_name == "" and msg_def.default_service_func is None and msg_def.msg_name == "",
+    check(msg_def.loop_name == "" and msg_def.default_handle_func is None and msg_def.msg_name == "",
           "EventLoopOpts 默认构造：loop 名空/func None/msg 名空")
 
 
@@ -130,7 +130,7 @@ def s5_struct_defaults():
     check(cck.key == "" and cck.check_func is None,
           "ContextChecker 默认：key 空、check func None")
     cmo = ContextMonitor()
-    check(cmo.key == "" and cmo.monitor_func is None and cmo.async_monitor is False,
+    check(cmo.key == "" and cmo.monitor_func is None and cmo.enable_async is False,
           "ContextMonitor 默认：key 空、func None、async False")
     fi = FunctionEntryInfo()
     check(fi.func_name == "" and fi.msg_name == "",
@@ -138,10 +138,10 @@ def s5_struct_defaults():
 
     # LogOpts 族三结构
     lf = LogFileOpts()
-    check(lf.logger == "" and lf.dir == "",
+    check(lf.logger_name == "" and lf.dir == "",
           "LogFileOpts 默认：logger/dir 空")
     lg = LogOpts()
-    check(lg.log == "" and lg.logger == "" and lg.tag == "",
+    check(lg.content == "" and lg.logger_name == "" and lg.tag == "",
           "LogOpts 默认：内容/logger/tag 空（level 无默认初始化语义不作值断言）")
     cp = ConsoleLogProxy()
     check(cp.console_log_proxy_func is None,

@@ -27,11 +27,11 @@ class ContextEntryInfo(YomkMsg):
     单个上下文键的内省条目：类型名、门控与监听计数。
     """
 
-    def __init__(self, key="", type_name="", checker_on=False,
+    def __init__(self, key="", type_name="", enable_checker=False,
                  monitor_count=0, async_monitor_count=0, group="main"):
         self.key = key
         self.type_name = type_name        # 值为 None 时为空串
-        self.checker_on = checker_on
+        self.enable_checker = enable_checker
         self.monitor_count = monitor_count
         self.async_monitor_count = async_monitor_count
         self.group = group
@@ -65,10 +65,10 @@ class ContextMonitor(YomkMsg):
     键级监听载荷：回调与同步/异步投递标志相互正交。
     """
 
-    def __init__(self, key="", monitor_func=None, async_monitor=False, group="main"):
+    def __init__(self, key="", monitor_func=None, enable_async=False, group="main"):
         self.key = key
         self.monitor_func = monitor_func
-        self.async_monitor = async_monitor
+        self.enable_async = enable_async
         self.group = group
 
 

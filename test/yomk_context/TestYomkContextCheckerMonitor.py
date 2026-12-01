@@ -23,7 +23,7 @@ TestYomkContextCheckerMonitor.py —— YomkContext checker 与 monitor（同步
   BaseException 按 python 惯例不被 except Exception 捕获（有意设计：
   保持 Ctrl-C 中断语义）
 - 异步 monitor 经门面
-  context_set_monitor(key, func, async_monitor=True) 设置（门面把用户回调
+  context_set_monitor(key, func, enable_async=True) 设置（门面把用户回调
   投递到异步位、同步位以 no-op 占位，见 ctx().key(...).monitor_fn(...).apply()）
 
 风格：纯 main() + 失败计数，退出码非 0 表示存在失败用例（零第三方依赖）

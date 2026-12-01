@@ -181,7 +181,7 @@ CTX_SET_MONITOR_DESC = """
 为已存在的键追加写后监视回调；该键每次 set 成功后逐个触发。
 
 # Inputs
-ContextMonitor 包：key 键名；monitor_func 回调（非空）；async_monitor 是否异步投递；group 组名（缺省 "main"）。
+ContextMonitor 包：key 键名；monitor_func 回调（非空）；enable_async 是否异步投递；group 组名（缺省 "main"）。
 
 # Outputs
 data 无负载，成功 msg "set context monitor success"。
@@ -232,13 +232,13 @@ CTX_ENTRY_INFO_DESC = """
 ContextLocator 包：group 组名；key 键名。
 
 # Outputs
-data 为 ContextEntryInfo 包（key/type_name/checker_on/monitor_count/async_monitor_count/group），msg "ok"。
+data 为 ContextEntryInfo 包（key/type_name/enable_checker/monitor_count/async_monitor_count/group），msg "ok"。
 
 # Behavior
 同步快照读取，持组读锁构造；幂等。
 
 # Notes
-checker_on 报该键是否已装 checker（非组总闸态）；type_name 为值消息包的 TYPE_NAME（全限定，值为 None 时为空串）；Invalid=键名为空；Failed=键不存在；msg 非 ContextLocator → Failed。
+enable_checker 报该键是否已装 checker（非组总闸态）；type_name 为值消息包的 TYPE_NAME（全限定，值为 None 时为空串）；Invalid=键名为空；Failed=键不存在；msg 非 ContextLocator → Failed。
 """
 CTX_GROUPS_DESC = """
 # Overview

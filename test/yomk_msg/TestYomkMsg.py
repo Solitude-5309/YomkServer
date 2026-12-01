@@ -438,21 +438,21 @@ def s6_framework_type_names():
 
     # EventOpts 载荷契约（对齐 main TestYomkMsg S3）：默认构造全空 / on_done 缺省空 / 五参透传
     opts_default = EventOpts()
-    check(opts_default.event_loop_name == "" and opts_default.msg is None
-          and opts_default.service_func is None and opts_default.tag == ""
-          and opts_default.on_done is None,
+    check(opts_default.loop_name == "" and opts_default.msg is None
+          and opts_default.handle_func is None and opts_default.tag == ""
+          and opts_default.on_done_func is None,
           "EventOpts 默认构造：loop 名空/msg 空/func 空/tag 空/onDone 空")
     opts_full = EventOpts("/L1", "payload", lambda m: m, "tag1")
-    check(opts_full.event_loop_name == "/L1" and opts_full.msg == "payload"
-          and opts_full.service_func is not None and opts_full.tag == "tag1"
-          and opts_full.on_done is None,
+    check(opts_full.loop_name == "/L1" and opts_full.msg == "payload"
+          and opts_full.handle_func is not None and opts_full.tag == "tag1"
+          and opts_full.on_done_func is None,
           "EventOpts 四参聚合：字段透传，onDone 缺省空")
     seen = []
     cb = lambda r: seen.append(r)
     opts_cb = EventOpts("/L2", None, None, "", cb)
-    check(opts_cb.on_done is cb,
+    check(opts_cb.on_done_func is cb,
           "EventOpts 五参聚合：onDone 可调用透传")
-    opts_cb.on_done("result")
+    opts_cb.on_done_func("result")
     check(seen == ["result"],
           "EventOpts onDone 可调用且生效")
 

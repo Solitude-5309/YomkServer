@@ -21,7 +21,7 @@ Failed 不惰性创建、主闸×逐器两层归因、条目逐器真值与两�
 实现机制说明：
 - stdout 捕获用 contextlib.redirect_stdout；CHECK 在捕获作用域外
   （控制台写入经 capture 包装后取响应断言）
-- 内省数据解包后 LOGGERS 端点 data 为 list[str]，ALL 端点 data 为 list[LoggerEntryInfo] 清单（每条内嵌 logger_state 状态段）
+- 内省数据解包后 LOGGERS 端点 data 为 list[str]，ALL 端点 data 为 list[LoggerEntryInfo] 清单（每条内嵌 logger_status 状态段）
 - 浮点格式化对齐 C++ %g（6 位有效数字）：-0.0 → "-0"、nan/inf →
   "nan"/"inf"，断言 "d= -0" 以子串命中
 - S8.4 析构落盘确定性：服务层 remove_file_logger
@@ -82,7 +82,7 @@ def first_console_state(data):
     # 从 ALL 清单取首条 console 条目的控制台状态段（无 console 条目返回 None）
     for lg in (data if data else []):
         if lg.type == "console":
-            return lg.logger_state
+            return lg.logger_status
     return None
 
 def test_tmp_root():
@@ -491,7 +491,7 @@ def main():
     caller_log = LogOpts(LogOpts.eInfo, "lg1_s7_immutable_marker", "")
     r, out2 = capture(lambda: raw_logger("/YomkLogger/console_log", caller_log))
     check(r.status == ResStatus.Succeeded, "console_log 值语义路径返回 Succeeded")
-    check(caller_log.logger == "",
+    check(caller_log.logger_name == "",
           "空名兜底后调用方 LogOpts 对象 logger 保持原样（clone 隔离，不被改写）")
     # file_log 空 logger 名 -> Failed 分支
     r, out = capture(lambda: raw_logger(
@@ -688,7 +688,7 @@ def main():
     check(log_mgr().console().status().data.info_on is False,
           "S9d: entry_info_global 报主闸 info_off")
     li = log_mgr().console(tag_a).info()
-    check(li.data is not None and li.data.logger_state.info_on,
+    check(li.data is not None and li.data.logger_status.info_on,
           "S9d: 条目报逐器 info_on（与主闸态相反，两层归因唯一）")
     check(log_mgr().console().level(LogOpts.eInfo).enable() == ResStatus.Succeeded,
           "S9d: 无参 ON（全局主闸）恢复 Succeeded")
@@ -700,16 +700,16 @@ def main():
     # 9.5 条目逐器真值与两层正交：具名关断直接反映在条目、不波及全局态
     la = log_mgr().console(tag_a).info()
     lb = log_mgr().console(tag_b).info()
-    check(la.data is not None and la.data.logger_state.info_on,
+    check(la.data is not None and la.data.logger_status.info_on,
           "S9e: tagA 条目 info_on（具名恢复后逐器态）")
-    check(lb.data is not None and lb.data.logger_state.info_on,
+    check(lb.data is not None and lb.data.logger_status.info_on,
           "S9e: tagB 条目 info_on（未被具名触碰恒 true）")
     check(log_mgr().console(tag_a).level(LogOpts.eInfo).disable() == ResStatus.Succeeded,
           "S9e: 再次具名关断 tagA 返回 Succeeded")
     check(log_mgr().console().status().data.info_on,
           "S9e: 具名关断不影响全局主闸（两层正交）")
     la2 = log_mgr().console(tag_a).info()
-    check(la2.data is not None and not la2.data.logger_state.info_on,
+    check(la2.data is not None and not la2.data.logger_status.info_on,
           "S9e: tagA 条目报逐器 info_off（具名关断直接反映）")
     check(log_mgr().console(tag_a).level(LogOpts.eInfo).enable() == ResStatus.Succeeded,
           "S9e: 具名恢复 tagA 返回 Succeeded（状态复原）")
@@ -744,8 +744,8 @@ def main():
     check(log_mgr().file(fl_name).level(LogOpts.eInfo).disable() == ResStatus.Succeeded,
           "S10a: 具名 OFF_FILE_LOG_INFO(fl) 返回 Succeeded")
     li = log_mgr().file(fl_name).info()
-    check(li.data is not None and not li.data.logger_state.info_on
-          and li.data.logger_state.warn_on,
+    check(li.data is not None and not li.data.logger_status.info_on
+          and li.data.logger_status.warn_on,
           "S10a: 单查条目 info_off 且 warn_on（文件逐器门控真值）")
     check(log().to_file(fl_name).tag("lg1s10").info("lg1_s10a_off_marker")
           == ResStatus.Succeeded, "S10a: 关断后 FILE_INFO 仍 Succeeded")
@@ -761,7 +761,7 @@ def main():
     check(log_mgr().file(fl_name).level(LogOpts.eInfo).enable() == ResStatus.Succeeded,
           "S10b: 具名 ON_FILE_LOG_INFO(fl) 返回 Succeeded")
     li = log_mgr().file(fl_name).info()
-    check(li.data is not None and li.data.logger_state.info_on,
+    check(li.data is not None and li.data.logger_status.info_on,
           "S10b: 条目 info_on 恢复")
     check(log().to_file(fl_name).tag("lg1s10").info("lg1_s10b_on_marker")
           == ResStatus.Succeeded, "S10b: 恢复后 FILE_INFO Succeeded")
@@ -791,7 +791,7 @@ def main():
     check(g.data is not None and not g.data.info_on,
           "S10d: entry_info_global(\"file\") 报文件主闸 info_off")
     li = log_mgr().file(fl_name).info()
-    check(li.data is not None and li.data.logger_state.info_on,
+    check(li.data is not None and li.data.logger_status.info_on,
           "S10d: 条目报逐器 info_on（与文件主闸态相反，两层归因唯一）")
     check(log().to_file(fl_name).tag("lg1s10").info("lg1_s10d_gate_marker")
           == ResStatus.Succeeded, "S10d: 主闸关断后 FILE_INFO 仍 Succeeded")

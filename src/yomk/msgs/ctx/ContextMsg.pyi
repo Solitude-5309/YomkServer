@@ -15,13 +15,13 @@ class ContextOpts(YomkMsg):
 class ContextEntryInfo(YomkMsg):
     key: str
     type_name: str
-    checker_on: bool
+    enable_checker: bool
     monitor_count: int
     async_monitor_count: int
     group: str
 
     def __init__(self, key: str = "", type_name: str = "",
-                 checker_on: bool = False, monitor_count: int = 0,
+                 enable_checker: bool = False, monitor_count: int = 0,
                  async_monitor_count: int = 0,
                  group: str = "main") -> None: ...
 
@@ -44,12 +44,12 @@ class ContextChecker(YomkMsg):
 class ContextMonitor(YomkMsg):
     key: str
     monitor_func: Optional[Callable[[ContextOpts], None]]
-    async_monitor: bool
+    enable_async: bool
     group: str
 
     def __init__(self, key: str = "",
                  monitor_func: Optional[Callable[[ContextOpts], None]] = None,
-                 async_monitor: bool = False,
+                 enable_async: bool = False,
                  group: str = "main") -> None: ...
 
 

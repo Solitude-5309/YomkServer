@@ -10,15 +10,15 @@ class Event:
     """Internal execution unit of one posted event (plain class, never on the wire).
 
     事件循环内部执行单元：仅运行时状态——eventId 与 handler 在入队锁内定稿；
-    on_done 是唯一结果出口槽：异步 post 搬运 EventOpts.on_done（可空），
+    on_done 是唯一结果出口槽：异步 post 搬运 EventOpts.on_done_func（可空），
     同步 post_wait 由框架改绑内部等待闭包占用该槽。普通类，非消息不序列化。
     """
 
     def __init__(self, opts):
         self._event_id = 0                    # 入队锁内赋号
-        self._loop_name = opts.event_loop_name
+        self._loop_name = opts.loop_name
         self._msg = opts.msg
-        self._handler = opts.service_func    # 入队锁内定稿（已合并默认函数）
+        self._handler = opts.handle_func    # 入队锁内定稿（已合并默认函数）
         self._tag = opts.tag
         self._on_done = None                  # 结果出口槽：由 post/post_wait 填充
 
@@ -152,7 +152,7 @@ class EventLoop:
     def post(self, opts):
         # 先判运行态再判事件：返 2（未运行）/ 1（事件为空）/ 0（已入队），
         # 供上层映射错误码；两种失败均无诊断。仅表示入队结果，非执行结果——
-        # 执行结果经 opts.on_done 回调恰一次，未注册则丢弃
+        # 执行结果经 opts.on_done_func 回调恰一次，未注册则丢弃
         if not self._running:
             return 2
 
@@ -160,7 +160,7 @@ class EventLoop:
             return 1
 
         event = Event(opts)
-        event._on_done = opts.on_done   # 异步：搬运用户完成回调（可空=丢弃结果）
+        event._on_done = opts.on_done_func   # 异步：搬运用户完成回调（可空=丢弃结果）
         return self._enqueue(event)
 
     def post_wait(self, opts):
@@ -185,7 +185,7 @@ class EventLoop:
                 " post wait in worker thread detected deadlock, directly execute current event to resolve deadlock")
             return 0, self._execute(event)
 
-        # 同步结果槽：on_done 改绑内部等待闭包（不搬 opts.on_done），写结果并唤醒等待者；
+        # 同步结果槽：on_done 改绑内部等待闭包（不搬 opts.on_done_func），写结果并唤醒等待者；
         # 闭包引用在 wait 期间始终有效——事件必被 execute+finish 或 destroy 丢弃终结，两条路径都会调 finish
         tmp_mutex = threading.Lock()
         tmp_condition = threading.Condition(tmp_mutex)
@@ -216,8 +216,8 @@ class EventLoop:
         # 展示层 "-" 占位等拼行格式由用户侧定义，框架只回结构化数据）
         with self._queue_mutex:
             info.running = self._running
-            info.pending = self._event_queue.qsize()
-            info.has_default_func = self._default_service_func is not None
+            info.pending_count = self._event_queue.qsize()
+            info.has_default_handle_func = self._default_service_func is not None
             info.msg_name = self._default_msg_name
             for event in list(self._event_queue.queue)[:tag_count]:
                 info.next_tags.append(event._tag if event else "")

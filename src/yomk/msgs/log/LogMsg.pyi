@@ -3,10 +3,10 @@ from yomk.msgs.YomkMsg import YomkMsg
 
 
 class LogFileOpts(YomkMsg):
-    logger: str
+    logger_name: str
     dir: str
 
-    def __init__(self, logger: str = "", dir: str = "") -> None: ...
+    def __init__(self, logger_name: str = "", dir: str = "") -> None: ...
 
 
 class LogOpts(YomkMsg):
@@ -18,12 +18,12 @@ class LogOpts(YomkMsg):
     eFatal: int
 
     level: int
-    log: str
-    logger: str
+    content: str
+    logger_name: str
     tag: str
 
-    def __init__(self, level: int = 2, log_msg: str = "",
-                 logger: str = "", tag: str = "") -> None: ...
+    def __init__(self, level: int = 2, content: str = "",
+                 logger_name: str = "", tag: str = "") -> None: ...
 
 
 class ConsoleLogProxy(YomkMsg):
@@ -64,11 +64,11 @@ class LoggerEntryInfo(YomkMsg):
     logger_name: str
     type: str
     dir: str
-    logger_state: LoggerStatus
+    logger_status: LoggerStatus
 
     def __init__(self, logger_name: str = "", type: str = "",
                  dir: str = "",
-                 logger_state: Optional[LoggerStatus] = None) -> None: ...
+                 logger_status: Optional[LoggerStatus] = None) -> None: ...
 
 
 class LoggerEntryInfoList(YomkMsg):

@@ -89,9 +89,9 @@ def _info_line(loop, loop_name, tag_count=3):
     loop.info_snapshot(info, tag_count)
     tag_list = ", ".join(tag if tag else "-" for tag in info.next_tags)
     return (loop_name + (" running:on" if info.running else " running:off") +
-            " pending:" + str(info.pending) +
-            (" defaultFunc:on" if info.has_default_func else " defaultFunc:off") +
-            ((" [" + info.msg_name + "]") if info.has_default_func and info.msg_name else "") +
+            " pending:" + str(info.pending_count) +
+            (" defaultFunc:on" if info.has_default_handle_func else " defaultFunc:off") +
+            ((" [" + info.msg_name + "]") if info.has_default_handle_func and info.msg_name else "") +
             " nextNEventTag(" + str(tag_count) + "): " + tag_list)
 
 

@@ -715,7 +715,7 @@ resp = (event_loop().msg(String("task_4")).loop("worker_loop")
 if resp.status == ResStatus.Succeeded:
     log().info("event result: ", resp.msg)
 
-# 内省：单循环状态 + 队列头 n 条 tag 采样（EventLoopEntryInfo：loop_name/running/pending/has_default_func/msg_name/next_tags）
+# 内省：单循环状态 + 队列头 n 条 tag 采样（EventLoopEntryInfo：loop_name/running/pending_count/has_default_handle_func/msg_name/next_tags）
 event_loop().loop("worker_loop").tag_count(5).info()
 event_loop().loops()            # 全部循环名
 
@@ -878,7 +878,7 @@ log_mgr().console("biz").level(LogOpts.eInfo).disable()         # 逐器：仅 b
 log_mgr().console("biz").level(LogOpts.eInfo).enable()          # 恢复（info_on 回归 true）
 
 # 内省：单查/清单/全局主闸（info/all 条目报逐器门控层真值；条目 on 但无输出 → 查 status() 主闸层归因）
-resp = log_mgr().console("main").info()    # LoggerEntryInfo：logger_name/type/dir/logger_state
+resp = log_mgr().console("main").info()    # LoggerEntryInfo：logger_name/type/dir/logger_status
 resp = log_mgr().console().loggers()              # 控制台日志器名清单（字典序）
 resp = log_mgr().console().status()            # 全局主闸 LoggerStatus：trace_on…fatal_on 六开关 + proxy_on
 resp = log_mgr().file().status()               # 文件侧主闸（proxy_on 报文件代理态；与控制台独立）
@@ -894,7 +894,7 @@ log_mgr().file("app").remove()                        # Failed（两表皆未命
 
 # 控制台代理：每条先过代理，收 LogOpts 包（level/log/logger/tag），False 消费不再输出、True 穿透；None 卸载
 def my_log_proxy(log: LogOpts) -> bool:
-    print(f"[{log.tag}] {log.log}")
+    print(f"[{log.tag}] {log.content}")
     return False
 
 log_mgr().console().proxy(my_log_proxy).apply()
