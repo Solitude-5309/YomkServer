@@ -28,7 +28,7 @@ struct LogOpts
     LogLevel level;
     std::string content;
     std::string loggerName;  // 日志器名:服务端按其查找/惰性创建日志器实例
-    std::string tag;  // 日志标签:随记录显示 [tag] 段,区别于 loggerName
+    std::string tag;         // 日志标签:随记录显示 [tag] 段,区别于 loggerName
 };
 
 /** @brief File logger creation payload (directory + name) */

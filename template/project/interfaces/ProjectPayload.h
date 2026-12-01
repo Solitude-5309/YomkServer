@@ -6,7 +6,7 @@
 namespace yomk::payload::prj
 {
 // ConfigService 消息包
-// 配置键：用于 /get 和 /reload
+// 配置键：用于 /get
 struct ConfigKey
 {
     std::string key;

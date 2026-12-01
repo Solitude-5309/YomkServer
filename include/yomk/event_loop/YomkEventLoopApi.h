@@ -30,8 +30,8 @@
  *
  * @par Introspection
  * @li yomk::event_loop().loops(): list of all loop names (StringArray, lexicographic order)
- * @li yomk::event_loop().loop(name).tag_count(n).info(): status of the given loop plus a sample of the first n tags at the queue head (n omitted means default 3)
- * @li yomk::event_loop().all(): full status of all loops
+ * @li yomk::event_loop().loop(name).tag_count(n).info(): introspection snapshot of the given loop plus a sample of the first n tags at the queue head (n omitted means default 3)
+ * @li yomk::event_loop().all(): full introspection snapshot of all loops
  *
  * @par Version
  * @li yomk::event_loop().version(): event_loop module version string (compile-time constant, does not go through the request channel)
@@ -51,8 +51,8 @@
 // @zh: li on_done(cb) 仅为 post() 挂可选完成回调：worker 线程执行、不得阻塞、异常由框架捕获、捕获对象须 weak 绑定，与 post_wait() 互斥
 // @zh: par 内省
 // @zh: li yomk::event_loop().loops()：全部循环名清单（StringArray，字典序）
-// @zh: li yomk::event_loop().loop(name).tag_count(n).info()：指定循环状态与队列头 n 条 tag 采样（n 省略 = 缺省 3）
-// @zh: li yomk::event_loop().all()：全部循环全量状态
+// @zh: li yomk::event_loop().loop(name).tag_count(n).info()：指定循环内省快照与队列头 n 条 tag 采样（n 省略 = 缺省 3）
+// @zh: li yomk::event_loop().all()：全部循环全量内省快照
 // @zh: par 版本
 // @zh: li yomk::event_loop().version()：event_loop 模块版本号（编译期常量，不经请求通道）
 // @zh: warning builder 全程 auto 接收，仅限单表达式内联使用，禁止缓存复用！
@@ -106,11 +106,11 @@ public:
     }
     /**
      * @brief Accumulate the handler function
-     * @param fn With start(), the loop default service function; with post(), a one-shot temporary handler (takes precedence over the default function)
+     * @param fn With start(), the loop default handle function; with post(), a one-shot temporary handler (takes precedence over the default function)
      * @return Reference to self for chaining
      */
     // @zh: 累积处理函数
-    // @zh: fn start 时为循环默认服务函数；post 时为单次临时处理器（优先于默认函数）
+    // @zh: fn start 时为循环默认处理函数；post 时为单次临时处理器（优先于默认函数）
     // @zh: return 自身链式引用
     EventLoopBuilder& handle_fn(YomkServiceFunc fn)
     {
@@ -193,7 +193,7 @@ public:
     /**
      * @brief Terminate the chain by starting the given event loop (reads loop / handle_fn / msg_name accumulations)
      * @return Tri-state ResStatus; returns Invalid if uninitialized
-     * @note A loop with the same name is not rebuilt: the existing instance is reused and started, and the handle_fn / msg_name accumulated this time take no effect; only a new loop name creates a loop and binds the default service function
+     * @note A loop with the same name is not rebuilt: the existing instance is reused and started, and the handle_fn / msg_name accumulated this time take no effect; only a new loop name creates a loop and binds the default handle function
      */
     // @zh: 启动指定事件循环终结（读 loop / handle_fn / msg_name 累积）
     // @zh: return 三态 ResStatus；未初始化返回 Invalid
@@ -265,11 +265,11 @@ public:
         return yomk::server().url(yomk::url::kLoopLoops).request();
     }
     /**
-     * @brief Query the status and pending event count of the given loop
-     * @return Response carrying the loop status plus tag_count(n) tag samples from the queue head; returns Invalid if uninitialized
+     * @brief Query the introspection snapshot of the given loop (running state, pending count, default handler metadata)
+     * @return Response carrying the loop snapshot plus tag_count(n) tag samples from the queue head; returns Invalid if uninitialized
      */
-    // @zh: 查询指定循环状态与事件积压数
-    // @zh: return Response 携带循环状态 + 队列头 tag_count(n) 条 tag 采样；未初始化返回 Invalid
+    // @zh: 查询指定循环的内省快照（运行态、积压数、默认处理函数元信息）
+    // @zh: return Response 携带循环快照 + 队列头 tag_count(n) 条 tag 采样；未初始化返回 Invalid
     yomk::payload::Response info()
     {
         if (!detail::requireServer())
@@ -279,10 +279,10 @@ public:
         return yomk::server().url(yomk::url::kLoopEntryInfo).msg(yomk::msgs::EventLoopLocator::shared(yomk::payload::EventLoopLocator{m_name, m_tagCount})).request();
     }
     /**
-     * @brief Query the full status of all loops
+     * @brief Query the full introspection snapshot of all loops
      * @return Response; returns Invalid if uninitialized
      */
-    // @zh: 查询全部循环全量状态
+    // @zh: 查询全部循环全量内省快照
     // @zh: return Response；未初始化返回 Invalid
     yomk::payload::Response all()
     {

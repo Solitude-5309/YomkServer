@@ -53,7 +53,7 @@
  * @li yomk::log_mgr().console().loggers() / yomk::log_mgr().file().loggers():
  *     all logger names of that type (StringArray, lexicographic order)
  * @li yomk::log_mgr().console(name).info() / yomk::log_mgr().file(name).info():
- *     specified logger state (the two tables allow duplicate names, must query exactly by type)
+ *     introspection snapshot of the specified logger (the two tables allow duplicate names, must query exactly by type)
  * @li yomk::log_mgr().console().status() / yomk::log_mgr().file().status():
  *     global master switch state (6 levels + proxy, the two master switches are independent)
  * @li yomk::log_mgr().all(): all loggers with per-logger gating state (LoggerEntryInfoList)
@@ -86,7 +86,7 @@
 // @zh: yomk::log_mgr().file(name).remove()：删除日志器
 // @zh: 内省（管理域）
 // @zh: yomk::log_mgr().console().loggers() / yomk::log_mgr().file().loggers()：该类型全部日志器名（StringArray，字典序）
-// @zh: yomk::log_mgr().console(name).info() / yomk::log_mgr().file(name).info()：指定日志器状态（两表允许同名，须按类型精确单查）
+// @zh: yomk::log_mgr().console(name).info() / yomk::log_mgr().file(name).info()：指定日志器内省快照（两表允许同名，须按类型精确单查）
 // @zh: yomk::log_mgr().console().status() / yomk::log_mgr().file().status()：全局主闸状态（6 级别 + proxy，两套主闸相互独立）
 // @zh: yomk::log_mgr().all()：全部日志器及逐器门控状态（LoggerEntryInfoList）
 // @zh: 版本
@@ -502,11 +502,11 @@ public:
         return yomk::server().url(yomk::url::kLoggerLoggers).msg(yomk::msgs::String::shared("file")).request();
     }
     /**
-     * @brief Query the specified file logger state
+     * @brief Query the introspection snapshot of the specified file logger
      * @return Response; returns Invalid if uninitialized
      * @note The two tables allow duplicate names, this query looks up exactly by type (file)
      */
-    // @zh: 查询指定文件日志器状态
+    // @zh: 查询指定文件日志器的内省快照
     // @zh: return Response；未初始化返回 Invalid
     // @zh: note 两表允许同名，本查询按类型（file）精确单查
     yomk::payload::Response info()
@@ -657,11 +657,11 @@ public:
         return yomk::server().url(yomk::url::kLoggerLoggers).msg(yomk::msgs::String::shared("console")).request();
     }
     /**
-     * @brief Query the specified console logger state
+     * @brief Query the introspection snapshot of the specified console logger
      * @return Response; returns Invalid if uninitialized
      * @note The two tables allow duplicate names, this query looks up exactly by type (console)
      */
-    // @zh: 查询指定控制台日志器状态
+    // @zh: 查询指定控制台日志器的内省快照
     // @zh: return Response；未初始化返回 Invalid
     // @zh: note 两表允许同名，本查询按类型（console）精确单查
     yomk::payload::Response info()

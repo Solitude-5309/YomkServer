@@ -68,7 +68,7 @@ struct ContextEntryInfo
 {
     std::string key;                    // 键名
     std::string typeName;               // 值消息包类型名(值为空时为空串)
-    bool enableChecker = false;         // 门控是否开启
+    bool enableChecker = false;         // 该键是否已注册 checker(非组总闸态)
     std::size_t monitorCount = 0;       // monitor 总数
     std::size_t asyncMonitorCount = 0;  // 其中 async monitor 数
     std::string group = "main";         // key 所属组名

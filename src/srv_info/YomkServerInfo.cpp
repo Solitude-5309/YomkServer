@@ -102,7 +102,7 @@ yomk::payload::Response YomkServerInfo::entryInfo(YomkConstMsgPtr msg)
             {
                 return {yomk::payload::ResStatus::Failed, "function not found: " + url};
             }
-            // 命中:复用 yomk::payload::FunctionEntryInfo 与 FunctionPool /name 单查端点同族
+            // 命中:复用 yomk::payload::FunctionEntryInfo 与 FunctionPool /entry_info 单查端点同族
             yomk::payload::FunctionEntryInfo info;
             info.funcName = funcName;
             info.msgName = iter->second.msgName;

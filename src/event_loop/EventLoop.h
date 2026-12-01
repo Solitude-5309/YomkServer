@@ -27,7 +27,7 @@ public:
     int postWait(const yomk::payload::EventOpts& opts, yomk::payload::Response& outResponse,
                  std::uint64_t* outEventId = nullptr);
     void setDefaultServiceFunc(YomkServiceFunc serviceFunc, const std::string& msgName);
-    // 结构化内省快照:填充事件循环元信息(getEventLoopInfo 返回数据);tag 存原值,空串保留
+    // 结构化内省快照:填充事件循环元信息(/entry_info 返回数据);tag 存原值,空串保留
     void infoSnapshot(yomk::payload::EventLoopEntryInfo& info, size_t tagCount);
     void run();
 

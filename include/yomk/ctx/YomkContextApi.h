@@ -40,7 +40,7 @@
  *
  * @par Introspection queries
  * @li yomk::ctx().group(g).keys(): all context key names within the group, returns Response
- * @li yomk::ctx().key(n).group(g).info(): status of the specified context key, returns Response
+ * @li yomk::ctx().key(n).group(g).info(): introspection metadata of the specified context key, returns Response
  * @li yomk::ctx().groups(): list of all group names, returns Response (StringArray)
  * @li yomk::ctx().all(): introspection metadata of all groups and all their keys, returns Response (ContextGroupInfoList)
  *
@@ -73,7 +73,7 @@
 // @zh: li yomk::ctx().group(g).monitor().enable() / .monitor().disable()：变更监听开关
 // @zh: par 内省查询
 // @zh: li yomk::ctx().group(g).keys()：组内全部上下文键名，返回 Response
-// @zh: li yomk::ctx().key(n).group(g).info()：指定上下文键状态，返回 Response
+// @zh: li yomk::ctx().key(n).group(g).info()：指定上下文键的内省元信息，返回 Response
 // @zh: li yomk::ctx().groups()：全部组名清单，返回 Response（StringArray）
 // @zh: li yomk::ctx().all()：全部组及其全部键的内省元信息，返回 Response（ContextGroupInfoList）
 // @zh: par 版本
@@ -424,10 +424,10 @@ public:
         return yomk::server().url(yomk::url::kCtxKeys).msg(yomk::msgs::String::shared(std::string(m_group))).request();
     }
     /**
-     * @brief Query the status of the specified context key
+     * @brief Query the introspection metadata of the specified context key
      * @return Response; returns Invalid if uninitialized
      */
-    // @zh: 查询指定上下文键状态
+    // @zh: 查询指定上下文键的内省元信息
     // @zh: return Response；未初始化返回 Invalid
     yomk::payload::Response info()
     {
