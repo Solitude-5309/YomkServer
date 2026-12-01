@@ -9,7 +9,7 @@ S3. async 回调内重入：异步 monitor 回调（监控池线程）内同步 
 S2. 删除内置服务契约与恢复：srv_name("/YomkLogger").remove() → 服务级 Failed + 精确消息；
     server().srv(YomkLogger).create() 无参重注册（构造函数固定名 "/YomkLogger" 生效）
     → LOGGER API 恢复且全链路可用
-S1. shutdown 全链路统一收尾（压轴）：event_loop().post() 积压、to_sink 发射缓冲、
+S1. shutdown 全链路统一收尾（压轴）：event_loop().post() 积压、to_file 发射缓冲、
     异步 monitor 投递三类在途状态一次性排空——monitor 计数守恒、文件落盘
     （FileLogger __del__ write，CPython 引用计数确定性保证析构即落盘）、
     API 回归 Invalid + "YomkServer is not initialized"（门面守卫级）、二次 shutdown 幂等
@@ -127,7 +127,7 @@ def test_s3_reentry(K):
 def test_s2_restore():
     print("===== S2. 删除内置服务契约与恢复（/YomkLogger） =====")
     check(server().srv_name("/YomkLogger").remove() == 0, "删除内置 /YomkLogger 返回 0")
-    after_del = log_mgr().console().list()
+    after_del = log_mgr().console().loggers()
     check(after_del.status == ResStatus.Failed
           and after_del.msg == "service not found: /YomkLogger",
           "删除后 LOGGER API 服务级 Failed + 精确消息")
@@ -136,7 +136,7 @@ def test_s2_restore():
 
     check(server().srv(YomkLogger).create() == 0,
           "new_service 无参重注册返回 0（构造函数固定名生效）")
-    restored = log_mgr().console().list()
+    restored = log_mgr().console().loggers()
     check(restored.status == ResStatus.Succeeded and "main" in (restored.data or []),
           "重注册后 LOGGER API 恢复且含 main")
     check(log().tag("main").info("[integration]", "s2 relink marker") == ResStatus.Succeeded,
@@ -168,10 +168,10 @@ def test_s1_shutdown(N):
             post_ok = False
     check(post_ok, "100 个积压事件全部 POST Succeeded")
 
-    # 文件日志：to_sink 发射仅入缓冲，shutdown 链 FileLogger 释放 __del__ write 落盘
+    # 文件日志：to_file 发射仅入缓冲，shutdown 链 FileLogger 释放 __del__ write 落盘
     check(log_mgr().dir(tmp_dir).file("integration_file").create() == ResStatus.Succeeded,
           "file_log_create 返回 Succeeded")
-    check(log().to_sink("integration_file").info("s1_shutdown_flush_marker") == ResStatus.Succeeded,
+    check(log().to_file("integration_file").info("s1_shutdown_flush_marker") == ResStatus.Succeeded,
           "file_log_info 入缓冲返回 Succeeded（日志器名与 CREATE 一致）")
 
     # 异步 monitor 投递（shutdown 排空断言主体；S3 清场时开关已关，此处重新开启）
@@ -216,7 +216,7 @@ def test_s1_shutdown(N):
     post_log = log_mgr().all()
     check(post_log.status == ResStatus.Invalid
           and post_log.msg == "YomkServer is not initialized",
-          "shutdown 后 logger_info_all 回归 Invalid + 守卫消息")
+          "shutdown 后 entry_info_all 回归 Invalid + 守卫消息")
     post_info = srv_info().all()
     check(post_info.status == ResStatus.Invalid
           and post_info.msg == "YomkServer is not initialized",

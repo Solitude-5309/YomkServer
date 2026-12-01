@@ -23,18 +23,18 @@ from yomk.url.log import (
     LOG_CONSOLE_GLOBAL_STATE,
     LOG_CONSOLE_LOG,
     LOG_CREATE_FILE_LOGGER,
-    LOG_DELETE_LOGGER,
+    LOG_DISABLE_CONSOLE_LOG_BY_LEVEL,
+    LOG_DISABLE_FILE_LOG_BY_LEVEL,
+    LOG_ENABLE_CONSOLE_LOG_BY_LEVEL,
+    LOG_ENABLE_FILE_LOG_BY_LEVEL,
+    LOG_ENTRY_INFO,
     LOG_FILE_GLOBAL_STATE,
     LOG_FILE_LOG,
-    LOG_LOGGER,
+    LOG_FLUSH_FILE_LOGGER,
     LOG_LOGGERS,
-    LOG_OFF_CONSOLE_LOG_BY_LEVEL,
-    LOG_OFF_FILE_LOG_BY_LEVEL,
-    LOG_ON_CONSOLE_LOG_BY_LEVEL,
-    LOG_ON_FILE_LOG_BY_LEVEL,
+    LOG_REMOVE_FILE_LOGGER,
     LOG_SET_CONSOLE_PROXY,
     LOG_SET_FILE_LOG_PROXY,
-    LOG_WRITE_FILE_LOG,
 )
 
 
@@ -51,9 +51,9 @@ def _chain_log_content(loc, args):
 
 
 class SinkLogBuilder:
-    """Named file emission facet entered by log().to_sink(name).
+    """Named file emission facet entered by log().to_file(name).
 
-    具名文件发射分面：to_sink(name) 之后 tag 累积、六级方法终结。
+    具名文件发射分面：to_file(name) 之后 tag 累积、六级方法终结。
 
     Note:
         Level terminators block until the write completes and return Invalid if uninitialized.
@@ -119,7 +119,7 @@ class LogBuilder:
         self._tag = t
         return self
 
-    def to_sink(self, name):
+    def to_file(self, name):
         """Switch to the named file emission facet.
 
         切入具名文件发射分面；未知名在写入时失败，不做惰性创建。
@@ -181,11 +181,11 @@ class ConsoleMgrBuilder:
 
     def enable(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_ON_CONSOLE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
+            LOG_ENABLE_CONSOLE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
 
     def disable(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_OFF_CONSOLE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
+            LOG_DISABLE_CONSOLE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
 
     def proxy(self, fn):
         self._proxy = fn
@@ -195,7 +195,7 @@ class ConsoleMgrBuilder:
         return _facade.chain_status(_facade.api_request(
             LOG_SET_CONSOLE_PROXY, ConsoleLogProxy(self._proxy)))
 
-    def list(self):
+    def loggers(self):
         res = _facade.api_request(LOG_LOGGERS, String("console"))
         if res.status == ResStatus.Succeeded:
             r = unpack(res.data, StringArray)
@@ -204,9 +204,9 @@ class ConsoleMgrBuilder:
             res.data = r.msg.items
         return res
 
-    def get_info(self):
+    def info(self):
         return _facade.api_request(
-            LOG_LOGGER, LoggerQuery(self._name, "console"))
+            LOG_ENTRY_INFO, LoggerQuery(self._name, "console"))
 
     def status(self):
         return _facade.api_request(LOG_CONSOLE_GLOBAL_STATE, None)
@@ -236,11 +236,11 @@ class FileMgrBuilder:
 
     def enable(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_ON_FILE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
+            LOG_ENABLE_FILE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
 
     def disable(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_OFF_FILE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
+            LOG_DISABLE_FILE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
 
     def proxy(self, fn):
         self._proxy = fn
@@ -250,7 +250,7 @@ class FileMgrBuilder:
         return _facade.chain_status(_facade.api_request(
             LOG_SET_FILE_LOG_PROXY, FileLogProxy(self._proxy)))
 
-    def list(self):
+    def loggers(self):
         res = _facade.api_request(LOG_LOGGERS, String("file"))
         if res.status == ResStatus.Succeeded:
             r = unpack(res.data, StringArray)
@@ -259,9 +259,9 @@ class FileMgrBuilder:
             res.data = r.msg.items
         return res
 
-    def get_info(self):
+    def info(self):
         return _facade.api_request(
-            LOG_LOGGER, LoggerQuery(self._name, "file"))
+            LOG_ENTRY_INFO, LoggerQuery(self._name, "file"))
 
     def status(self):
         return _facade.api_request(LOG_FILE_GLOBAL_STATE, None)
@@ -272,11 +272,11 @@ class FileMgrBuilder:
 
     def flush(self):
         return _facade.chain_status(
-            _facade.api_request(LOG_WRITE_FILE_LOG, String(self._name)))
+            _facade.api_request(LOG_FLUSH_FILE_LOGGER, String(self._name)))
 
     def remove(self):
         return _facade.chain_status(
-            _facade.api_request(LOG_DELETE_LOGGER, String(self._name)))
+            _facade.api_request(LOG_REMOVE_FILE_LOGGER, String(self._name)))
 
 
 class LocBuilder:

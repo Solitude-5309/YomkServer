@@ -26,18 +26,18 @@ from yomk.url.log import (
     LOG_CONSOLE_GLOBAL_STATE_DESC,
     LOG_CONSOLE_LOG_DESC,
     LOG_CREATE_FILE_LOGGER_DESC,
-    LOG_DELETE_LOGGER_DESC,
+    LOG_REMOVE_FILE_LOGGER_DESC,
     LOG_FILE_GLOBAL_STATE_DESC,
     LOG_FILE_LOG_DESC,
-    LOG_LOGGER_DESC,
+    LOG_ENTRY_INFO_DESC,
     LOG_LOGGERS_DESC,
-    LOG_OFF_CONSOLE_LOG_BY_LEVEL_DESC,
-    LOG_OFF_FILE_LOG_BY_LEVEL_DESC,
-    LOG_ON_CONSOLE_LOG_BY_LEVEL_DESC,
-    LOG_ON_FILE_LOG_BY_LEVEL_DESC,
+    LOG_DISABLE_CONSOLE_LOG_BY_LEVEL_DESC,
+    LOG_DISABLE_FILE_LOG_BY_LEVEL_DESC,
+    LOG_ENABLE_CONSOLE_LOG_BY_LEVEL_DESC,
+    LOG_ENABLE_FILE_LOG_BY_LEVEL_DESC,
     LOG_SET_CONSOLE_PROXY_DESC,
     LOG_SET_FILE_LOG_PROXY_DESC,
-    LOG_WRITE_FILE_LOG_DESC,
+    LOG_FLUSH_FILE_LOGGER_DESC,
 )
 
 if TYPE_CHECKING:
@@ -97,30 +97,30 @@ class YomkLogger(YomkService):
                           LOG_CREATE_FILE_LOGGER_DESC)
         self.install_func("/file_log", self.file_log, Log.TYPE_NAME,
                           LOG_FILE_LOG_DESC)
-        self.install_func("/write_file_log", self.write_file_log, String.TYPE_NAME,
-                          LOG_WRITE_FILE_LOG_DESC)
-        self.install_func("/delete_logger", self.delete_logger, String.TYPE_NAME,
-                          LOG_DELETE_LOGGER_DESC)
-        self.install_func("/off_console_log_by_level",
-                          self.off_console_log_by_level, Log.TYPE_NAME,
-                          LOG_OFF_CONSOLE_LOG_BY_LEVEL_DESC)
-        self.install_func("/on_console_log_by_level",
-                          self.on_console_log_by_level, Log.TYPE_NAME,
-                          LOG_ON_CONSOLE_LOG_BY_LEVEL_DESC)
+        self.install_func("/flush_file_logger", self.flush_file_logger, String.TYPE_NAME,
+                          LOG_FLUSH_FILE_LOGGER_DESC)
+        self.install_func("/remove_file_logger", self.remove_file_logger, String.TYPE_NAME,
+                          LOG_REMOVE_FILE_LOGGER_DESC)
+        self.install_func("/disable_console_log_by_level",
+                          self.disable_console_log_by_level, Log.TYPE_NAME,
+                          LOG_DISABLE_CONSOLE_LOG_BY_LEVEL_DESC)
+        self.install_func("/enable_console_log_by_level",
+                          self.enable_console_log_by_level, Log.TYPE_NAME,
+                          LOG_ENABLE_CONSOLE_LOG_BY_LEVEL_DESC)
         # 调试内省接口，端点挂在本服务 funcMap；/loggers、/logger 均传类型参数
         self.install_func("/loggers", self.loggers, String.TYPE_NAME,
                           LOG_LOGGERS_DESC)
-        self.install_func("/logger", self.logger_info, LoggerQuery.TYPE_NAME,
-                          LOG_LOGGER_DESC)
+        self.install_func("/entry_info", self.entry_info, LoggerQuery.TYPE_NAME,
+                          LOG_ENTRY_INFO_DESC)
         self.install_func("/all", self.list_all, "", LOG_ALL_DESC)
         self.install_func("/console_global_state", self.console_global_state, "",
                           LOG_CONSOLE_GLOBAL_STATE_DESC)
-        self.install_func("/off_file_log_by_level",
-                          self.off_file_log_by_level, Log.TYPE_NAME,
-                          LOG_OFF_FILE_LOG_BY_LEVEL_DESC)
-        self.install_func("/on_file_log_by_level",
-                          self.on_file_log_by_level, Log.TYPE_NAME,
-                          LOG_ON_FILE_LOG_BY_LEVEL_DESC)
+        self.install_func("/disable_file_log_by_level",
+                          self.disable_file_log_by_level, Log.TYPE_NAME,
+                          LOG_DISABLE_FILE_LOG_BY_LEVEL_DESC)
+        self.install_func("/enable_file_log_by_level",
+                          self.enable_file_log_by_level, Log.TYPE_NAME,
+                          LOG_ENABLE_FILE_LOG_BY_LEVEL_DESC)
         self.install_func("/file_global_state", self.file_global_state, "",
                           LOG_FILE_GLOBAL_STATE_DESC)
         return 0
@@ -284,7 +284,7 @@ class YomkLogger(YomkService):
 
         return Response(ResStatus.Succeeded, "success")
 
-    def write_file_log(self, msg):
+    def flush_file_logger(self, msg):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
@@ -297,7 +297,7 @@ class YomkLogger(YomkService):
 
         return Response(ResStatus.Succeeded, "success")
 
-    def delete_logger(self, msg):
+    def remove_file_logger(self, msg):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
@@ -328,9 +328,9 @@ class YomkLogger(YomkService):
         # 不删除磁盘上的 .log 文件（清理归调用方）
         return Response(
             ResStatus.Succeeded,
-            "deleted console:" + str(deleted_console) + " file:" + str(deleted_file))
+            "removed console:" + str(deleted_console) + " file:" + str(deleted_file))
 
-    def off_console_log_by_level(self, msg):
+    def disable_console_log_by_level(self, msg):
         r = unpack(msg, Log)
         if not r:
             return Response(ResStatus.Failed, r.error)
@@ -359,7 +359,7 @@ class YomkLogger(YomkService):
 
         return Response(ResStatus.Succeeded, "success")
 
-    def on_console_log_by_level(self, msg):
+    def enable_console_log_by_level(self, msg):
         r = unpack(msg, Log)
         if not r:
             return Response(ResStatus.Failed, r.error)
@@ -414,7 +414,7 @@ class YomkLogger(YomkService):
                       ", turn " + ("on" if on else "off") + " ignored")
         return Response(ResStatus.Succeeded, "success")
 
-    def off_file_log_by_level(self, msg):
+    def disable_file_log_by_level(self, msg):
         r = unpack(msg, Log)
         if not r:
             return Response(ResStatus.Failed, r.error)
@@ -443,7 +443,7 @@ class YomkLogger(YomkService):
 
         return Response(ResStatus.Succeeded, "success")
 
-    def on_file_log_by_level(self, msg):
+    def enable_file_log_by_level(self, msg):
         r = unpack(msg, Log)
         if not r:
             return Response(ResStatus.Failed, r.error)
@@ -563,7 +563,7 @@ class YomkLogger(YomkService):
             file_logger.is_level_on(Log.eFatal),
             proxy_on)
 
-    def logger_info(self, msg):
+    def entry_info(self, msg):
         r = unpack(msg, LoggerQuery)
         if not r:
             return Response(ResStatus.Failed, r.error)
@@ -616,7 +616,7 @@ class YomkLogger(YomkService):
         with self._file_log_proxy_mutex:
             file_proxy_on = self._file_log_proxy
         # 同 loggers：按锁序嵌套双读锁取跨段快照，逐条构造 LoggerInfo
-        # （与 logger_info 命中分支同构；console 段在前、file 段在后，各段字典序）
+        # （与 entry_info 命中分支同构；console 段在前、file 段在后，各段字典序）
         with self._console_loggers_mutex.gen_rlock():
             with self._file_loggers_mutex.gen_rlock():
                 loggers = [

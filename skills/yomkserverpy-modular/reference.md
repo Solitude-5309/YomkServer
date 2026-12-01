@@ -194,7 +194,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 |---|---|
 | `log().info(*args)` | 主控制台输出，tag 缺省 `"main"`；**tag 即控制台日志器名，首次使用惰性创建** |
 | `log().tag(t).info(*args)` | 指定 tag |
-| `log().to_sink(name).info(*args)` | 写具名文件日志器（`.tag(t)` 可叠加）；未知名 `Failed`、**不惰性创建**——须先 `log_mgr().dir(d).file(name).create()` |
+| `log().to_file(name).info(*args)` | 写具名文件日志器（`.tag(t)` 可叠加）；未知名 `Failed`、**不惰性创建**——须先 `log_mgr().dir(d).file(name).create()` |
 
 发射链同步阻塞：内部经 `/YomkLogger` 以请求域投递至 Logger 内置服务，返回态表示该条已被受理（门控/代理在受理内生效）。输出行格式 `[YYYY-MM-DD HH:MM:SS.mmm] [级别] [tag] [位置] 内容`（级别标签定宽 5，如 `[INFO ]`；位置前缀默认仅行号）。
 
@@ -208,9 +208,9 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `log_mgr().location().show_file(b).show_line(b).show_func(b)` | `.apply()` 恒 `Succeeded`；位置前缀三开关（进程级、默认关/开/关 = 仅行号），前缀按 `[file:line:func]` 以 `:` 拼接、关断段整体省略 |
 | `log_mgr().dir(d).file(name)` | `.create()` → `ResStatus`（落盘 `d/name.log`）；`.dir()` 须先于 `.file()` 累积；空名/空目录 `Invalid`，同名重复创建 `Failed` |
 | `log_mgr().file(name)` | `.flush()` 缓冲落盘（未知名 `Failed`）；`.remove()` 删除日志器：同名 console+file **两表一并清除**（两表皆未命中 `Failed`），释放时未落盘缓冲自动落盘，**不删除磁盘 `.log` 文件** |
-| `log_mgr().console()/file()` | `.list()` 该类型日志器名（字典序）/ `.console(name).get_info()` / `.file(name).get_info()` 单器 `LoggerInfo` / `.console().status()` / `.file().status()` 全局主闸 `LoggerState`；`log_mgr().all()` 全部日志器（每条内嵌 `LoggerState` 门控层真值，**仅 `log_mgr()` 直调可达**），均 → `Response` |
+| `log_mgr().console()/file()` | `.loggers()` 该类型日志器名（字典序）/ `.console(name).info()` / `.file(name).info()` 单器 `LoggerInfo` / `.console().status()` / `.file().status()` 全局主闸 `LoggerState`；`log_mgr().all()` 全部日志器（每条内嵌 `LoggerState` 门控层真值，**仅 `log_mgr()` 直调可达**），均 → `Response` |
 
-内省归因：`get_info`/`all()` 报**逐器门控层**真值（未具名门控恒全 on）；条目 on 但无输出时查 `status()` 确认对应侧**全局主闸**——两层独立、可唯一归因。空名 console 具名门控回退缺省名（诊断 `"console logger name is empty, use main"`）。未知级别数值降级 Info 输出。
+内省归因：`info`/`all()` 报**逐器门控层**真值（未具名门控恒全 on）；条目 on 但无输出时查 `status()` 确认对应侧**全局主闸**——两层独立、可唯一归因。空名 console 具名门控回退缺省名（诊断 `"console logger name is empty, use main"`）。未知级别数值降级 Info 输出。
 
 ### ctx() 域——创建 / 读写 / 回调 / 组开关 / 内省
 

@@ -9,7 +9,7 @@ TestYomkLoggerLoc.py —— 日志位置前缀（source location）链式测试
    tag 变体全 Succeeded，行号与发射行严格一致（inspect.currentframe 取
    调用行）；双链一致性（缺省链 vs tag("main") 链归一化后逐字节相等）；
    零 body（仅前缀成行）与多参折叠（"i= 42 j= 3.5 end"）精确断言
-2. S2 文件落盘读回：log_mgr().dir().file().create() → to_sink 六级 + tag 变体
+2. S2 文件落盘读回：log_mgr().dir().file().create() → to_file 六级 + tag 变体
    发射 Succeeded → flush() → 读 <dir>/lgL_s2.log 断言各级别行（[N] 前缀在内容
    头部）→ remove()（不删磁盘 .log，随临时目录清理）
 3. S3 位置开关 8 组合矩阵：逐组 location().show_file/l/func().apply()，
@@ -151,14 +151,14 @@ def main():
     check(ret == Succeeded, f"S2: file create Succeeded（实际 {ret}）")
     sink_ok = True
     for meth in ("trace", "debug", "info", "warn", "error", "fatal"):
-        buf = io.StringIO()  # to_sink 不经控制台，仅消费状态
+        buf = io.StringIO()  # to_file 不经控制台，仅消费状态
         with contextlib.redirect_stdout(buf):
-            r = getattr(log().to_sink("lgL_s2"), meth)(f"lgL_s2_{meth}")
+            r = getattr(log().to_file("lgL_s2"), meth)(f"lgL_s2_{meth}")
         if r != Succeeded:
             sink_ok = False
-    ret_sink_tag = log().to_sink("lgL_s2").tag("lgL_s2_tag").info("lgL_s2_tagged")
-    check(sink_ok, "S2: to_sink 六级发射全 Succeeded")
-    check(ret_sink_tag == Succeeded, "S2: to_sink tag 变体 Succeeded")
+    ret_sink_tag = log().to_file("lgL_s2").tag("lgL_s2_tag").info("lgL_s2_tagged")
+    check(sink_ok, "S2: to_file 六级发射全 Succeeded")
+    check(ret_sink_tag == Succeeded, "S2: to_file tag 变体 Succeeded")
 
     ret = log_mgr().file("lgL_s2").flush()
     log_path = os.path.join(tmp_dir, "lgL_s2.log")

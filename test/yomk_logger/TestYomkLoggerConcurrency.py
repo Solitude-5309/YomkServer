@@ -29,11 +29,11 @@ SET v1/v2，v1+v2 == log 总数守恒）；S4 并发 file logger 创建 x 写入
   8x200 / 8x50 / 6+2+50 / 8x250+2 / 4x10 / 2x100 / 2x200 / 2x200
 - proxy v1/v2 为闭包函数对（恒返回 True 穿透态，不影响后续 Section），
   list.append 命中计数；SET 交替 50 轮写侧与 caller 读侧并发交错
-- 发射链统一形态（log() 与 log().to_sink() 的 tag 变体）：[行号] 注入在内容头部、marker 仍位于
+- 发射链统一形态（log() 与 log().to_file() 的 tag 变体）：[行号] 注入在内容头部、marker 仍位于
   行尾，行尾 marker 守恒判定不受影响
 
 设计边界（契约内使用，非缺陷）：
-- 全程不调 /delete_logger（删除语义由 Lifecycle S8 覆盖）；proxy 安装后不卸载且
+- 全程不调 /remove_file_logger（删除语义由 Lifecycle S8 覆盖）；proxy 安装后不卸载且
   v1/v2 恒穿透，不影响 S4/S5 输出与落盘断言；ALL 状态段级别开关组合无原子保证，
   S5 仅断言状态段五开关与收尾字段
 """
@@ -215,7 +215,7 @@ def main():
           f"S1: 完整行数 == {k_total}（实际 {intact_lines}）")
 
     # 同一 tag 仅一个 logger 实例（并发命中路径不重复创建）
-    loggers_lines = unpack_lines(log_mgr().console().list())
+    loggers_lines = unpack_lines(log_mgr().console().loggers())
     check(count_lines_containing(loggers_lines, k_tag) == 1,
           f"S1: LOGGERS(console) 中 {k_tag} 恰 1 行（无重复实例）")
 
@@ -249,7 +249,7 @@ def main():
     check(len(s2a_ok_count) == k_total,
           f"S2a: 争用创建全部 Succeeded == {k_total}（实际 {len(s2a_ok_count)}）")
 
-    loggers_lines = unpack_lines(log_mgr().console().list())
+    loggers_lines = unpack_lines(log_mgr().console().loggers())
     check(count_lines_containing(loggers_lines, k_race_tag) == 1,
           f"S2a: LOGGERS(console) 中 {k_race_tag} 恰 1 行——双检锁下并发 miss 仅创建一个实例")
 
@@ -259,7 +259,7 @@ def main():
     check(count_bad_occurrence(race_markers) == 0,
           "S2a: 全部 marker 恰出现 1 次（不丢不重）")
 
-    race_info = log_mgr().console(k_race_tag).get_info()
+    race_info = log_mgr().console(k_race_tag).info()
     check(race_info.status == ResStatus.Succeeded and race_info.data is not None
           and race_info.data.type == "console",
           f"S2a: LOGGER({k_race_tag}) 命中 console 类型")
@@ -269,8 +269,8 @@ def main():
     k_spread_per_thread = 50
     k_spread_total = k_spread_threads * k_spread_per_thread
     s2b_ok_count = []
-    console_before = len(unpack_lines(log_mgr().console().list()))
-    file_before = len(unpack_lines(log_mgr().file().list()))
+    console_before = len(unpack_lines(log_mgr().console().loggers()))
+    file_before = len(unpack_lines(log_mgr().file().loggers()))
 
     with contextlib.redirect_stdout(io.StringIO()):
         gate = StartGate()
@@ -293,8 +293,8 @@ def main():
     check(len(s2b_ok_count) == k_spread_total,
           f"S2b: 分散创建全部 Succeeded == {k_spread_total}（实际 {len(s2b_ok_count)}）")
 
-    console_after = len(unpack_lines(log_mgr().console().list()))
-    file_after = len(unpack_lines(log_mgr().file().list()))
+    console_after = len(unpack_lines(log_mgr().console().loggers()))
+    file_after = len(unpack_lines(log_mgr().file().loggers()))
     check(console_after - console_before == k_spread_threads,
           f"S2b: console logger 新增恰 {k_spread_threads} 个（实际新增 {console_after - console_before}）")
     check(file_after == file_before, "S2b: file logger 数量未受影响")
@@ -302,7 +302,7 @@ def main():
     all_spread_hit = True
     for t in range(k_spread_threads):
         tag = "lg3_s2_t" + str(t)
-        info = log_mgr().console(tag).get_info()
+        info = log_mgr().console(tag).info()
         if info.status != ResStatus.Succeeded or info.data is None or info.data.type != "console":
             all_spread_hit = False
     check(all_spread_hit, "S2b: 8 个唯一 tag 的 LOGGER 内省全部命中 console 类型")
@@ -414,8 +414,8 @@ def main():
     s4a_create_ok = []
     s4a_create_no = []
     console_before_a = len(unpack_lines(
-        log_mgr().console().list()))
-    file_before_a = len(unpack_lines(log_mgr().file().list()))
+        log_mgr().console().loggers()))
+    file_before_a = len(unpack_lines(log_mgr().file().loggers()))
 
     gate = StartGate()
     workers = []
@@ -446,8 +446,8 @@ def main():
     check(os.path.isfile(os.path.join(same_dir, k_same_name + ".log")),
           "S4a: 胜出者日志文件已落盘")
 
-    console_after_a = len(unpack_lines(log_mgr().console().list()))
-    file_after_a = len(unpack_lines(log_mgr().file().list()))
+    console_after_a = len(unpack_lines(log_mgr().console().loggers()))
+    file_after_a = len(unpack_lines(log_mgr().file().loggers()))
     check(file_after_a - file_before_a == 1,
           f"S4a: file logger 仅新增 1 个（无重复注册，实际新增 {file_after_a - file_before_a}）")
     check(console_after_a == console_before_a, "S4a: console logger 数量未受影响")
@@ -476,8 +476,8 @@ def main():
     check(len(s4b_create_ok) == k_threads,
           f"S4b: 8 线程异名并发创建全部 Succeeded（实际 {len(s4b_create_ok)}）")
 
-    console_after_b = len(unpack_lines(log_mgr().console().list()))
-    file_after_b = len(unpack_lines(log_mgr().file().list()))
+    console_after_b = len(unpack_lines(log_mgr().console().loggers()))
+    file_after_b = len(unpack_lines(log_mgr().file().loggers()))
     check(file_after_b - file_after_a == k_threads,
           f"S4b: file logger 新增恰 {k_threads} 个（实际新增 {file_after_b - file_after_a}）")
 
@@ -501,7 +501,7 @@ def main():
         def log_worker(t=t):
             gate.wait()
             for i in range(k_logs_per_thread):
-                resp = log().to_sink(k_sink_name).tag("lg3s4c").info("lg3s4c_t" + str(t) + "_i" + str(i))
+                resp = log().to_file(k_sink_name).tag("lg3s4c").info("lg3s4c_t" + str(t) + "_i" + str(i))
                 if not is_legal_status(resp):
                     bad_status.append(1)
                 if resp == ResStatus.Succeeded:
@@ -564,7 +564,7 @@ def main():
     check(log_mgr().dir(multi_dir).file(k_multi_name).create() == ResStatus.Succeeded,
           "S4d: 创建 multi file logger 成功")
     for i in range(k_multi_lines):
-        log().to_sink(k_multi_name).tag("lg3s4d").info("lg3s4d_i" + str(i))
+        log().to_file(k_multi_name).tag("lg3s4d").info("lg3s4d_i" + str(i))
 
     gate = StartGate()
     workers = []
@@ -631,12 +631,12 @@ def main():
 
     def file_level(level, name, msg):
         if level == 0:
-            return log().to_sink(name).tag("lg3s5").debug(msg)
+            return log().to_file(name).tag("lg3s5").debug(msg)
         if level == 1:
-            return log().to_sink(name).tag("lg3s5").info(msg)
+            return log().to_file(name).tag("lg3s5").info(msg)
         if level == 2:
-            return log().to_sink(name).tag("lg3s5").warn(msg)
-        return log().to_sink(name).tag("lg3s5").error(msg)
+            return log().to_file(name).tag("lg3s5").warn(msg)
+        return log().to_file(name).tag("lg3s5").error(msg)
 
     def switch_level(level, enable):
         levels = (Log.eDebug, Log.eInfo, Log.eWarn, Log.eError)
@@ -652,8 +652,8 @@ def main():
           "S5: 预热 file sink logger 成功")
 
     # 起点计数快照
-    base_c = len(unpack_lines(log_mgr().console().list()))
-    base_f = len(unpack_lines(log_mgr().file().list()))
+    base_c = len(unpack_lines(log_mgr().console().loggers()))
+    base_f = len(unpack_lines(log_mgr().file().loggers()))
     check(base_c > 0 and base_f > 0,
           f"S5: 基线非空（console {base_c} / file {base_f}）")
 
@@ -701,9 +701,9 @@ def main():
                 while not s5_stop.is_set():
                     # 按类型端点分表采样：两次独立调用非原子，撕裂判别移交 ALL 端点
                     snap_console = len(unpack_lines(
-                        log_mgr().console().list()))
+                        log_mgr().console().loggers()))
                     snap_file = len(unpack_lines(
-                        log_mgr().file().list()))
+                        log_mgr().file().loggers()))
 
                     all_resp = log_mgr().all()
                     if not is_legal_status(all_resp):
@@ -815,8 +815,8 @@ def main():
 
     # ---- 快照判别式：ALL 快照验证 C >= F（嵌套双锁原子快照）；
     # LOGGERS 按类型端点分表快照验证计数合法性（非负且不超最终值）----
-    final_c = len(unpack_lines(log_mgr().console().list()))
-    final_f = len(unpack_lines(log_mgr().file().list()))
+    final_c = len(unpack_lines(log_mgr().console().loggers()))
+    final_f = len(unpack_lines(log_mgr().file().loggers()))
     final_total = final_c + final_f
 
     loggers_violations = 0  # LOGGERS 分表快照违例（delta 负值或超出最终对应值）

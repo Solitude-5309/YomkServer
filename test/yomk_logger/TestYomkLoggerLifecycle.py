@@ -9,7 +9,7 @@ S1 控制台日志基础态（四级别 + 开关翻转）；S2 自定义 tag 自
 穿透/卸载恢复/重装复位）；S4 文件日志闭环（create/缓冲/落盘/重复/未创建/
 空名空 dir 校验/失败不注册幽灵）；S5 内省三端点（行格式/字典序/开关联动逐字段）；
 S6 边界值（整数边界/浮点特殊值/1MB 内容/非法级别 file_log+off/on 无副作用）；S7 异常
-路径（空包/错类型包/空 logger 名回退/未知端点）；S8 /delete_logger 全语义（8.1-8.7）；
+路径（空包/错类型包/空 logger 名回退/未知端点）；S8 /remove_file_logger 全语义（8.1-8.7）；
 S9 服务级具名开关与全局态端点（两级主闸并联：具名 OFF/ON 逐器隔离与恢复、未知名
 Failed 不惰性创建、主闸×逐器两层归因、条目逐器真值与两层正交、全局主闸初态与
 无参翻转联动）；S10 文件日志两级开关与全局态端点（与控制台同构、落盘实证：
@@ -24,9 +24,9 @@ Failed 不惰性创建、主闸×逐器两层归因、条目逐器真值与两�
 - 内省数据解包后 LOGGERS 端点 data 为 list[str]，ALL 端点 data 为 list[LoggerInfo] 清单（每条内嵌 logger_state 状态段）
 - 浮点格式化对齐 C++ %g（6 位有效数字）：-0.0 → "-0"、nan/inf →
   "nan"/"inf"，断言 "d= -0" 以子串命中
-- S8.4 析构落盘确定性：服务层 delete_logger
+- S8.4 析构落盘确定性：服务层 remove_file_logger
   锁外显式释放最后引用，返回前 __del__ 已落盘（服务层显式释放最后引用保证）
-- file 日志便捷口径：log().to_sink(file).tag("main").info(*args) 为固定缺省 tag
+- file 日志便捷口径：log().to_file(file).tag("main").info(*args) 为固定缺省 tag
   形态；tag 换任意值即自定义形态（SinkLogBuilder.tag + 六级发射）
 
 风格：纯 main() + 失败计数，返回非 0 表示存在失败用例（零第三方依赖）
@@ -257,13 +257,13 @@ def main():
           "CREATE 后 <dir>/<name>.log 空文件已建")
 
     # 四级别入缓冲：write 前文件仍空（缓冲语义）
-    check(log().to_sink("lg1_file_logger").tag("main").info("lg1_s4_info_marker ", 7)
+    check(log().to_file("lg1_file_logger").tag("main").info("lg1_s4_info_marker ", 7)
           == ResStatus.Succeeded, "FILE_INFO 返回 Succeeded")
-    check(log().to_sink("lg1_file_logger").tag("main").warn("lg1_s4_warn_marker")
+    check(log().to_file("lg1_file_logger").tag("main").warn("lg1_s4_warn_marker")
           == ResStatus.Succeeded, "FILE_WARN 返回 Succeeded")
-    check(log().to_sink("lg1_file_logger").tag("main").error("lg1_s4_error_marker")
+    check(log().to_file("lg1_file_logger").tag("main").error("lg1_s4_error_marker")
           == ResStatus.Succeeded, "FILE_ERROR 返回 Succeeded")
-    check(log().to_sink("lg1_file_logger").tag("main").debug("lg1_s4_debug_marker")
+    check(log().to_file("lg1_file_logger").tag("main").debug("lg1_s4_debug_marker")
           == ResStatus.Succeeded, "FILE_DEBUG 返回 Succeeded")
     check(os.path.getsize(log_file) == 0, "WRITE 前文件仍为空（缓冲语义）")
 
@@ -276,7 +276,7 @@ def main():
           "lg1_s4_info_marker  7" in content,
           "Info 行格式（时间戳+[INFO ]+[main]+[行号] 内容）——FILE_INFO 默认内容 tag 为 "
           "main，行号独立成段，logger 名仅作路由 key")
-    check(log().to_sink("lg1_file_logger").tag("lg1CustomTag").info("lg1_s4_customtag_marker")
+    check(log().to_file("lg1_file_logger").tag("lg1CustomTag").info("lg1_s4_customtag_marker")
           == ResStatus.Succeeded, "FILE_INFO_TAG 自定义 tag 返回 Succeeded")
     check(log_mgr().file("lg1_file_logger").flush() == ResStatus.Succeeded,
           "自定义 tag 内容 WRITE Succeeded")
@@ -303,7 +303,7 @@ def main():
           "重复创建契约消息（携带具体名）")
 
     # 未创建 logger：FILE_LOG / FILE_LOG_WRITE 均 Failed
-    no_logger = log().to_sink("lg1_never_created").tag("main").info("x")
+    no_logger = log().to_file("lg1_never_created").tag("main").info("x")
     check(no_logger == ResStatus.Failed, "FILE_LOG 未创建 logger 返回 Failed")
     check(raw_logger("/YomkLogger/file_log",
                      Log(Log.eInfo, "x", "lg1_never_created", "main")).msg
@@ -311,7 +311,7 @@ def main():
           "FILE_LOG not-found 契约消息（携带具体名）")
     no_write = log_mgr().file("lg1_never_created").flush()
     check(no_write == ResStatus.Failed, "FILE_LOG_WRITE 未创建 logger 返回 Failed")
-    check(raw_logger("/YomkLogger/write_file_log", String("lg1_never_created")).msg
+    check(raw_logger("/YomkLogger/flush_file_logger", String("lg1_never_created")).msg
           == "file logger 'lg1_never_created' not found",
           "FILE_LOG_WRITE not-found 契约消息（携带具体名）")
 
@@ -337,7 +337,7 @@ def main():
                          LogFile("lg1_bad_dir_logger", "/proc/lg1_impossible/sub")).msg
           == "init file logger 'lg1_bad_dir_logger' failed",
           "不可创建 dir 返回 Failed + init file logger failed（异常不穿透，消息携带具体名）")
-    ghost_info = log_mgr().file("lg1_bad_dir_logger").get_info()
+    ghost_info = log_mgr().file("lg1_bad_dir_logger").info()
     check(ghost_info.status == ResStatus.Failed
           and ghost_info.msg == "file logger 'lg1_bad_dir_logger' not found",
           "init 失败的 logger 未注册（无幽灵 key，内省 not found）")
@@ -349,19 +349,19 @@ def main():
           "init 失败后同名换有效 dir 重试成功（名字未被幽灵占用）")
 
     # ============ Section 5: 内省三端点 ============
-    console_resp = log_mgr().console().list()
+    console_resp = log_mgr().console().loggers()
     check(console_resp.status == ResStatus.Succeeded,
           "LOGGER_INFO_LOGGERS(console) 返回 Succeeded")
     check("main" in console_resp.data,
           "LOGGERS(console) 含 main 纯名行")
     check(any(l.startswith("lg1_tag_logger") for l in console_resp.data),
           "LOGGERS(console) 含 S2 自建 tag logger 纯名行")
-    file_resp = log_mgr().file().list()
+    file_resp = log_mgr().file().loggers()
     check(file_resp.status == ResStatus.Succeeded
           and "lg1_file_logger" in file_resp.data,
           "LOGGERS(file) 含 lg1_file_logger 纯名行（dir 经 LOGGER_INFO_LOGGER 查询断言覆盖）")
 
-    console_info = log_mgr().console("main").get_info()
+    console_info = log_mgr().console("main").info()
     check(console_info.status == ResStatus.Succeeded and console_info.msg == "ok",
           "LOGGER(main) 命中 msg 恒为 ok")
     check(isinstance(console_info.data, LoggerInfo),
@@ -372,7 +372,7 @@ def main():
           "LOGGER(main) 字段 logger_name/type 一致")
     check(console_info.data is not None and console_info.data.dir == "",
           "console 命中 dir 为空")
-    file_info = log_mgr().file("lg1_file_logger").get_info()
+    file_info = log_mgr().file("lg1_file_logger").info()
     check(file_info.status == ResStatus.Succeeded and file_info.msg == "ok",
           "LOGGER(lg1_file_logger) 命中 msg 恒为 ok")
     check(file_info.data is not None
@@ -381,7 +381,7 @@ def main():
           "LOGGER(lg1_file_logger) 字段 logger_name/type 一致")
     check(file_info.data is not None and file_info.data.dir == log_dir,
           "file 命中 dir 为创建目录")
-    no_info = log_mgr().console("lg1_never_registered").get_info()
+    no_info = log_mgr().console("lg1_never_registered").info()
     check(no_info.status == ResStatus.Failed
           and no_info.msg == "console logger 'lg1_never_registered' not found",
           "LOGGER 未注册名返回 Failed + not-found 契约消息（携带具体名）")
@@ -424,7 +424,7 @@ def main():
     os.makedirs(big_dir, exist_ok=True)
     check(log_mgr().dir(big_dir).file("lg1_big_logger").create() == ResStatus.Succeeded,
           "超大内容用 file logger 创建 Succeeded")
-    check(log().to_sink("lg1_big_logger").tag("main").info(big) == ResStatus.Succeeded,
+    check(log().to_file("lg1_big_logger").tag("main").info(big) == ResStatus.Succeeded,
           "1MB 超大内容文件日志返回 Succeeded")
     check(log_mgr().file("lg1_big_logger").flush() == ResStatus.Succeeded,
           "超大内容 WRITE 返回 Succeeded")
@@ -450,12 +450,12 @@ def main():
 
     # off/on 非法级别：default 仅记录错误，无副作用仍 Succeeded，开关状态不变
     r_off, out_off = capture(lambda: raw_logger(
-        "/YomkLogger/off_console_log_by_level", Log(99, "", "")))
+        "/YomkLogger/disable_console_log_by_level", Log(99, "", "")))
     check(r_off.status == ResStatus.Succeeded
           and "unknown log level 99, turn off ignored" in out_off,
           "off 非法级别 Succeeded + 错误提示")
     r_on, out_on = capture(lambda: raw_logger(
-        "/YomkLogger/on_console_log_by_level", Log(99, "", "")))
+        "/YomkLogger/enable_console_log_by_level", Log(99, "", "")))
     check(r_on.status == ResStatus.Succeeded
           and "unknown log level 99, turn on ignored" in out_on,
           "on 非法级别 Succeeded + 错误提示")
@@ -473,11 +473,11 @@ def main():
           "console_log 错类型包 got 侧为全限定 TYPE_NAME")
     check(server_api().url("/YomkLogger/file_log").request().status == ResStatus.Failed,
           "file_log 空包返回 Failed")
-    check(server_api().url("/YomkLogger/write_file_log").request().status == ResStatus.Failed,
-          "write_file_log 空包返回 Failed")
+    check(server_api().url("/YomkLogger/flush_file_logger").request().status == ResStatus.Failed,
+          "flush_file_logger 空包返回 Failed")
     check(server_api().url("/YomkLogger/create_file_logger").request().status == ResStatus.Failed,
           "create_file_logger 空包返回 Failed")
-    check(server_api().url("/YomkLogger/logger").request().status == ResStatus.Failed,
+    check(server_api().url("/YomkLogger/entry_info").request().status == ResStatus.Failed,
           "logger 空包返回 Failed")
     # console_log 空 logger 名 -> 回退 main 分支（raw 注入才可触达）
     r, out = capture(lambda: raw_logger(
@@ -499,7 +499,7 @@ def main():
     check(r.status == ResStatus.Failed and r.msg == "file logger name is empty",
           "file_log 空 logger 名返回 Failed + 契约消息")
     # LOGGER_INFO_LOGGER 空名 -> Failed（空名注册被拒后无幽灵 key）
-    empty_name_info = log_mgr().console("").get_info()
+    empty_name_info = log_mgr().console("").info()
     check(empty_name_info.status == ResStatus.Failed
           and empty_name_info.msg == "console logger '' not found",
           "LOGGER 空名返回 Failed + not-found 契约消息")
@@ -509,14 +509,14 @@ def main():
     check(unknown.msg == "function not found: /no_such_func",
           "未知端点契约消息（路由剥离服务前缀）")
 
-    # ============ Section 8: logger 删除接口（/delete_logger 全语义） ============
+    # ============ Section 8: logger 删除接口（/remove_file_logger 全语义） ============
     # 8.1 空名 -> Invalid（与 createFileLogger 的空名惯例同口径）
-    r, out = capture(lambda: raw_logger("/YomkLogger/delete_logger", String("")))
+    r, out = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String("")))
     check(r.status == ResStatus.Invalid and r.msg == "logger name is empty",
           "S8: 删除空名返回 Invalid + 契约消息")
 
     # 8.2 两表均未命中 -> Failed + not-found 契约消息
-    r, out = capture(lambda: raw_logger("/YomkLogger/delete_logger", String("lg1_s8_never_created")))
+    r, out = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String("lg1_s8_never_created")))
     check(r.status == ResStatus.Failed
           and r.msg == "logger 'lg1_s8_never_created' not found",
           "S8: 删除未注册 logger 返回 Failed + not-found 契约消息（携带具体名）")
@@ -525,17 +525,17 @@ def main():
     name = "lg1_s8_console_only"
     r, _ = capture(lambda: log().tag(name).info("lg1_s8_console_marker"))
     check(r == ResStatus.Succeeded, "S8: console-only 预热创建 Succeeded")
-    check(log_mgr().console(name).get_info().status ==
+    check(log_mgr().console(name).info().status ==
           ResStatus.Succeeded, "S8: 创建后单查命中 Succeeded")
-    r, _ = capture(lambda: raw_logger("/YomkLogger/delete_logger", String(name)))
-    check(r.status == ResStatus.Succeeded and r.msg == "deleted console:1 file:0",
+    r, _ = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String(name)))
+    check(r.status == ResStatus.Succeeded and r.msg == "removed console:1 file:0",
           f"S8: console-only 删除 Succeeded + msg 计数: {r.msg}")
-    check(log_mgr().console(name).get_info().status ==
+    check(log_mgr().console(name).info().status ==
           ResStatus.Failed, "S8: console 删除后单查 Failed")
     # 惰性重建：同名再写一条 -> consoleLog 双检锁重建路径
     r, _ = capture(lambda: log().tag(name).info("lg1_s8_rebuild_marker"))
     check(r == ResStatus.Succeeded, "S8: 删除后同名再写 Succeeded（惰性重建）")
-    check(log_mgr().console(name).get_info().status == ResStatus.Succeeded,
+    check(log_mgr().console(name).info().status == ResStatus.Succeeded,
           "S8: 惰性重建后单查恢复 Succeeded")
     check(log_mgr().file(name).remove() ==
           ResStatus.Succeeded, "S8: 清理重建 logger Succeeded")
@@ -546,15 +546,15 @@ def main():
     name = "lg1_s8_file_only"
     check(log_mgr().dir(dir84).file(name).create() ==
           ResStatus.Succeeded, "S8: file logger 创建 Succeeded")
-    check(log().to_sink(name).tag("s8Tag").info("lg1_s8_file_marker_1") == ResStatus.Succeeded,
+    check(log().to_file(name).tag("s8Tag").info("lg1_s8_file_marker_1") == ResStatus.Succeeded,
           "S8: file 写入第 1 行 Succeeded")
-    check(log().to_sink(name).tag("s8Tag").info("lg1_s8_file_marker_2") == ResStatus.Succeeded,
+    check(log().to_file(name).tag("s8Tag").info("lg1_s8_file_marker_2") == ResStatus.Succeeded,
           "S8: file 写入第 2 行 Succeeded")
     # 前置对照：未 flush 前 init 建的空文件仍为空
     content_before = read_file(os.path.join(dir84, name + ".log"))
     check(content_before == "", "S8: 删除前未 flush，文件仍为空")
-    r, _ = capture(lambda: raw_logger("/YomkLogger/delete_logger", String(name)))
-    check(r.status == ResStatus.Succeeded and r.msg == "deleted console:0 file:1",
+    r, _ = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String(name)))
+    check(r.status == ResStatus.Succeeded and r.msg == "removed console:0 file:1",
           f"S8: file-only 删除 Succeeded + msg 计数: {r.msg}")
     content = read_file(os.path.join(dir84, name + ".log"))
     check(count_lines(content) == 2, "S8: 删除触发析构自动落盘恰 2 行")
@@ -571,13 +571,13 @@ def main():
     check(r == ResStatus.Succeeded, "S8: 双表用例 console 侧创建 Succeeded")
     check(log_mgr().dir(dir85).file(name).create() ==
           ResStatus.Succeeded, "S8: 双表用例 file 侧创建 Succeeded")
-    r, _ = capture(lambda: raw_logger("/YomkLogger/delete_logger", String(name)))
-    check(r.status == ResStatus.Succeeded and r.msg == "deleted console:1 file:1",
+    r, _ = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String(name)))
+    check(r.status == ResStatus.Succeeded and r.msg == "removed console:1 file:1",
           f"S8: 同名双表一次删除 Succeeded + msg 计数: {r.msg}")
-    check(log_mgr().console(name).get_info().status == ResStatus.Failed and
-          log_mgr().file(name).get_info().status == ResStatus.Failed,
+    check(log_mgr().console(name).info().status == ResStatus.Failed and
+          log_mgr().file(name).info().status == ResStatus.Failed,
           "S8: 双表删除后按类型单查均 Failed（两表均已清理）")
-    r, out2 = capture(lambda: raw_logger("/YomkLogger/delete_logger", String(name)))
+    r, out2 = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String(name)))
     check(r.status == ResStatus.Failed
           and r.msg == "logger 'lg1_s8_both_tables' not found",
           "S8: 重复删除返回 Failed（幂等）+ not-found 契约消息（携带具体名）")
@@ -589,8 +589,8 @@ def main():
 
     def lg_total():
         # 内省总行数 = console + file 两类型端点之和（按类型纯名清单）
-        return (len(log_mgr().console().list().data) +
-                len(log_mgr().file().list().data))
+        return (len(log_mgr().console().loggers().data) +
+                len(log_mgr().file().loggers().data))
 
     before = lg_total()
     r, _ = capture(lambda: log().tag(name).info("lg1_s8_count_marker"))
@@ -612,12 +612,12 @@ def main():
     # main 无特殊保护：可删；重建须走"空 logger 名回退"路径
     check(log_mgr().file("main").remove() == ResStatus.Succeeded,
           "S8: main 可删除 Succeeded（无特殊保护）")
-    check(log_mgr().console("main").get_info().status == ResStatus.Failed,
+    check(log_mgr().console("main").info().status == ResStatus.Failed,
           "S8: main 删除后单查 Failed")
     r, rebuild_out = capture(lambda: raw_logger(
         "/YomkLogger/console_log", Log(Log.eInfo, "lg1_s8_mainlogger_rebuild_marker", "")))
     check(r.status == ResStatus.Succeeded, "S8: main 删除后空名回退写入 Succeeded")
-    check(log_mgr().console("main").get_info().status == ResStatus.Succeeded,
+    check(log_mgr().console("main").info().status == ResStatus.Succeeded,
           "S8: main 惰性重建后单查恢复 Succeeded")
     check("[main] lg1_s8_mainlogger_rebuild_marker" in rebuild_out,
           "S8: 重建对象名确为 main（输出行 [main]）")
@@ -625,14 +625,14 @@ def main():
           "S8: main 删除+重建后行数回到基线（无泄漏无重复）")
 
     # 8.7 异常路径：空包 / 错类型包（YomkUnPackPkgResponse 契约分支）
-    r_null = server_api().url("/YomkLogger/delete_logger").request()
+    r_null = server_api().url("/YomkLogger/remove_file_logger").request()
     check(r_null.status == ResStatus.Failed and r_null.msg == "msg is not yomk.msgs.String, got 'null'",
-          "S8: delete_logger 空包返回 Failed + 契约消息")
+          "S8: remove_file_logger 空包返回 Failed + 契约消息")
     r_wrong = raw_logger(
-        "/YomkLogger/delete_logger", Log(Log.eInfo, "x", "y"))
+        "/YomkLogger/remove_file_logger", Log(Log.eInfo, "x", "y"))
     check(r_wrong.status == ResStatus.Failed
           and r_wrong.msg == "msg is not yomk.msgs.String, got 'yomk.msgs.log.Log'",
-          "S8: delete_logger 错类型包（Log）返回 Failed + 契约消息（got 报 Log 的 TYPE_NAME）")
+          "S8: remove_file_logger 错类型包（Log）返回 Failed + 契约消息（got 报 Log 的 TYPE_NAME）")
 
     # ============ Section 9: 服务级具名开关与全局态端点（两级主闸并联） ============
     tag_a = "lg1_s9_tagA"
@@ -667,14 +667,14 @@ def main():
     # 9.3 具名未知名 Failed（不惰性创建）
     off_no = log_mgr().console("lg1_s9_never_created").level(Log.eInfo).disable()
     check(off_no == ResStatus.Failed and
-          raw_logger("/YomkLogger/off_console_log_by_level",
+          raw_logger("/YomkLogger/disable_console_log_by_level",
                      Log(Log.eInfo, "", "lg1_s9_never_created")).msg
           == "console logger 'lg1_s9_never_created' not found",
           "S9c: 具名 OFF 未知名返回 Failed + not-found 契约消息（携带具体名）")
     on_no = log_mgr().console("lg1_s9_never_created").level(Log.eInfo).enable()
     check(on_no == ResStatus.Failed,
           "S9c: 具名 ON 未知名返回 Failed")
-    check(log_mgr().console("lg1_s9_never_created").get_info().status == ResStatus.Failed,
+    check(log_mgr().console("lg1_s9_never_created").info().status == ResStatus.Failed,
         "S9c: 未知名未被惰性创建（单查 Failed）")
 
     # 9.4 主闸×逐器组合 + 两层归因：全局 OFF + 逐器 ON → 仍无输出（两层 AND），
@@ -686,8 +686,8 @@ def main():
     check("lg1_s9d_global_off_a_marker" not in out,
           "S9d: 主闸 OFF + 逐器 ON → 仍无输出（两层 AND）")
     check(log_mgr().console().status().data.info_on is False,
-          "S9d: logger_info_global 报主闸 info_off")
-    li = log_mgr().console(tag_a).get_info()
+          "S9d: entry_info_global 报主闸 info_off")
+    li = log_mgr().console(tag_a).info()
     check(li.data is not None and li.data.logger_state.info_on,
           "S9d: 条目报逐器 info_on（与主闸态相反，两层归因唯一）")
     check(log_mgr().console().level(Log.eInfo).enable() == ResStatus.Succeeded,
@@ -698,8 +698,8 @@ def main():
           "S9d: 主闸恢复后输出回归（逐器仍 on）")
 
     # 9.5 条目逐器真值与两层正交：具名关断直接反映在条目、不波及全局态
-    la = log_mgr().console(tag_a).get_info()
-    lb = log_mgr().console(tag_b).get_info()
+    la = log_mgr().console(tag_a).info()
+    lb = log_mgr().console(tag_b).info()
     check(la.data is not None and la.data.logger_state.info_on,
           "S9e: tagA 条目 info_on（具名恢复后逐器态）")
     check(lb.data is not None and lb.data.logger_state.info_on,
@@ -708,7 +708,7 @@ def main():
           "S9e: 再次具名关断 tagA 返回 Succeeded")
     check(log_mgr().console().status().data.info_on,
           "S9e: 具名关断不影响全局主闸（两层正交）")
-    la2 = log_mgr().console(tag_a).get_info()
+    la2 = log_mgr().console(tag_a).info()
     check(la2.data is not None and not la2.data.logger_state.info_on,
           "S9e: tagA 条目报逐器 info_off（具名关断直接反映）")
     check(log_mgr().console(tag_a).level(Log.eInfo).enable() == ResStatus.Succeeded,
@@ -717,7 +717,7 @@ def main():
     # 9.6 全局态端点初始值：global_state 端点解 LoggerState + 无参翻转联动
     g = log_mgr().console().status()
     check(g.status == ResStatus.Succeeded and g.msg == "ok",
-          "S9f: logger_info_global 返回 Succeeded + ok")
+          "S9f: entry_info_global 返回 Succeeded + ok")
     check(g.data is not None and g.data.debug_on and g.data.info_on
           and g.data.warn_on and g.data.error_on,
           "S9f: 全局主闸四级全 on")
@@ -743,13 +743,13 @@ def main():
     # 10.1 具名 OFF 隔离：关 lg1_s10_fl 的 info，warn 落盘不受影响
     check(log_mgr().file(fl_name).level(Log.eInfo).disable() == ResStatus.Succeeded,
           "S10a: 具名 OFF_FILE_LOG_INFO(fl) 返回 Succeeded")
-    li = log_mgr().file(fl_name).get_info()
+    li = log_mgr().file(fl_name).info()
     check(li.data is not None and not li.data.logger_state.info_on
           and li.data.logger_state.warn_on,
           "S10a: 单查条目 info_off 且 warn_on（文件逐器门控真值）")
-    check(log().to_sink(fl_name).tag("lg1s10").info("lg1_s10a_off_marker")
+    check(log().to_file(fl_name).tag("lg1s10").info("lg1_s10a_off_marker")
           == ResStatus.Succeeded, "S10a: 关断后 FILE_INFO 仍 Succeeded")
-    check(log().to_sink(fl_name).tag("lg1s10").warn("lg1_s10a_warn_marker")
+    check(log().to_file(fl_name).tag("lg1s10").warn("lg1_s10a_warn_marker")
           == ResStatus.Succeeded, "S10a: WARN 写入 Succeeded")
     check(log_mgr().file(fl_name).flush() ==
           ResStatus.Succeeded, "S10a: WRITE Succeeded")
@@ -760,10 +760,10 @@ def main():
     # 10.2 具名 ON 恢复
     check(log_mgr().file(fl_name).level(Log.eInfo).enable() == ResStatus.Succeeded,
           "S10b: 具名 ON_FILE_LOG_INFO(fl) 返回 Succeeded")
-    li = log_mgr().file(fl_name).get_info()
+    li = log_mgr().file(fl_name).info()
     check(li.data is not None and li.data.logger_state.info_on,
           "S10b: 条目 info_on 恢复")
-    check(log().to_sink(fl_name).tag("lg1s10").info("lg1_s10b_on_marker")
+    check(log().to_file(fl_name).tag("lg1s10").info("lg1_s10b_on_marker")
           == ResStatus.Succeeded, "S10b: 恢复后 FILE_INFO Succeeded")
     check(log_mgr().file(fl_name).flush() ==
           ResStatus.Succeeded, "S10b: WRITE Succeeded")
@@ -773,14 +773,14 @@ def main():
     # 10.3 具名未知名 Failed（不惰性创建）
     off_no = log_mgr().file("lg1_s10_never_created").level(Log.eInfo).disable()
     check(off_no == ResStatus.Failed
-          and raw_logger("/YomkLogger/off_file_log_by_level",
+          and raw_logger("/YomkLogger/disable_file_log_by_level",
                          Log(Log.eInfo, "", "lg1_s10_never_created")).msg
           == "file logger 'lg1_s10_never_created' not found",
           "S10c: 具名 OFF 未知名返回 Failed + not-found 契约消息（携带具体名）")
     on_no = log_mgr().file("lg1_s10_never_created").level(Log.eInfo).enable()
     check(on_no == ResStatus.Failed,
           "S10c: 具名 ON 未知名返回 Failed")
-    check("lg1_s10_never_created" not in log_mgr().file().list().data,
+    check("lg1_s10_never_created" not in log_mgr().file().loggers().data,
           "S10c: 未知名未被惰性创建（LOGGERS 无该名）")
 
     # 10.4 主闸×逐器组合 + 两层归因：文件主闸 OFF + 逐器 ON → 仍不落盘（两层 AND），
@@ -789,11 +789,11 @@ def main():
           "S10d: 无参 OFF（文件主闸）返回 Succeeded")
     g = log_mgr().file().status()
     check(g.data is not None and not g.data.info_on,
-          "S10d: logger_info_global(\"file\") 报文件主闸 info_off")
-    li = log_mgr().file(fl_name).get_info()
+          "S10d: entry_info_global(\"file\") 报文件主闸 info_off")
+    li = log_mgr().file(fl_name).info()
     check(li.data is not None and li.data.logger_state.info_on,
           "S10d: 条目报逐器 info_on（与文件主闸态相反，两层归因唯一）")
-    check(log().to_sink(fl_name).tag("lg1s10").info("lg1_s10d_gate_marker")
+    check(log().to_file(fl_name).tag("lg1s10").info("lg1_s10d_gate_marker")
           == ResStatus.Succeeded, "S10d: 主闸关断后 FILE_INFO 仍 Succeeded")
     check(log_mgr().file(fl_name).flush() ==
           ResStatus.Succeeded, "S10d: WRITE Succeeded")
@@ -802,7 +802,7 @@ def main():
           "S10d: 主闸 OFF + 逐器 ON → 仍不落盘（两层 AND）")
     check(log_mgr().file().level(Log.eInfo).enable() == ResStatus.Succeeded,
           "S10d: 无参 ON（文件主闸）恢复 Succeeded")
-    check(log().to_sink(fl_name).tag("lg1s10").info("lg1_s10d_on_marker")
+    check(log().to_file(fl_name).tag("lg1s10").info("lg1_s10d_on_marker")
           == ResStatus.Succeeded, "S10d: 主闸恢复后 FILE_INFO Succeeded")
     check(log_mgr().file(fl_name).flush() ==
           ResStatus.Succeeded, "S10d: WRITE Succeeded")
@@ -821,7 +821,7 @@ def main():
     # 10.6 全局态端点初始值：console·file global_state 两套主闸独立 + 无参翻转联动
     g = log_mgr().file().status()
     check(g.status == ResStatus.Succeeded and g.msg == "ok",
-          "S10f: logger_info_global(\"file\") 返回 Succeeded + ok")
+          "S10f: entry_info_global(\"file\") 返回 Succeeded + ok")
     check(g.data is not None and g.data.debug_on and g.data.info_on
           and g.data.warn_on and g.data.error_on,
           "S10f: 文件主闸四级全 on")
@@ -840,7 +840,7 @@ def main():
           "S10f: 无参 ON_FILE_LOG_DEBUG 恢复 Succeeded")
     check(log_mgr().file().status().data.debug_on,
           "S10f: 文件主闸 ON_DEBUG 后文件态 debug_on")
-    # 未知 type 客户端拦截属已删除的扁平 logger_info_global 面；七域链式入口
+    # 未知 type 客户端拦截属已删除的扁平 entry_info_global 面；七域链式入口
     # console()/file() 天然只收敛两型，无未知 type 形态可测（契约随扁平面退场）
 
     # ============ Section 11: 文件日志全局代理契约（与控制台 S3 同构） ============

@@ -66,7 +66,7 @@ EXPECTED_HEADS = {
         "start", "stop", "post", "post_wait", "destroy", "loops", "info",
         "all"]),
     "log": ("LogBuilder", [
-        "tag", "to_sink", "info", "warn", "error", "debug", "trace", "fatal"]),
+        "tag", "to_file", "info", "warn", "error", "debug", "trace", "fatal"]),
     "log_mgr": ("LogMgrBuilder", [
         "dir", "file", "console", "location", "all"]),
     "srv_info": ("SrvInfoBuilder", [
@@ -78,7 +78,7 @@ EXPECTED_FACETS = [
     ("AsyncRequestBuilder", lambda: server().async_(None)),
     ("GroupSwitch", lambda: ctx().group("main").checker()),
     ("ContextValueBuilder", lambda: ctx().key("k").msg(String)),
-    ("SinkLogBuilder", lambda: log().to_sink("s")),
+    ("SinkLogBuilder", lambda: log().to_file("s")),
     ("ConsoleMgrBuilder", lambda: log_mgr().console("c")),
     ("FileMgrBuilder", lambda: log_mgr().file("f")),
     ("LocBuilder", lambda: log_mgr().location()),

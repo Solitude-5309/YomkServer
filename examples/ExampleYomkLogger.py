@@ -10,13 +10,13 @@ ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景�
 控制台输出格式四段：[时间] [级别] [tag] [行号] 内容——tag 即控制台日志器名，
 首次使用自动创建；门面自动把 [行号] 拼进内容开头，方便定位调用处。
 级别开关两级主闸并联：无参作用于全局主闸（框架全局）、具名逐器门控单个日志器，
-输出取两层 AND；控制台与文件两套主闸相互独立（/YomkLogger/on·off_file_log_by_level 操作文件侧），
+输出取两层 AND；控制台与文件两套主闸相互独立（/YomkLogger/on·disable_file_log_by_level 操作文件侧），
 两套代理亦相互独立（set_console_log_proxy / set_file_log_proxy 各管一侧）。
 
 本示例用"机械臂产线一次班次"贯穿 6 个场景：每个场景是一个 show_arm_xxx
 小函数，形成独立小闭环（背景铺垫 -> 操作 -> 日志自证），允许组合多个接口；
 全部日志用户门面 API（控制台 8 / 开关 16 / 代理 2 / 文件 10 / 内省 4）无一遗漏；
-开关含控制台与文件两族各 8（本示例演示控制台族，文件族 on·off_file_log_by_level 同构）。
+开关含控制台与文件两族各 8（本示例演示控制台族，文件族 on·disable_file_log_by_level 同构）。
 叙事日志统一走 arm.demo（YomkLogger 自身即演示对象）。
 
 小示例清单（场景 / 函数 / 展示的接口 / 设计思路）：
@@ -24,16 +24,16 @@ ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景�
 场景 1 show_arm_log_levels   [log().info/warn/error/debug（六级）+ tag 形态]
        班前点检报文分级：四级日志按 DEBUG 详单 -> INFO 通报 -> WARN 预警 ->
        ERROR 告警递进；默认 tag 与自定义 tag 双填兼容，[行号] 随行定位。
-场景 2 show_arm_silent_mode  [/YomkLogger/on·off_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + logger]
+场景 2 show_arm_silent_mode  [/YomkLogger/on·disable_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + logger]
        产线静默模式：全局静默四级别逐级全关（空窗由 WARN/ERROR 锚点桥接，调用
        仍返回 Succeeded）；逐级恢复后单查 main 状态段复查四级别全 on；随后
        逐器静默——具名关断 arm.joint 仅其报文消失（arm.demo 对照不受影响），
        console_global_state 报主闸全 on 与条目 info_off 两层归因唯一。
-场景 3 show_arm_blackbox     [/YomkLogger/set_console_log_proxy / set_file_log_proxy / create_file_logger / write_file_log]
+场景 3 show_arm_blackbox     [/YomkLogger/set_console_log_proxy / set_file_log_proxy / create_file_logger / flush_file_logger]
        安全黑匣子：代理把 WARN/ERROR 转写文件后消费、DEBUG 噪声消化、INFO
        放行——结果行 msg 区分消费与放行；传 None 卸载恢复默认。随后安装
        文件代理拦 DEBUG 不落盘、None 卸载恢复写入——两套代理相互独立。
-场景 4 show_arm_shift_log    [log().to_sink().info/warn/error/debug（六级 sink 形态）+ /YomkLogger/on·off_file_log_by_level + file_global_state]
+场景 4 show_arm_shift_log    [log().to_file().info/warn/error/debug（六级 sink 形态）+ /YomkLogger/on·disable_file_log_by_level + file_global_state]
        班次存档：双 tag 四级写入内存缓冲，显式 WRITE 刷盘；控制台 DEBUG 全关
        期间文件 DEBUG 照常落盘，文件具名关断期间 INFO 静默吞条（主闸仍 on，
        缺席归因逐器门控层）——文件开关与控制台开关两套相互独立。
@@ -41,7 +41,7 @@ ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景�
        运维面板：console/file 清单（字典序）、单查结构化 LoggerInfo（含未
        注册 Failed）、全量导出——条目各自报逐器门控层真值与对应侧代理态，
        console·file 两个 global_state 端点分别单查两套主闸态，两层一起看全。
-场景 6 show_arm_log_cleanup  [/YomkLogger/delete_logger + 惰性重建]
+场景 6 show_arm_log_cleanup  [/YomkLogger/remove_file_logger + 惰性重建]
        收班清档：DELETE 同名清 console+file 两表（返回清了几张表）、磁盘
        .log 保留；main 删除后再写自动重建（按名惰性创建）。
 
@@ -108,8 +108,8 @@ def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
 # 自省结果展开：单个日志器 LoggerInfo 的字段逐行展示（名称行 + type/状态行），
-# /YomkLogger/logger 与 /YomkLogger/all 共用；console 条目状态段单行承载五开关
-def log_logger_info(api, info):
+# /YomkLogger/entry_info 与 /YomkLogger/all 共用；console 条目状态段单行承载五开关
+def log_entry_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.logger_name}")
     log().tag("arm.demo").info(f"[{api}]     type: {info.type}")
 
@@ -156,9 +156,9 @@ def blackbox_proxy(msg: Log) -> bool:
     if msg.level == Log.eWarn or msg.level == Log.eError:
         text = f"{msg.log} (tag: {msg.tag})"
         if msg.level == Log.eWarn:
-            log().to_sink("blackbox").warn(text)
+            log().to_file("blackbox").warn(text)
         else:
-            log().to_sink("blackbox").error(text)
+            log().to_file("blackbox").error(text)
         return False
     # DEBUG 噪声：直接消费丢弃
     if msg.level == Log.eDebug:
@@ -217,7 +217,7 @@ def show_arm_silent_mode():
     log_scene(
         2,
         "产线静默模式",
-        "/YomkLogger/on·off_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + logger",
+        "/YomkLogger/on·disable_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + logger",
         "夜间无人值守降噪：四级别逐级全关（调用仍返回 Succeeded，仅输出被抑制），"
         "空窗段无任何控制台输出；恢复后单查状态段复查四级别全 on。")
 
@@ -252,11 +252,11 @@ def show_arm_silent_mode():
                lambda: log_mgr().console().level(Log.eDebug).enable())
 
     log_action_start("复查 main 开关状态")
-    resp = log_mgr().console("main").get_info()
-    log_resp("/YomkLogger/logger main(console)", resp)
+    resp = log_mgr().console("main").info()
+    log_resp("/YomkLogger/entry_info main(console)", resp)
     if resp.data is not None:
-        log_logger_info("/YomkLogger/logger", resp.data)
-    log_verify("四级别全 on（代理未安装 proxy=off）：无参 on/off_console_log_by_level 作用于全局主闸，"
+        log_entry_info("/YomkLogger/entry_info", resp.data)
+    log_verify("四级别全 on（代理未安装 proxy=off）：无参 on/disable_console_log_by_level 作用于全局主闸，"
                "状态段报逐器门控层真值（本段未用具名开关，两者一致）")
 
     # 逐器静默：具名开关仅门控单个日志器，全局主闸不受影响（两层归因现场演示）
@@ -272,11 +272,11 @@ def show_arm_silent_mode():
     if resp.data is not None:
         log_global_state("/YomkLogger/console_global_state", resp.data)
     log_action_start("单查 arm.joint 条目")
-    resp = log_mgr().console("arm.joint").get_info()
-    log_resp("/YomkLogger/logger arm.joint(console)", resp)
+    resp = log_mgr().console("arm.joint").info()
+    log_resp("/YomkLogger/entry_info arm.joint(console)", resp)
     if resp.data is not None:
-        log_logger_info("/YomkLogger/logger arm.joint", resp.data)
-    log_verify("主闸 info=on 而条目 info=off——两层状态各自真实呈现：输出被关是逐器层所致，具名 on_console_log_by_level 即恢复")
+        log_entry_info("/YomkLogger/entry_info arm.joint", resp.data)
+    log_verify("主闸 info=on 而条目 info=off——两层状态各自真实呈现：输出被关是逐器层所致，具名 enable_console_log_by_level 即恢复")
     log_action("逐器恢复：仅重开 arm.joint 的 INFO（具名恢复）", "console(arm.joint).level(Info).enable()",
                lambda: log_mgr().console("arm.joint").level(Log.eInfo).enable())
     log_action("关节模块恢复上报（INFO，输出回归）", "log().tag(arm.joint).info()",
@@ -287,7 +287,7 @@ def show_arm_blackbox(log_dir):
     log_scene(
         3,
         "安全黑匣子",
-        "/YomkLogger/set_console_log_proxy / set_file_log_proxy / create_file_logger / write_file_log",
+        "/YomkLogger/set_console_log_proxy / set_file_log_proxy / create_file_logger / flush_file_logger",
         "关键事件不能只留控制台：安装代理后每条控制台日志先过回调——WARN/ERROR "
         "转写黑匣子文件后消费、DEBUG 噪声就地消化、INFO 放行；结果行 msg 区分消费与放行；"
         "随后文件代理拦 DEBUG 不落盘、None 卸载恢复写入。")
@@ -310,10 +310,10 @@ def show_arm_blackbox(log_dir):
         "4 条演示中仅 INFO 出现在控制台，WARN/ERROR 已转写黑匣子")
 
     log_action_start("查看代理安装状态")
-    resp = log_mgr().console("main").get_info()
-    log_resp("/YomkLogger/logger main(console)", resp)
+    resp = log_mgr().console("main").info()
+    log_resp("/YomkLogger/entry_info main(console)", resp)
     if resp.data is not None:
-        log_logger_info("/YomkLogger/logger", resp.data)
+        log_entry_info("/YomkLogger/entry_info", resp.data)
     log_verify("state 段 proxy=on：代理是框架全局单点，接管全部控制台日志")
 
     log_action("刷盘安全黑匣子", "file(blackbox).flush()",
@@ -326,10 +326,10 @@ def show_arm_blackbox(log_dir):
     log_action("卸载代理恢复默认输出", "console().proxy(None).apply()",
                lambda: log_mgr().console().proxy(None).apply())
     log_action_start("复查代理状态")
-    resp = log_mgr().console("main").get_info()
-    log_resp("/YomkLogger/logger main(console)", resp)
+    resp = log_mgr().console("main").info()
+    log_resp("/YomkLogger/entry_info main(console)", resp)
     if resp.data is not None:
-        log_logger_info("/YomkLogger/logger", resp.data)
+        log_entry_info("/YomkLogger/entry_info", resp.data)
     log_verify("proxy 回到 off：传 None 即卸载，控制台恢复框架默认输出格式")
 
     # 文件日志代理段：与控制台代理相互独立，拦 DEBUG 不落盘、None 卸载恢复写入
@@ -340,12 +340,12 @@ def show_arm_blackbox(log_dir):
     log_resp("/YomkLogger/file_global_state", resp)
     if resp.data is not None:
         log_global_state("/YomkLogger/file_global_state", resp.data)
-    log_action("记录 DEBUG 详单（文件代理拦截）", "log().to_sink(blackbox).debug()",
-               lambda: log().to_sink("blackbox").debug("视觉对位耗时 350ms，阈值 500ms"))
+    log_action("记录 DEBUG 详单（文件代理拦截）", "log().to_file(blackbox).debug()",
+               lambda: log().to_file("blackbox").debug("视觉对位耗时 350ms，阈值 500ms"))
     log_action("卸载文件日志代理", "file().proxy(None).apply()",
                lambda: log_mgr().file().proxy(None).apply())
-    log_action("卸载后记录 DEBUG 详单（穿透）", "log().to_sink(blackbox).debug()",
-               lambda: log().to_sink("blackbox").debug("卸载代理后此行正常写入缓冲"))
+    log_action("卸载后记录 DEBUG 详单（穿透）", "log().to_file(blackbox).debug()",
+               lambda: log().to_file("blackbox").debug("卸载代理后此行正常写入缓冲"))
     log_verify("proxy=on 时 DEBUG 被拦（msg=ok 代理短路）、None 卸载后 "
                "DEBUG 恢复写入——文件代理与控制台代理相互独立")
 
@@ -354,8 +354,8 @@ def show_arm_shift_log(log_dir):
     log_scene(
         4,
         "班次存档",
-        "log().to_sink().info/warn/error/debug（六级 sink 形态）+ /YomkLogger/on·off_file_log_by_level",
-        "全级别班次存档：to_sink 发射写入内存缓冲，file().flush() 显式刷盘到 dir/name.log；"
+        "log().to_file().info/warn/error/debug（六级 sink 形态）+ /YomkLogger/on·disable_file_log_by_level",
+        "全级别班次存档：to_file 发射写入内存缓冲，file().flush() 显式刷盘到 dir/name.log；"
         "文件开关与控制台开关两套相互独立——控制台 DEBUG 全关期间文件 DEBUG 照常"
         "落盘，文件具名关断期间条目静默吞条（msg 仍 success），落盘与否回读实证。")
 
@@ -363,38 +363,38 @@ def show_arm_shift_log(log_dir):
                lambda: log_mgr().dir(log_dir).file("shiftlog").create())
 
     # 默认 tag 写入（内容前缀仅 [行号]）
-    log_action("存档流程通报（INFO）", "log().to_sink(shiftlog).info()",
-               lambda: log().to_sink("shiftlog").info("班次开始，工单 W-1024 就绪"))
-    log_action("存档隐患预警（WARN）", "log().to_sink(shiftlog).warn()",
-               lambda: log().to_sink("shiftlog").warn("工位 A 气压 0.55MPa，低于额定 0.6"))
-    log_action("存档故障告警（ERROR）", "log().to_sink(shiftlog).error()",
-               lambda: log().to_sink("shiftlog").error("工位 B 视觉检测连续 3 次超时"))
-    log_action("存档节拍详单（DEBUG）", "log().to_sink(shiftlog).debug()",
-               lambda: log().to_sink("shiftlog").debug("节拍 12.4s/件，缓存占用 31%"))
+    log_action("存档流程通报（INFO）", "log().to_file(shiftlog).info()",
+               lambda: log().to_file("shiftlog").info("班次开始，工单 W-1024 就绪"))
+    log_action("存档隐患预警（WARN）", "log().to_file(shiftlog).warn()",
+               lambda: log().to_file("shiftlog").warn("工位 A 气压 0.55MPa，低于额定 0.6"))
+    log_action("存档故障告警（ERROR）", "log().to_file(shiftlog).error()",
+               lambda: log().to_file("shiftlog").error("工位 B 视觉检测连续 3 次超时"))
+    log_action("存档节拍详单（DEBUG）", "log().to_file(shiftlog).debug()",
+               lambda: log().to_file("shiftlog").debug("节拍 12.4s/件，缓存占用 31%"))
 
     # 自定义 tag 写入（内容前缀 [tag] [行号]，文件内区分模块）
-    log_action("关节模块存档插补通报（tag 发射形态）", "log().to_sink(shiftlog).tag(arm.joint).info()",
-               lambda: log().to_sink("shiftlog").tag("arm.joint").info("j1 轴完成 1200 次插补"))
-    log_action("关节模块存档温升预警（tag 形态）", "log().to_sink(shiftlog).tag(arm.joint).warn()",
-               lambda: log().to_sink("shiftlog").tag("arm.joint").warn("j2 轴温度 71℃，建议班后保养"))
-    log_action("关节模块存档力矩超限告警（tag 形态）", "log().to_sink(shiftlog).tag(arm.joint).error()",
-               lambda: log().to_sink("shiftlog").tag("arm.joint").error("j3 轴力矩超限 118%"))
-    log_action("关节模块存档间隙补偿详单（tag 形态）", "log().to_sink(shiftlog).tag(arm.joint).debug()",
-               lambda: log().to_sink("shiftlog").tag("arm.joint").debug("j4 轴反向间隙补偿 0.03mm"))
+    log_action("关节模块存档插补通报（tag 发射形态）", "log().to_file(shiftlog).tag(arm.joint).info()",
+               lambda: log().to_file("shiftlog").tag("arm.joint").info("j1 轴完成 1200 次插补"))
+    log_action("关节模块存档温升预警（tag 形态）", "log().to_file(shiftlog).tag(arm.joint).warn()",
+               lambda: log().to_file("shiftlog").tag("arm.joint").warn("j2 轴温度 71℃，建议班后保养"))
+    log_action("关节模块存档力矩超限告警（tag 形态）", "log().to_file(shiftlog).tag(arm.joint).error()",
+               lambda: log().to_file("shiftlog").tag("arm.joint").error("j3 轴力矩超限 118%"))
+    log_action("关节模块存档间隙补偿详单（tag 形态）", "log().to_file(shiftlog).tag(arm.joint).debug()",
+               lambda: log().to_file("shiftlog").tag("arm.joint").debug("j4 轴反向间隙补偿 0.03mm"))
 
     # 交叉验证：控制台 DEBUG 全关期间，文件 DEBUG 照常落盘
     log_action("关闭 DEBUG 详单（交叉验证）", "console().level(Debug).disable()",
                lambda: log_mgr().console().level(Log.eDebug).disable())
-    log_action("开关关闭期间存档详单（DEBUG）", "log().to_sink(shiftlog).debug()",
-               lambda: log().to_sink("shiftlog").debug("交叉验证：控制台 DEBUG 已关，此行仍应落盘"))
+    log_action("开关关闭期间存档详单（DEBUG）", "log().to_file(shiftlog).debug()",
+               lambda: log().to_file("shiftlog").debug("交叉验证：控制台 DEBUG 已关，此行仍应落盘"))
     log_action("恢复 DEBUG 详单", "console().level(Debug).enable()",
                lambda: log_mgr().console().level(Log.eDebug).enable())
 
     # 存档静默：文件具名关断期间条目静默吞条（msg 仍 success），缺席归因逐器门控层
     log_action("具名关断 shiftlog 的 INFO", "file(shiftlog).level(Info).disable()",
                lambda: log_mgr().file("shiftlog").level(Log.eInfo).disable())
-    log_action("静默期间存档（INFO）", "log().to_sink(shiftlog).info()",
-               lambda: log().to_sink("shiftlog").info("静默期间此行不应落盘"))
+    log_action("静默期间存档（INFO）", "log().to_file(shiftlog).info()",
+               lambda: log().to_file("shiftlog").info("静默期间此行不应落盘"))
     log_action_start("复查文件侧全局主闸状态")
     resp = log_mgr().file().status()
     log_resp("/YomkLogger/file_global_state", resp)
@@ -423,7 +423,7 @@ def show_arm_logger_dashboard():
         "框架只回结构化数据，展示格式由用户定义。")
 
     log_action_start("巡检控制台日志器清单")
-    console_resp = log_mgr().console().list()
+    console_resp = log_mgr().console().loggers()
     log_resp("/YomkLogger/loggers console", console_resp)
     if console_resp.data:
         for logger_name in console_resp.data:
@@ -431,7 +431,7 @@ def show_arm_logger_dashboard():
     log_verify("main（预创建）与 arm.demo/arm.joint（tag 惰性创建）均在列：清单按名字字典序排列")
 
     log_action_start("巡检文件日志器清单")
-    file_resp = log_mgr().file().list()
+    file_resp = log_mgr().file().loggers()
     log_resp("/YomkLogger/loggers file", file_resp)
     if file_resp.data:
         for logger_name in file_resp.data:
@@ -439,15 +439,15 @@ def show_arm_logger_dashboard():
     log_verify("blackbox 与 shiftlog 在列：控制台与文件是两张独立的日志器表")
 
     log_action_start("单查班次存档器 shiftlog")
-    resp = log_mgr().file("shiftlog").get_info()
-    log_resp("/YomkLogger/logger shiftlog(file)", resp)
+    resp = log_mgr().file("shiftlog").info()
+    log_resp("/YomkLogger/entry_info shiftlog(file)", resp)
     if resp.data is not None:
-        log_logger_info("/YomkLogger/logger", resp.data)
+        log_entry_info("/YomkLogger/entry_info", resp.data)
     log_verify('type=file、dir 承载日志目录：msg 恒 "ok"，数据走 data 结构化字段')
 
     log_action_start("单查未注册日志器 ghost")
-    resp = log_mgr().console("ghost").get_info()
-    log_resp("/YomkLogger/logger ghost(console)", resp)
+    resp = log_mgr().console("ghost").info()
+    log_resp("/YomkLogger/entry_info ghost(console)", resp)
     log_verify("未注册名字 -> Failed(console logger 'ghost' not found)：not-found 携带具体名，是框架统一惯例")
 
     log_action_start("全量导出日志器状态")
@@ -455,7 +455,7 @@ def show_arm_logger_dashboard():
     log_resp("/YomkLogger/all", resp)
     if resp.data:
         for info in resp.data:
-            log_logger_info("/YomkLogger/all", info)
+            log_entry_info("/YomkLogger/all", info)
     log_verify(
         "console/file 条目各自报逐器门控层真值（未做具名开关恒全 on）与对应侧代理态——两层归因的条目侧")
 
@@ -478,15 +478,15 @@ def show_arm_log_cleanup(log_dir):
     log_scene(
         6,
         "收班清档",
-        "/YomkLogger/delete_logger + 惰性重建",
-        "收班下线文件器与默认日志器：delete_logger 端点按名同时清理 console+file 两表并返回"
+        "/YomkLogger/remove_file_logger + 惰性重建",
+        "收班下线文件器与默认日志器：remove_file_logger 端点按名同时清理 console+file 两表并返回"
         "各清了几条，磁盘 .log 文件保留（数据保全归调用方）；删除后再写自动重建。")
 
     log_action("清档安全黑匣子 blackbox", "file(blackbox).remove()",
                lambda: log_mgr().file("blackbox").remove())
     log_action("清档班次存档 shiftlog", "file(shiftlog).remove()",
                lambda: log_mgr().file("shiftlog").remove())
-    log_verify("msg=deleted console:0 file:1：blackbox 只在 file 表，delete_logger 端点报告两表各自清理数")
+    log_verify("msg=removed console:0 file:1：blackbox 只在 file 表，remove_file_logger 端点报告两表各自清理数")
 
     log_action("清档未注册日志器 ghost", "file(ghost).remove()",
                lambda: log_mgr().file("ghost").remove())
@@ -494,7 +494,7 @@ def show_arm_log_cleanup(log_dir):
 
     log_action("清档默认日志器 main", "file(main).remove()",
                lambda: log_mgr().file("main").remove())
-    log_verify("msg=deleted console:1 file:0：main 只在 console 表（框架预创建）")
+    log_verify("msg=removed console:1 file:0：main 只在 console 表（框架预创建）")
 
     log_action_start("回读班次存档文件确认保留")
     log().tag("arm.demo").info("---- shiftlog.log 内容（日志器已删、磁盘仍在） ----")
@@ -504,7 +504,7 @@ def show_arm_log_cleanup(log_dir):
     log_action("再写默认日志（验证惰性重建）", "log().info()",
                lambda: log().info("main recreated on demand"))
     log_action_start("复查控制台清单确认重建")
-    resp = log_mgr().console().list()
+    resp = log_mgr().console().loggers()
     log_resp("/YomkLogger/loggers console", resp)
     if resp.data:
         for logger_name in resp.data:

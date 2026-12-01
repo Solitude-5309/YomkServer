@@ -36,7 +36,7 @@ B 分组全量回收 / C 残量扫除 -> LOGGERS 行数为 0 硬断言）；S6 �
   last_lines 取 len(resp.data) 免一次大规模列表拷贝（只计条目数）
 - S4B 逐行一致按分型对照：console/file 端点响应行与 ALL 清单对应 type 条目的
   logger_name 逐行相等（两端点各自单锁快照）
-- S5B 全量回收的析构路径：python 服务层 delete_logger 锁外释放最后引用 -> __del__ ->
+- S5B 全量回收的析构路径：python 服务层 remove_file_logger 锁外释放最后引用 -> __del__ ->
   write()（缓冲均已在 S3 flush 或为空 -> 空写 no-op；规模已在 S5 回收、
   析构无落盘 I/O 拖累）；S5A churn logger 每轮 1 行由当轮删除时 __del__ 落盘，
   磁盘文件保留（删除接口不删磁盘文件）
@@ -165,7 +165,7 @@ def measure_introspection(rounds, use_all):
         t0 = time.perf_counter()
         # 非 ALL 分支取 console 类型端点（按类型纯名清单，口径与 ALL console 型条数一致）
         resp = (log_mgr().all() if use_all
-                else log_mgr().console().list())
+                else log_mgr().console().loggers())
         ms = (time.perf_counter() - t0) * 1000.0
         if resp.status != ResStatus.Succeeded:
             bad += 1
@@ -298,8 +298,8 @@ def main():
                   for s in range(shard_count)]
 
     # 起点状态：库自身不经日志接口打日志 → console 表恰为构造函数预置的 main
-    base_c = len(unpack_lines(log_mgr().console().list()))
-    base_f = len(unpack_lines(log_mgr().file().list()))
+    base_c = len(unpack_lines(log_mgr().console().loggers()))
+    base_f = len(unpack_lines(log_mgr().file().loggers()))
     check(base_c == 1 and base_f == 0,
           f"起点内省基线 console=1(main)/file=0（实测 {base_c}/{base_f}）")
 
@@ -346,7 +346,7 @@ def main():
     record_baseline("S1A_console_create_unique_tag", n, elapsed_a)
     check(ok_a == n, f"S1A: 唯一 tag 写入 Succeeded 守恒 {ok_a}/{n}")
 
-    console_entries = len(unpack_lines(log_mgr().console().list()))
+    console_entries = len(unpack_lines(log_mgr().console().loggers()))
     check(console_entries == n + 1,
           f"S1A: console 表条目 = N + main（实测 {console_entries}）")
 
@@ -488,8 +488,8 @@ def main():
     check(disk_files == n + m,
           f"S2C: 磁盘 .log 文件数守恒 = N + N/10（实测 {disk_files}/{n + m}）")
 
-    c = len(unpack_lines(log_mgr().console().list()))
-    f = len(unpack_lines(log_mgr().file().list()))
+    c = len(unpack_lines(log_mgr().console().loggers()))
+    f = len(unpack_lines(log_mgr().file().loggers()))
     check(c == n + 1 and f == n + m,
           f"S2C: 内省条目守恒 console=N+1 file=N+N/10（实测 {c}/{f}）")
     file_total = f
@@ -511,7 +511,7 @@ def main():
         t0 = time.perf_counter()
         for r_ in range(lines_per_sink):
             for sink in sinks:
-                if log().to_sink(sink).tag("lg4s3a").info("line_" + str(r_)) == ResStatus.Succeeded:
+                if log().to_file(sink).tag("lg4s3a").info("line_" + str(r_)) == ResStatus.Succeeded:
                     ok_a += 1
         elapsed_a = (time.perf_counter() - t0) * 1000.0
     record_baseline("S3A_file_buffer_write", total_lines, elapsed_a)
@@ -532,7 +532,7 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.perf_counter()
         for i in range(big_lines):
-            if log().to_sink(big_name).tag("lg4s3b").info("line_" + str(i)) == ResStatus.Succeeded:
+            if log().to_file(big_name).tag("lg4s3b").info("line_" + str(i)) == ResStatus.Succeeded:
                 ok_b += 1
         elapsed_b = (time.perf_counter() - t0) * 1000.0
     record_baseline("S3B_file_buffer_fill_big", big_lines, elapsed_b)
@@ -575,7 +575,7 @@ def main():
     check(sum_lines == total_lines,
           f"S3C: K 个文件行数总和守恒 {sum_lines}/{total_lines}")
 
-    # ---- Phase D：空缓冲重复 flush（既有语义：文件不增长，writeFileLog 仍 Succeeded）----
+    # ---- Phase D：空缓冲重复 flush（既有语义：文件不增长，flushFileLog 仍 Succeeded）----
     size_before = os.path.getsize(big_path)
     ok_d = 0
     with contextlib.redirect_stdout(io.StringIO()):
@@ -595,8 +595,8 @@ def main():
     # ========================================================================
     # S4：内省端点在 2N+ 条目下的响应（验证点：双锁快照窗口）
     # ========================================================================
-    loggers_lines = unpack_lines(log_mgr().console().list())
-    file_lines = unpack_lines(log_mgr().file().list())
+    loggers_lines = unpack_lines(log_mgr().console().loggers())
+    file_lines = unpack_lines(log_mgr().file().loggers())
     c, f = len(loggers_lines), len(file_lines)
     entries = c + f
     print(f"[CONFIG] S4 entries = {entries} (console {c} / file {f}) "
@@ -652,8 +652,8 @@ def main():
             name = make_name("lg4s1_tag_", i) if i % 2 == 0 else make_name(
                 "lg4s2_fl_", i)
             typ = "console" if i % 2 == 0 else "file"
-            info = (log_mgr().console(name).get_info() if typ == "console"
-                    else log_mgr().file(name).get_info())
+            info = (log_mgr().console(name).info() if typ == "console"
+                    else log_mgr().file(name).info())
             if info.status == ResStatus.Succeeded:
                 ok_probe += 1
         elapsed_probe = (time.perf_counter() - t0) * 1000.0
@@ -768,7 +768,7 @@ def main():
                 elif not is_legal_status(rf):
                     s5_bad_status.append(1)
 
-                rl = log().to_sink(name).tag("lg4s5").info("file_line")
+                rl = log().to_file(name).tag("lg4s5").info("file_line")
                 if rl == ResStatus.Succeeded:
                     s5_log_ok.append(1)
                 elif not is_legal_status(rl):
@@ -788,7 +788,7 @@ def main():
                 elif not is_legal_status(rd):
                     s5_bad_status.append(1)
 
-                rn = log_mgr().console(name).get_info()
+                rn = log_mgr().console(name).info()
                 if rn.status == ResStatus.Failed:
                     s5_post_delete_no.append(1)
                 elif not is_legal_status(rn):
@@ -821,8 +821,8 @@ def main():
           f"S5A: 删除后单查 Failed 守恒 {len(s5_post_delete_no)}/{churn_total}")
     check(len(s5_bad_status) == 0,
           f"S5A: 无非法状态码（异常 {len(s5_bad_status)} 次）")
-    c = len(unpack_lines(log_mgr().console().list()))
-    f = len(unpack_lines(log_mgr().file().list()))
+    c = len(unpack_lines(log_mgr().console().loggers()))
+    f = len(unpack_lines(log_mgr().file().loggers()))
     check(c == n + 1 and f == file_total + 1 + 2 * d,
           f"S5A: churn 后条目净变化 0（实测 console {c} / file {f}）")
 
@@ -866,8 +866,8 @@ def main():
     residual_deleted = 0
     with contextlib.redirect_stdout(io.StringIO()):
         for _round in range(3):
-            lines = unpack_lines(log_mgr().console().list())
-            lines += unpack_lines(log_mgr().file().list())
+            lines = unpack_lines(log_mgr().console().loggers())
+            lines += unpack_lines(log_mgr().file().loggers())
             if not lines:
                 break
             for name in lines:
@@ -875,8 +875,8 @@ def main():
                     continue
                 if log_mgr().file(name).remove() == ResStatus.Succeeded:
                     residual_deleted += 1
-    final_left = (len(unpack_lines(log_mgr().console().list())) +
-                  len(unpack_lines(log_mgr().file().list())))
+    final_left = (len(unpack_lines(log_mgr().console().loggers())) +
+                  len(unpack_lines(log_mgr().file().loggers())))
     check(not final_left,
           f"S5C: 全量回收后 LOGGERS 行数为 0（残量扫除 {residual_deleted} 个，"
           f"实剩 {final_left}）")
@@ -886,9 +886,9 @@ def main():
     gone_file = 0
     with contextlib.redirect_stdout(io.StringIO()):
         for i in range(probes_c):
-            if log_mgr().console(make_name("lg4s1_tag_", i)).get_info().status == ResStatus.Failed:
+            if log_mgr().console(make_name("lg4s1_tag_", i)).info().status == ResStatus.Failed:
                 gone_console += 1
-            if log_mgr().file(make_name("lg4s2_fl_", i)).get_info().status == ResStatus.Failed:
+            if log_mgr().file(make_name("lg4s2_fl_", i)).info().status == ResStatus.Failed:
                 gone_file += 1
     check(gone_console == probes_c and gone_file == probes_c,
           f"S5C: 抽样单查全部 Failed（console {gone_console} / file {gone_file}，"

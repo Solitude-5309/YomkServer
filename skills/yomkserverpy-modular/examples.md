@@ -852,7 +852,7 @@ srv_info().fn_url("/DemoService/not_exist").get_info()  # Failed
 resp = srv_info().all()
 ```
 
-说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().list()/get_info()/status()/all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
+说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().loggers()/info()/status()/all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
 
 ## 示例6：日志
 
@@ -877,16 +877,16 @@ log_mgr().console().level(Log.eDebug).disable()             # 控制台主闸关
 log_mgr().console("biz").level(Log.eInfo).disable()         # 逐器：仅 biz 的 INFO 无输出
 log_mgr().console("biz").level(Log.eInfo).enable()          # 恢复（info_on 回归 true）
 
-# 内省：单查/清单/全局主闸（get_info/all 条目报逐器门控层真值；条目 on 但无输出 → 查 status() 主闸层归因）
-resp = log_mgr().console("main").get_info()    # LoggerInfo：logger_name/type/dir/logger_state
-resp = log_mgr().console().list()              # 控制台日志器名清单（字典序）
+# 内省：单查/清单/全局主闸（info/all 条目报逐器门控层真值；条目 on 但无输出 → 查 status() 主闸层归因）
+resp = log_mgr().console("main").info()    # LoggerInfo：logger_name/type/dir/logger_state
+resp = log_mgr().console().loggers()              # 控制台日志器名清单（字典序）
 resp = log_mgr().console().status()            # 全局主闸 LoggerState：trace_on…fatal_on 六开关 + proxy_on
 resp = log_mgr().file().status()               # 文件侧主闸（proxy_on 报文件代理态；与控制台独立）
 resp = log_mgr().all()                         # 全部日志器及逐器门控状态
 
 # 文件日志器生命周期：dir 须先于 file 累积；同名重复创建 Failed；remove 两表并清、不删磁盘 .log
 log_mgr().dir("/var/log/myapp").file("app").create()
-log().to_sink("app").info("application started")     # 写具名文件日志器；未知名 Failed 不惰性创建
+log().to_file("app").info("application started")     # 写具名文件日志器；未知名 Failed 不惰性创建
 log_mgr().file("app").flush()                         # 显式落盘 d/name.log
 log_mgr().file("app").remove()                        # 删除（console+file 两表一并清除，缓冲自动落盘）
 log_mgr().file("app").remove()                        # Failed（两表皆未命中）

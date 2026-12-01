@@ -5,18 +5,19 @@
 
 __all__ = [
     "LOG_ALL", "LOG_CONSOLE_GLOBAL_STATE", "LOG_CONSOLE_LOG",
-    "LOG_CREATE_FILE_LOGGER", "LOG_DELETE_LOGGER", "LOG_FILE_GLOBAL_STATE",
-    "LOG_FILE_LOG", "LOG_LOGGER", "LOG_LOGGERS", "LOG_OFF_CONSOLE_LOG_BY_LEVEL",
-    "LOG_OFF_FILE_LOG_BY_LEVEL", "LOG_ON_CONSOLE_LOG_BY_LEVEL",
-    "LOG_ON_FILE_LOG_BY_LEVEL", "LOG_SET_CONSOLE_PROXY", "LOG_SET_FILE_LOG_PROXY",
-    "LOG_WRITE_FILE_LOG",
+    "LOG_CREATE_FILE_LOGGER",
+    "LOG_DISABLE_CONSOLE_LOG_BY_LEVEL", "LOG_DISABLE_FILE_LOG_BY_LEVEL",
+    "LOG_ENABLE_CONSOLE_LOG_BY_LEVEL", "LOG_ENABLE_FILE_LOG_BY_LEVEL",
+    "LOG_ENTRY_INFO", "LOG_FILE_GLOBAL_STATE", "LOG_FILE_LOG",
+    "LOG_FLUSH_FILE_LOGGER", "LOG_LOGGERS", "LOG_REMOVE_FILE_LOGGER",
+    "LOG_SET_CONSOLE_PROXY", "LOG_SET_FILE_LOG_PROXY",
     "LOG_ALL_DESC", "LOG_CONSOLE_GLOBAL_STATE_DESC", "LOG_CONSOLE_LOG_DESC",
-    "LOG_CREATE_FILE_LOGGER_DESC", "LOG_DELETE_LOGGER_DESC",
-    "LOG_FILE_GLOBAL_STATE_DESC", "LOG_FILE_LOG_DESC", "LOG_LOGGER_DESC",
-    "LOG_LOGGERS_DESC", "LOG_OFF_CONSOLE_LOG_BY_LEVEL_DESC",
-    "LOG_OFF_FILE_LOG_BY_LEVEL_DESC", "LOG_ON_CONSOLE_LOG_BY_LEVEL_DESC",
-    "LOG_ON_FILE_LOG_BY_LEVEL_DESC", "LOG_SET_CONSOLE_PROXY_DESC",
-    "LOG_SET_FILE_LOG_PROXY_DESC", "LOG_WRITE_FILE_LOG_DESC",
+    "LOG_CREATE_FILE_LOGGER_DESC",
+    "LOG_DISABLE_CONSOLE_LOG_BY_LEVEL_DESC", "LOG_DISABLE_FILE_LOG_BY_LEVEL_DESC",
+    "LOG_ENABLE_CONSOLE_LOG_BY_LEVEL_DESC", "LOG_ENABLE_FILE_LOG_BY_LEVEL_DESC",
+    "LOG_ENTRY_INFO_DESC", "LOG_FILE_GLOBAL_STATE_DESC", "LOG_FILE_LOG_DESC",
+    "LOG_FLUSH_FILE_LOGGER_DESC", "LOG_LOGGERS_DESC", "LOG_REMOVE_FILE_LOGGER_DESC",
+    "LOG_SET_CONSOLE_PROXY_DESC", "LOG_SET_FILE_LOG_PROXY_DESC",
 ]
 
 LOG_SET_CONSOLE_PROXY = "/YomkLogger/set_console_log_proxy"
@@ -24,14 +25,14 @@ LOG_SET_FILE_LOG_PROXY = "/YomkLogger/set_file_log_proxy"
 LOG_CONSOLE_LOG = "/YomkLogger/console_log"
 LOG_CREATE_FILE_LOGGER = "/YomkLogger/create_file_logger"
 LOG_FILE_LOG = "/YomkLogger/file_log"
-LOG_WRITE_FILE_LOG = "/YomkLogger/write_file_log"
-LOG_DELETE_LOGGER = "/YomkLogger/delete_logger"
-LOG_ON_CONSOLE_LOG_BY_LEVEL = "/YomkLogger/on_console_log_by_level"
-LOG_OFF_CONSOLE_LOG_BY_LEVEL = "/YomkLogger/off_console_log_by_level"
-LOG_ON_FILE_LOG_BY_LEVEL = "/YomkLogger/on_file_log_by_level"
-LOG_OFF_FILE_LOG_BY_LEVEL = "/YomkLogger/off_file_log_by_level"
+LOG_FLUSH_FILE_LOGGER = "/YomkLogger/flush_file_logger"
+LOG_REMOVE_FILE_LOGGER = "/YomkLogger/remove_file_logger"
+LOG_ENABLE_CONSOLE_LOG_BY_LEVEL = "/YomkLogger/enable_console_log_by_level"
+LOG_DISABLE_CONSOLE_LOG_BY_LEVEL = "/YomkLogger/disable_console_log_by_level"
+LOG_ENABLE_FILE_LOG_BY_LEVEL = "/YomkLogger/enable_file_log_by_level"
+LOG_DISABLE_FILE_LOG_BY_LEVEL = "/YomkLogger/disable_file_log_by_level"
 LOG_LOGGERS = "/YomkLogger/loggers"
-LOG_LOGGER = "/YomkLogger/logger"
+LOG_ENTRY_INFO = "/YomkLogger/entry_info"
 LOG_ALL = "/YomkLogger/all"
 LOG_FILE_GLOBAL_STATE = "/YomkLogger/file_global_state"
 LOG_CONSOLE_GLOBAL_STATE = "/YomkLogger/console_global_state"
@@ -95,14 +96,14 @@ LogFile 包：logger 日志器名；dir 落盘目录（多级不存在时递归�
 data 无负载，msg "success"。
 
 # Behavior
-同步执行：创建目录与 <dir>/<logger>.log（truncate 语义建空文件）并登记到文件日志器表；日志先入内存缓冲，落盘由 /write_file_log 触发。
+同步执行：创建目录与 <dir>/<logger>.log（truncate 语义建空文件）并登记到文件日志器表；日志先入内存缓冲，落盘由 /flush_file_logger 触发。
 
 # Notes
 非幂等——重名创建必 Failed；Invalid=logger/dir 为空；Failed=重名/建目录或建文件 IO 失败；msg 非 LogFile → Failed。
 """
 LOG_FILE_LOG_DESC = """
 # Overview
-向指定文件日志器缓冲写入一条日志；不落盘，需 /write_file_log 触发。
+向指定文件日志器缓冲写入一条日志；不落盘，需 /flush_file_logger 触发。
 
 # Inputs
 Log 包：logger 日志器名（不可为空）；level/log/tag 语义同控制台侧，tag 为空串时不加前缀。
@@ -116,7 +117,7 @@ data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
 # Notes
 日志器不存在或 logger 为空 → Failed；未知 level 回退 Info 并 WARN；msg 非 Log → Failed。
 """
-LOG_WRITE_FILE_LOG_DESC = """
+LOG_FLUSH_FILE_LOGGER_DESC = """
 # Overview
 把指定文件日志器的内存缓冲追加落盘并清空缓冲。
 
@@ -132,7 +133,7 @@ data 无负载，msg "success"。
 # Notes
 日志器不存在 → Failed；落盘 I/O 在端点调用线程内、持文件表读锁完成（期间阻塞其它文件日志写入与查找）；打开文件失败仅 ERROR 留痕且缓冲保留；msg 非 String → Failed。
 """
-LOG_DELETE_LOGGER_DESC = """
+LOG_REMOVE_FILE_LOGGER_DESC = """
 # Overview
 删除指定名字的日志器：控制台表与文件表各删一次同名项。
 
@@ -140,7 +141,7 @@ LOG_DELETE_LOGGER_DESC = """
 String 包，value 为日志器名。
 
 # Outputs
-data 无负载，msg "deleted console:<N> file:<M>"（N/M 为各表实际删除条数）。
+data 无负载，msg "removed console:<N> file:<M>"（N/M 为各表实际删除条数）。
 
 # Behavior
 同步执行：分段持两把写锁不嵌套；文件日志器最后引用锁外释放，析构时自动把缓冲落盘（缓冲内容不丢）；两表都不存在同名项 → Failed。
@@ -148,7 +149,7 @@ data 无负载，msg "deleted console:<N> file:<M>"（N/M 为各表实际删除�
 # Notes
 不删除磁盘上的 .log 文件（清理归调用方）；名空 → Invalid；"main" 控制台日志器也可被删除，之后再次发日志会按名重建；msg 非 String → Failed。
 """
-LOG_ON_CONSOLE_LOG_BY_LEVEL_DESC = """
+LOG_ENABLE_CONSOLE_LOG_BY_LEVEL_DESC = """
 # Overview
 打开 Log 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
@@ -164,7 +165,7 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 # Notes
 逐器路径不惰性创建，日志器不存在 → Failed；两级 AND 生效，任一级关闭即不输出；msg 非 Log → Failed。
 """
-LOG_OFF_CONSOLE_LOG_BY_LEVEL_DESC = """
+LOG_DISABLE_CONSOLE_LOG_BY_LEVEL_DESC = """
 # Overview
 关闭 Log 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
@@ -180,7 +181,7 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 # Notes
 逐器路径不惰性创建，日志器不存在 → Failed；两级 AND 生效，任一级关闭即不输出；msg 非 Log → Failed。
 """
-LOG_ON_FILE_LOG_BY_LEVEL_DESC = """
+LOG_ENABLE_FILE_LOG_BY_LEVEL_DESC = """
 # Overview
 打开 Log 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
@@ -196,7 +197,7 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 # Notes
 文件侧主闸与控制台侧互相独立；逐器路径不惰性创建，日志器不存在 → Failed；msg 非 Log → Failed。
 """
-LOG_OFF_FILE_LOG_BY_LEVEL_DESC = """
+LOG_DISABLE_FILE_LOG_BY_LEVEL_DESC = """
 # Overview
 关闭 Log 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
@@ -228,7 +229,7 @@ data 为 StringArray 包（字典序），msg "ok"。
 # Notes
 其他取值 → Failed（msg 带实际类型值）；msg 非 String → Failed。
 """
-LOG_LOGGER_DESC = """
+LOG_ENTRY_INFO_DESC = """
 # Overview
 按类型 + 名查询单日志器内省快照：逐器六级别门控态、proxy_on、文件日志器目录。
 

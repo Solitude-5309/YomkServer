@@ -180,7 +180,7 @@ srv_info().fn_url("/XxxService/my_desc").get_info()  # 单函数元信息（结�
 srv_info().all()                                   # 全量拓扑（ServerServiceInfo 层级列表：service_name + funcs）
 ```
 
-服务器层内省之外，四个内置模块均提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().list()/get_info()/status()` 与 `log_mgr().all()`——`.all()` 仅 `log_mgr()` 直调可达），见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
+服务器层内省之外，四个内置模块均提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().loggers()/info()/status()` 与 `log_mgr().all()`——`.all()` 仅 `log_mgr()` 直调可达），见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
 
 ## 任务三：创建扩展库
 
@@ -300,7 +300,7 @@ class MyService(YomkService):
 
 - 业务体内日志用发射链：`log().tag(tag).info(*args)`（六级别 `debug/info/warn/error/trace/fatal`，级别枚举 `Log.eTrace=0..eFatal=5`），位置前缀 `[行号]` 自动注入调用处
 - 无独立 tag 需求时省略 `.tag()`（缺省日志器名 `"main"`；tag 即日志器名，首次使用惰性创建）
-- 文件日志先注册再发射：`log_mgr().dir(d).file(name).create()` → `log().to_sink(name).tag(tag).info(*args)`（`to_sink` 未知名 `Failed`、不惰性创建）
+- 文件日志先注册再发射：`log_mgr().dir(d).file(name).create()` → `log().to_file(name).tag(tag).info(*args)`（`to_file` 未知名 `Failed`、不惰性创建）
 - 输出行格式：`[YYYY-MM-DD HH:MM:SS.mmm] [INFO ] [tag] [行号] 内容`
 - 叙事横幅/演示输出走 `print`，不占日志通道
 - 详细语义（两级门控、代理、内省归因）见仓库根 [docs/YomkLogger.md](../../docs/YomkLogger.md)
