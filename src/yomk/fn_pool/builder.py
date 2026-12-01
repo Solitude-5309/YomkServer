@@ -9,7 +9,7 @@ from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.YomkMsg import unpack
 from yomk.server import _facade
 from yomk.server.YomkService import _yomk_weak_slot_fill
-from yomk.url.fn_pool import (FP_ALL, FP_CALL, FP_NAME, FP_NAMES,
+from yomk.url.fn_pool import (FP_ALL, FP_CALL, FP_ENTRY_INFO, FP_NAMES,
                               FP_REGISTER, FP_UNREGISTER)
 
 
@@ -19,13 +19,13 @@ class FnPoolBuilder:
     函数池域链式 Builder：注册、调用与内省。
 
     Usage:
-        Register:   fn_pool().fn_name(n).fn(f).msg_name(m).description(d).install()
-        Unregister: fn_pool().fn_name(n).uninstall()
+        Install:    fn_pool().fn_name(n).fn(f).msg_name(m).description(d).install()
+        Uninstall:  fn_pool().fn_name(n).uninstall()
         Call:       fn_pool().fn_name(n).msg(data).call()
-        Query:      list() / fn_name(n).get_info() / all()
+        Query:      fn_names() / fn_name(n).info() / all()
 
         install/uninstall 返回三态 ResStatus；call 阻塞执行并返回 Response；
-        内省终结返回 Response，list()/all() 的 data 为裸 list。
+        内省终结返回 Response，fn_names()/all() 的 data 为裸 list。
     """
 
     def __init__(self):
@@ -58,7 +58,7 @@ class FnPoolBuilder:
         return self
 
     def install(self):
-        """Register the accumulated function; returns a tri-state status.
+        """Install the accumulated function; returns a tri-state status.
 
         注册累积的函数；名称为空或同名已存在时失败，返回三态 ResStatus。
         """
@@ -81,7 +81,7 @@ class FnPoolBuilder:
         """
         return _facade.api_request(FP_CALL, CallFunction(self._name, self._msg))
 
-    def list(self):
+    def fn_names(self):
         """Return all registered function names as a plain list.
 
         返回全部已注册函数名（裸 list）；未初始化返回 Invalid，类型不符返回 Failed。
@@ -94,12 +94,12 @@ class FnPoolBuilder:
             res.data = r.msg.items
         return res
 
-    def get_info(self):
+    def info(self):
         """Return introspection metadata of the target function.
 
         返回指定函数的内省元信息；函数不存在返回 Failed。
         """
-        return _facade.api_request(FP_NAME, String(self._name))
+        return _facade.api_request(FP_ENTRY_INFO, String(self._name))
 
     def all(self):
         """Return introspection metadata of all functions as a plain list.

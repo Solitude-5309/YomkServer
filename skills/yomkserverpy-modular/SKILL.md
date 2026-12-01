@@ -180,7 +180,7 @@ srv_info().fn_url("/XxxService/my_desc").get_info()  # 单函数元信息（结�
 srv_info().all()                                   # 全量拓扑（ServerServiceInfo 层级列表：service_name + funcs）
 ```
 
-服务器层内省之外，四个内置模块均提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).info()/all()`、FunctionPool 的 `fn_pool().list()/fn_name(n).get_info()/all()`、Logger 的 `log_mgr().console()/file().list()/get_info()/status()` 与 `log_mgr().all()`——`.all()` 仅 `log_mgr()` 直调可达），见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
+服务器层内省之外，四个内置模块均提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().list()/get_info()/status()` 与 `log_mgr().all()`——`.all()` 仅 `log_mgr()` 直调可达），见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
 
 ## 任务三：创建扩展库
 

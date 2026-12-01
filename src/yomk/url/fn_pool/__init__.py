@@ -6,23 +6,23 @@
 __all__ = [
     "FP_ALL",
     "FP_CALL",
-    "FP_NAME",
+    "FP_ENTRY_INFO",
     "FP_NAMES",
     "FP_REGISTER",
     "FP_UNREGISTER",
     "FP_ALL_DESC",
     "FP_CALL_DESC",
-    "FP_NAME_DESC",
+    "FP_ENTRY_INFO_DESC",
     "FP_NAMES_DESC",
     "FP_REGISTER_DESC",
     "FP_UNREGISTER_DESC",
 ]
 
-FP_REGISTER = "/YomkFunctionPool/register"
-FP_UNREGISTER = "/YomkFunctionPool/unregister"
+FP_REGISTER = "/YomkFunctionPool/install"
+FP_UNREGISTER = "/YomkFunctionPool/uninstall"
 FP_CALL = "/YomkFunctionPool/call"
 FP_NAMES = "/YomkFunctionPool/names"
-FP_NAME = "/YomkFunctionPool/name"
+FP_ENTRY_INFO = "/YomkFunctionPool/entry_info"
 FP_ALL = "/YomkFunctionPool/all"
 
 FP_REGISTER_DESC = """
@@ -33,7 +33,7 @@ FP_REGISTER_DESC = """
 Function 包：name 函数名；func 处理函数；msg_name 期望消息类型名（仅元数据，可空）；description 函数说明（仅元数据，可空）。
 
 # Outputs
-data 无负载；首次注册 msg "register function success"，同名热替换 msg "function '<名>' already exists, hot-swap to current function"（status 仍为 Succeeded）。
+data 无负载；首次注册 msg "install function success"，同名热替换 msg "function '<名>' already exists, hot-swap to current function"（status 仍为 Succeeded）。
 
 # Behavior
 同步执行，写函数表；注册后即可经 /call 或统一请求通道调用；热替换时 WARN 留痕。
@@ -49,13 +49,13 @@ FP_UNREGISTER_DESC = """
 String 包，value 为函数名。
 
 # Outputs
-data 无负载，msg "unregister function success"。
+data 无负载，msg "uninstall function success"。
 
 # Behavior
 同步执行，从函数表移除；未注册时 Failed（非幂等）。
 
 # Notes
-Invalid=函数名为空；注销后 /call 与 /name 均不再命中；msg 非 String → Failed。
+Invalid=函数名为空；注销后 /call 与 /entry_info 均不再命中；msg 非 String → Failed。
 """
 FP_CALL_DESC = """
 # Overview
@@ -89,7 +89,7 @@ data 为 StringArray 包（字典序），msg "ok"。
 # Notes
 空池返回空表而非 Failed。
 """
-FP_NAME_DESC = """
+FP_ENTRY_INFO_DESC = """
 # Overview
 查询单函数元信息：期望消息类型名与函数说明。
 

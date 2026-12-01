@@ -770,7 +770,7 @@ resp = fn_pool().fn_name("validate_amount").msg(String("100.5")).call()
 fn_pool().fn_name("calc_sum").fn(calc_sum_v2).install()
 
 # 单函数内省：命中 msg 恒 "ok"，data 为 FuncInfo 包（func_name/msg_name/description）
-resp = fn_pool().fn_name("calc_sum").get_info()   # msg_name=IntArray.TYPE_NAME, description="对整数列表求和"
+resp = fn_pool().fn_name("calc_sum").info()   # msg_name=IntArray.TYPE_NAME, description="对整数列表求和"
 
 # 注销与未命中口径（not-found 归 Failed 不归 Invalid）
 fn_pool().fn_name("calc_sum").uninstall()          # Succeeded
@@ -852,7 +852,7 @@ srv_info().fn_url("/DemoService/not_exist").get_info()  # Failed
 resp = srv_info().all()
 ```
 
-说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().list()/fn_name(n).get_info()/all()`、Logger 的 `log_mgr().console()/file().list()/get_info()/status()/all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
+说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().list()/get_info()/status()/all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
 
 ## 示例6：日志
 

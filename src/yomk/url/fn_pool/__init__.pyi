@@ -2,14 +2,14 @@ __all__: list[str]
 
 FP_ALL: str
 FP_CALL: str
-FP_NAME: str
+FP_ENTRY_INFO: str
 FP_NAMES: str
 FP_REGISTER: str
 FP_UNREGISTER: str
 
 FP_ALL_DESC: str
 FP_CALL_DESC: str
-FP_NAME_DESC: str
+FP_ENTRY_INFO_DESC: str
 FP_NAMES_DESC: str
 FP_REGISTER_DESC: str
 FP_UNREGISTER_DESC: str

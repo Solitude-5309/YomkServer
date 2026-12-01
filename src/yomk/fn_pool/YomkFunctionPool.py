@@ -9,7 +9,7 @@ from yomk.server import YomkService
 from yomk.url.fn_pool import (
     FP_ALL_DESC,
     FP_CALL_DESC,
-    FP_NAME_DESC,
+    FP_ENTRY_INFO_DESC,
     FP_NAMES_DESC,
     FP_REGISTER_DESC,
     FP_UNREGISTER_DESC,
@@ -24,19 +24,19 @@ class YomkFunctionPool(YomkService):
         self._functions_mutex = rwlock.RWLockFair()
 
     def init(self):
-        # URL 装配顺序/register /unregister /call /names /name /all
-        self.install_func("/register", self.registerFunction, Function.TYPE_NAME,
+        # URL 装配顺序/install /uninstall /call /names /entry_info /all
+        self.install_func("/install", self.installFunction, Function.TYPE_NAME,
                           FP_REGISTER_DESC)
-        self.install_func("/unregister", self.unRegisterFunction, String.TYPE_NAME,
+        self.install_func("/uninstall", self.uninstallFunction, String.TYPE_NAME,
                           FP_UNREGISTER_DESC)
         self.install_func("/call", self.callFunction, CallFunction.TYPE_NAME,
                           FP_CALL_DESC)
         # 调试内省接口，端点挂在本服务 funcMap
         self.install_func("/names", self.funcNames, "", FP_NAMES_DESC)
-        self.install_func("/name", self.funcInfo, String.TYPE_NAME, FP_NAME_DESC)
+        self.install_func("/entry_info", self.entryInfo, String.TYPE_NAME, FP_ENTRY_INFO_DESC)
         self.install_func("/all", self.listAll, "", FP_ALL_DESC)
 
-    def registerFunction(self, function):
+    def installFunction(self, function):
         # 端点载荷形参一律不带类型注解：Cython 会把注解编译为边界 TypeError，
         # 使下方运行时守卫失效（pyi 同理标注 Any）
         r = unpack(function, Function)
@@ -60,9 +60,9 @@ class YomkFunctionPool(YomkService):
                 return Response(ResStatus.Succeeded, msg)
             self._functions[r.msg.name] = r.msg
 
-        return Response(ResStatus.Succeeded, "register function success")
+        return Response(ResStatus.Succeeded, "install function success")
 
-    def unRegisterFunction(self, func_name):
+    def uninstallFunction(self, func_name):
         # 注销已注册函数：参数无效 Invalid、
         # 未注册 Failed（not-found 框架惯例；Invalid 仅用于参数无效）
         r = unpack(func_name, String)
@@ -74,14 +74,14 @@ class YomkFunctionPool(YomkService):
 
         with self._functions_mutex.gen_wlock():
             if func_name not in self._functions:
-                # 名字有效但未注册:ResStatus::Failed(与 funcInfo/Context/EventLoop 的
+                # 名字有效但未注册:ResStatus::Failed(与 entryInfo/Context/EventLoop 的
                 # not-found 惯例一致;ResStatus::Invalid 仅用于参数无效)
                 return Response(
                     ResStatus.Failed,
                     "function '" + func_name + "' is not registered")
             del self._functions[func_name]
 
-        return Response(ResStatus.Succeeded, "unregister function success")
+        return Response(ResStatus.Succeeded, "uninstall function success")
 
     def callFunction(self, call_func):
         r = unpack(call_func, CallFunction)
@@ -94,7 +94,7 @@ class YomkFunctionPool(YomkService):
         with self._functions_mutex.gen_rlock():
             entry = self._functions.get(r.msg.name)
             if entry is None:
-                # 未注册同 unregister:ResStatus::Failed(not-found 框架惯例)
+                # 未注册同 uninstall:ResStatus::Failed(not-found 框架惯例)
                 return Response(
                     ResStatus.Failed,
                     "function '" + r.msg.name + "' is not registered")
@@ -108,7 +108,7 @@ class YomkFunctionPool(YomkService):
             names = sorted(self._functions)
         return Response(ResStatus.Succeeded, "ok", StringArray(names))
 
-    def funcInfo(self, func_name):
+    def entryInfo(self, func_name):
         # 内省：单个函数元信息查询，命中返回结构化 FuncInfo 包（msg 恒 "ok"，数据走 data）
         r = unpack(func_name, String)
         if not r:

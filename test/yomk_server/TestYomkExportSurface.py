@@ -68,9 +68,9 @@ EXPECTED = {
     # url 常量池（yomk.url 命名空间 + 各域子包，与 msg 同构）：无 __version__（非版本化域），
     # 每域导出 URL 常量 + 与之一一对应的 *_DESC 内省描述常量
     "url.fn_pool": [
-        "FP_ALL", "FP_CALL", "FP_NAME", "FP_NAMES", "FP_REGISTER",
+        "FP_ALL", "FP_CALL", "FP_ENTRY_INFO", "FP_NAMES", "FP_REGISTER",
         "FP_UNREGISTER",
-        "FP_ALL_DESC", "FP_CALL_DESC", "FP_NAME_DESC", "FP_NAMES_DESC",
+        "FP_ALL_DESC", "FP_CALL_DESC", "FP_ENTRY_INFO_DESC", "FP_NAMES_DESC",
         "FP_REGISTER_DESC", "FP_UNREGISTER_DESC",
     ],
     "url.log": [

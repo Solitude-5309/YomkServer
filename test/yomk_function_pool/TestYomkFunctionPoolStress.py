@@ -1,7 +1,7 @@
 """
 TestYomkFunctionPoolStress.py —— YomkFunctionPool 压力测试（5 节 17 断言 + 7 [BASELINE]）
 
-节结构（S1 单线程 register/call 热路径/unregister 吞吐 /
+节结构（S1 单线程 install/call 热路径/uninstall 吞吐 /
 S2 多线程并发 call 吞吐 / S3 全生命周期 churn 四相守恒 / S4 超大函数名压力 /
 S5 API 端到端混合负载五相守恒）。
 
@@ -77,11 +77,11 @@ def main():
     check(server is not None, "init(1) 返回 server 实例")
 
     # ========================================================================
-    # S1: 单线程 register/call/unregister 吞吐
+    # S1: 单线程 install/call/uninstall 吞吐
     # ========================================================================
-    print("\n--- S1: 单线程 register/call/unregister 吞吐 ---")
+    print("\n--- S1: 单线程 install/call/uninstall 吞吐 ---")
 
-    # Phase A: register N unique names
+    # Phase A: install N unique names
     reg_ok = 0
     t0 = time.perf_counter()
     for i in range(n):
@@ -90,11 +90,11 @@ def main():
             reg_ok += 1
     t1 = time.perf_counter()
     reg_ms = (t1 - t0) * 1000.0
-    record_baseline("S1_register", n, reg_ms)
+    record_baseline("S1_install", n, reg_ms)
 
-    check(reg_ok == n, f"S1: register 守恒 {reg_ok}/{n}")
+    check(reg_ok == n, f"S1: install 守恒 {reg_ok}/{n}")
 
-    # Phase B: call one pre-registered hot function N times
+    # Phase B: call one pre-installed hot function N times
     call_ok = 0
     t2 = time.perf_counter()
     for _ in range(n):
@@ -107,7 +107,7 @@ def main():
 
     check(call_ok == n, f"S1: call 热路径守恒 {call_ok}/{n}")
 
-    # Phase C: unregister N unique names
+    # Phase C: uninstall N unique names
     unreg_ok = 0
     t4 = time.perf_counter()
     for i in range(n):
@@ -116,9 +116,9 @@ def main():
             unreg_ok += 1
     t5 = time.perf_counter()
     unreg_ms = (t5 - t4) * 1000.0
-    record_baseline("S1_unregister", n, unreg_ms)
+    record_baseline("S1_uninstall", n, unreg_ms)
 
-    check(unreg_ok == n, f"S1: unregister 守恒 {unreg_ok}/{n}")
+    check(unreg_ok == n, f"S1: uninstall 守恒 {unreg_ok}/{n}")
 
     # ========================================================================
     # S2: 多线程并发 call 吞吐
@@ -153,7 +153,7 @@ def main():
     fn_pool().fn_name("s2_hot").uninstall()
 
     # ========================================================================
-    # S3: 全生命周期 churn（register→call→unregister→call(Failed) x N）
+    # S3: 全生命周期 churn（install→call→uninstall→call(Failed) x N）
     # ========================================================================
     print("\n--- S3: 全生命周期 churn ---")
 
@@ -177,10 +177,10 @@ def main():
     elapsed = (t1 - t0) * 1000.0
     record_baseline("S3_churn_4ops", n * 4, elapsed)
 
-    check(reg_ok == n, f"S3: churn register 守恒 {reg_ok}/{n}")
+    check(reg_ok == n, f"S3: churn install 守恒 {reg_ok}/{n}")
     check(call_ok == n, f"S3: churn call 守恒 {call_ok}/{n}")
-    check(unreg_ok == n, f"S3: churn unregister 守恒 {unreg_ok}/{n}")
-    check(post_no == n, f"S3: churn post-unregister Failed 守恒 {post_no}/{n}")
+    check(unreg_ok == n, f"S3: churn uninstall 守恒 {unreg_ok}/{n}")
+    check(post_no == n, f"S3: churn post-uninstall Failed 守恒 {post_no}/{n}")
 
     # ========================================================================
     # S4: 超大函数名压力（65536 字节）
@@ -206,9 +206,9 @@ def main():
     elapsed = (t1 - t0) * 1000.0
     record_baseline("S4_bigname_3ops", rounds * 3, elapsed)
 
-    check(reg_ok == rounds, f"S4: 大名 register 守恒 {reg_ok}/{rounds}")
+    check(reg_ok == rounds, f"S4: 大名 install 守恒 {reg_ok}/{rounds}")
     check(call_ok == rounds, f"S4: 大名 call 守恒 {call_ok}/{rounds}")
-    check(unreg_ok == rounds, f"S4: 大名 unregister 守恒 {unreg_ok}/{rounds}")
+    check(unreg_ok == rounds, f"S4: 大名 uninstall 守恒 {unreg_ok}/{rounds}")
 
     # 最终确认已清理
     r = fn_pool().fn_name(big_name).call()
@@ -230,7 +230,7 @@ def main():
 
     t0 = time.perf_counter()
     for g in range(groups):
-        # register 10
+        # install 10
         for k in range(k_group_size):
             resp = fn_pool().fn_name(make_name("s5_mix_", g * k_group_size + k)).fn(stress_noop_func).install()
             if resp == ResStatus.Succeeded:
@@ -241,11 +241,11 @@ def main():
             if resp.status == ResStatus.Succeeded:
                 call_ok += 1
         # introspect
-        if fn_pool().list().status == ResStatus.Succeeded:
+        if fn_pool().fn_names().status == ResStatus.Succeeded:
             info_names_ok += 1
         if fn_pool().all().status == ResStatus.Succeeded:
             info_all_ok += 1
-        # unregister 10
+        # uninstall 10
         for k in range(k_group_size):
             resp = fn_pool().fn_name(make_name("s5_mix_", g * k_group_size + k)).uninstall()
             if resp == ResStatus.Succeeded:
@@ -257,7 +257,7 @@ def main():
 
     expected_per_type = groups * k_group_size
     check(reg_ok == expected_per_type,
-          f"S5: 混合 register 守恒 {reg_ok}/{expected_per_type}")
+          f"S5: 混合 install 守恒 {reg_ok}/{expected_per_type}")
     check(call_ok == expected_per_type,
           f"S5: 混合 call 守恒 {call_ok}/{expected_per_type}")
     check(info_names_ok == groups,
@@ -265,7 +265,7 @@ def main():
     check(info_all_ok == groups,
           f"S5: INFO_ALL 守恒 {info_all_ok}/{groups}")
     check(unreg_ok == expected_per_type,
-          f"S5: 混合 unregister 守恒 {unreg_ok}/{expected_per_type}")
+          f"S5: 混合 uninstall 守恒 {unreg_ok}/{expected_per_type}")
 
     print(f"\n=== Result: {PASS}/{PASS + FAIL} passed, {FAIL} failed ===")
     sys.exit(0 if FAIL == 0 else 1)

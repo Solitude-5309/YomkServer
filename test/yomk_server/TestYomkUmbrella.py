@@ -60,7 +60,7 @@ EXPECTED_HEADS = {
         "groups", "all", "msg"]),
     "fn_pool": ("FnPoolBuilder", [
         "fn_name", "fn", "msg_name", "description", "msg", "install",
-        "uninstall", "call", "list", "get_info", "all"]),
+        "uninstall", "call", "fn_names", "info", "all"]),
     "event_loop": ("EventLoopBuilder", [
         "loop", "handle_fn", "msg_name", "msg", "tag", "on_done", "tag_count",
         "start", "stop", "post", "post_wait", "destroy", "loops", "info",
@@ -227,15 +227,15 @@ def main():
     ret = fn_pool().fn_name("/umb_echo").fn(umb_echo).msg_name(
         String.TYPE_NAME).description("umbrella s6").install()
     check(ret == Succeeded, "S6: install Succeeded")
-    res = fn_pool().fn_name("/umb_echo").get_info()
+    res = fn_pool().fn_name("/umb_echo").info()
     info = res.data
     check(res.status == ResStatus.Succeeded and info is not None and
           info.func_name == "/umb_echo" and info.msg_name == String.TYPE_NAME and
           info.description == "umbrella s6",
-          f"S6: get_info 三字段对表（实际 {info}）")
-    res = fn_pool().list()
+          f"S6: info 三字段对表（实际 {info}）")
+    res = fn_pool().fn_names()
     check(res.status == ResStatus.Succeeded and "/umb_echo" in (res.data or []),
-          f"S6: list 含 /umb_echo（实际 {res.data!r}）")
+          f"S6: fn_names 含 /umb_echo（实际 {res.data!r}）")
     res = fn_pool().fn_name("/umb_echo").msg(String("ping")).call()
     hit = unpack(res.data, String)
     check(res.status == ResStatus.Succeeded and res.msg == "echo" and hit

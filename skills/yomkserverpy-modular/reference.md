@@ -261,7 +261,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `fn_pool().fn_name(name).fn(f).msg_name(m).description(d)` | `.install()` → `ResStatus`；`msg_name`/`description` 内省元数据可省略；**同名重复 install 即运行时热替换**（`Succeeded`，诊断 WARN 与 `Response.msg` 同串 `"function '<名>' already exists, hot-swap to current function"`） |
 | `fn_pool().fn_name(name)` | `.uninstall()` → `ResStatus`（名字不存在 `Failed`） |
 | `fn_pool().fn_name(name).msg(msg)` | `.call()` → `Response`（**阻塞至函数执行完成**；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由被调函数自行 `unpack` / 守卫；名字不存在 `Failed`） |
-| `fn_pool().fn_name(name)` / — | `.get_info()` 单函数 `FuncInfo` / `.list()` 函数名清单 / `.all()` 全量 `FuncInfo`，均 → `Response` |
+| `fn_pool().fn_name(name)` / — | `.info()` 单函数 `FuncInfo` / `.fn_names()` 函数名清单 / `.all()` 全量 `FuncInfo`，均 → `Response` |
 
 语义注记：
 

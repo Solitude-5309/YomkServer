@@ -81,7 +81,7 @@ s3_gate_release = threading.Event()
 
 def s3_gated_func(msg):
     s3_exec.append(1)
-    # 此时 callFunction 的读锁已释放，本函数在锁外执行——主线程可安全获取写锁做 unregister
+    # 此时 callFunction 的读锁已释放，本函数在锁外执行——主线程可安全获取写锁做 uninstall
     s3_gate_started.set()
     s3_gate_release.wait()
     return Response(ResStatus.Succeeded, "s3_gated_done")
@@ -311,7 +311,7 @@ def main():
     s5_reg_ok = []
     s5_introspect = []
 
-    def registerer():
+    def installer():
         # 2 线程：反复注册/更新同名（最大互斥争用）
         for _ in range(k_rounds):
             resp = fn_pool().fn_name("c5_probe").fn(s5_probe_func).install()
@@ -319,7 +319,7 @@ def main():
                 s5_reg_ok.append(1)
 
     def s5_caller():
-        # 2 线程：CALL 同名（可能 Succeeded 或 Failed 取决于 unregister 时序）
+        # 2 线程：CALL 同名（可能 Succeeded 或 Failed 取决于 uninstall 时序）
         for _ in range(k_rounds):
             resp = fn_pool().fn_name("c5_probe").call()
             s5_caller_total.append(1)
@@ -328,7 +328,7 @@ def main():
             elif resp.status == ResStatus.Failed:
                 s5_caller_no.append(1)
 
-    def unregisterer():
+    def uninstaller():
         # 1 线程：反复注销同名
         for _ in range(k_rounds):
             resp = fn_pool().fn_name("c5_probe").uninstall()
@@ -336,20 +336,20 @@ def main():
                 s5_unreg_ok.append(1)
             elif resp == ResStatus.Failed:
                 s5_unreg_no.append(1)
-            # 短暂让步让 registerer 有机会重新注册
+            # 短暂让步让 installer 有机会重新注册
             time.sleep(0.00005)
 
     def introspector():
         # 1 线程：INFO_NAMES 轮询
         for _ in range(k_rounds):
-            resp = fn_pool().list()
+            resp = fn_pool().fn_names()
             if resp.status == ResStatus.Succeeded:
                 s5_introspect.append(1)
             time.sleep(0.0001)
 
-    threads = [threading.Thread(target=registerer) for _ in range(2)]
+    threads = [threading.Thread(target=installer) for _ in range(2)]
     threads += [threading.Thread(target=s5_caller) for _ in range(2)]
-    threads += [threading.Thread(target=unregisterer),
+    threads += [threading.Thread(target=uninstaller),
                 threading.Thread(target=introspector)]
     for t in threads:
         t.start()
@@ -366,13 +366,13 @@ def main():
     check(caller_total == expected_total,
           f"S5: caller 总尝试 == {expected_total}")
     check(len(s5_reg_ok) == 2 * k_rounds,
-          "S5: registerer 全部成功（注册/更新幂等）")
+          "S5: installer 全部成功（注册/更新幂等）")
     check(len(s5_unreg_ok) + len(s5_unreg_no) == k_rounds,
-          f"S5: unregisterer 守恒 ok+no == {k_rounds}")
+          f"S5: uninstaller 守恒 ok+no == {k_rounds}")
     check(len(s5_introspect) > 0,
           "S5: introspector 成功观测到 INFO_NAMES（无崩溃）")
     check(caller_ok > 0,
-          "S5: 至少部分 CALL 成功（registerer 在 unregisterer 间隙注册了函数）")
+          "S5: 至少部分 CALL 成功（installer 在 uninstaller 间隙注册了函数）")
 
     # 清理
     fn_pool().fn_name("c5_probe").uninstall()
