@@ -85,7 +85,7 @@ int main()
         YOMK_TEST_CHECK(resp.status == yomk::payload::ResStatus::Invalid, "request 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(resp.msg == "YomkServer is not initialized", "request 未初始化契约消息: " + resp.msg);
 
-        yomk::server().url("/Any/func").async([](yomk::payload::Response) { ++g_asyncCbCount; }).request();
+        yomk::server().url("/Any/func").async_cb([](yomk::payload::Response) { ++g_asyncCbCount; }).request();
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         YOMK_TEST_CHECK(g_asyncCbCount.load() == 0, "asyncRequest 未初始化静默返回，回调不触发");
     }
@@ -266,8 +266,8 @@ int main()
             yomk::srv_info().srv_name("/guard_srv").functions().status == yomk::payload::ResStatus::Invalid,
             "srv_info().functions() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::srv_info().fn_url("/guard_srv/f").get_info().status == yomk::payload::ResStatus::Invalid,
-            "server().get_info() 未初始化返回 ResStatus::Invalid");
+            yomk::srv_info().fn_url("/guard_srv/f").info().status == yomk::payload::ResStatus::Invalid,
+            "srv_info().info() 未初始化返回 ResStatus::Invalid");
 
         // 类型化读 get() 特殊形态：守卫返回值即调用方默认值（指针一致）
         std::shared_ptr<yomk::msgs::String> ctxDefault = std::make_shared<yomk::msgs::String>("guard_default");

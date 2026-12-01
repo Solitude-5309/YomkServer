@@ -190,10 +190,10 @@ int MyBoot::after()
     }
 
     // ---- 框架要素演示：异步请求 ----
-    // async(func).msg(msg).request()：投出后立即返回，应答在回调内处理，不阻塞启动流程
+    // async_cb(func).msg(msg).request()：投出后立即返回，应答在回调内处理，不阻塞启动流程
     yomk::server()
         .url(yomk::url::kCfgGet)
-        .async([](yomk::payload::Response r) {
+        .async_cb([](yomk::payload::Response r) {
             auto val = yomk::msgs::unpack<yomk::msgs::String>(r.data);
             yomk::log().tag("MyBoot::after").info("async get name: ", val ? val->d : r.msg);
         })
@@ -942,9 +942,9 @@ auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(resp.data);  // arr->d: [
 resp = yomk::srv_info().srv_name("/DemoService").functions();
 
 // 单函数元信息（结构化 FuncInfo 包，msg 恒 "ok"）
-resp = yomk::srv_info().fn_url("/DemoService/with_type").get_info();  // Succeeded，msgName = "String"
-resp = yomk::srv_info().fn_url("/DemoService/with_desc").get_info();  // Succeeded，msgName = "String"，description = "对函数的说明"
-resp = yomk::srv_info().fn_url("/DemoService/not_exist").get_info();  // Failed
+resp = yomk::srv_info().fn_url("/DemoService/with_type").info();  // Succeeded，msgName = "String"
+resp = yomk::srv_info().fn_url("/DemoService/with_desc").info();  // Succeeded，msgName = "String"，description = "对函数的说明"
+resp = yomk::srv_info().fn_url("/DemoService/not_exist").info();  // Failed
 
 // 全量拓扑（ServerServiceInfoList 层级包：serviceName 服务名 + funcs 函数元信息列表）
 resp = yomk::srv_info().all();
@@ -1447,12 +1447,12 @@ int main(int argc, char* argv[])
         check(false, "echo utf-8 round-trip", utf8Resp.msg);
     }
 
-    // 5. 异步请求：async(func).msg(msg).request()，回调内拿到应答
+    // 5. 异步请求：async_cb(func).msg(msg).request()，回调内拿到应答
     std::atomic<bool> done{false};
     Response asyncResp;
     yomk::server()
         .url(yomk::url::ext::kEcho)
-        .async([&done, &asyncResp](Response r) { asyncResp = r; done = true; })
+        .async_cb([&done, &asyncResp](Response r) { asyncResp = r; done = true; })
         .msg(yomk::msgs::ext::ExtEchoReq::shared(yomk::payload::ext::ExtEchoReq{"async"}))
         .request();
     for (int i = 0; !done && i < 100; ++i)
@@ -1804,10 +1804,10 @@ int main(int argc, char* argv[])
         yomk::log().info("echo: ", rsp->d.text);   // 输出: hello
     }
 
-    // 异步请求：async(func).msg(msg).request()，回调内拿应答
+    // 异步请求：async_cb(func).msg(msg).request()，回调内拿应答
     yomk::server()
         .url(yomk::url::ext::kEcho)
-        .async([](yomk::payload::Response r) { /* 应答处理 */ })
+        .async_cb([](yomk::payload::Response r) { /* 应答处理 */ })
         .msg(yomk::msgs::ext::ExtEchoReq::shared(yomk::payload::ext::ExtEchoReq{"async"}))
         .request();
 

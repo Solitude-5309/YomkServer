@@ -16,7 +16,7 @@ int YomkServerInfo::init()
 {
     installFunc("/services", &YomkServerInfo::listServices, "", yomk::url::kSrvServicesDesc);
     installFunc("/functions", &YomkServerInfo::listFunctions, yomk::msgs::String::kTypeName, yomk::url::kSrvFunctionsDesc);
-    installFunc("/function", &YomkServerInfo::functionInfo, yomk::msgs::String::kTypeName, yomk::url::kSrvFunctionDesc);
+    installFunc("/entry_info", &YomkServerInfo::entryInfo, yomk::msgs::String::kTypeName, yomk::url::kSrvEntryInfoDesc);
     installFunc("/all", &YomkServerInfo::listAll, "", yomk::url::kSrvAllDesc);
     return 0;
 }
@@ -52,7 +52,7 @@ yomk::payload::Response YomkServerInfo::listFunctions(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, "server has been destroyed"};
     }
 
-    // 结构化清单:FuncInfo 三字段与 /function 单查,/all 聚合同族(funcName 带 / 前缀 url 段)
+    // 结构化清单:FuncInfo 三字段与 /entry_info 单查,/all 聚合同族(funcName 带 / 前缀 url 段)
     std::vector<yomk::payload::FuncInfo> funcs;
     for (auto& iter : server->serviceFuncInfos(ySrvName->d))
     {
@@ -61,7 +61,7 @@ yomk::payload::Response YomkServerInfo::listFunctions(YomkConstMsgPtr msg)
     return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::FuncInfoList::shared(std::move(funcs))};
 }
 
-yomk::payload::Response YomkServerInfo::functionInfo(YomkConstMsgPtr msg)
+yomk::payload::Response YomkServerInfo::entryInfo(YomkConstMsgPtr msg)
 {
     auto yUrl = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!yUrl)
@@ -126,7 +126,7 @@ yomk::payload::Response YomkServerInfo::listAll(YomkConstMsgPtr msg)
     }
 
     // 取数锁序:serviceNames() 一次,再逐服务 serviceFuncInfos();
-    // FuncInfo 三字段与 /function 单查同族整体拷贝(funcName 为带 / 前缀 url 段)
+    // FuncInfo 三字段与 /entry_info 单查同族整体拷贝(funcName 为带 / 前缀 url 段)
     std::vector<yomk::payload::ServerServiceInfo> infos;
     for (auto& srvName : server->serviceNames())
     {

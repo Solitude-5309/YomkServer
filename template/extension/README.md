@@ -19,7 +19,7 @@
 | 标准消息 | `yomk::msgs::String` | version |
 | 失败分支 | unpack 未命中 → `ResStatus::Failed` + `result.error()` | echo 错型请求 |
 | 四件套链式 API | Url/Payload/Msg/Api；`yomk::ext()` 终结方法是统一请求链上的薄封装 | 四件套头文件 |
-| 同步与异步请求 | `yomk::server().url().msg().request()` / `.async(func)` | 测试程序 |
+| 同步与异步请求 | `yomk::server().url().msg().request()` / `.async_cb(func)` | 测试程序 |
 | 注册与所有权 | `yomk::server().srv<T>().create()`；weakFunc 短路语义 | 测试程序 |
 
 > `invoke()` 服务内直调、服务端侧 asyncRequest、event_loop/boot 域属于框架能力而非扩展接入要素，模板不演示，见 docs/ 各文档。
@@ -116,10 +116,10 @@ int main(int argc, char *argv[])
         yomk::log().info("echo: ", rsp->d.text); // 输出: hello
     }
 
-    // 异步请求：async(func).msg(msg).request()，回调内拿应答
+    // 异步请求：async_cb(func).msg(msg).request()，回调内拿应答
     yomk::server()
         .url(yomk::url::ext::kEcho)
-        .async([](yomk::payload::Response r) { /* 应答处理 */ })
+        .async_cb([](yomk::payload::Response r) { /* 应答处理 */ })
         .msg(yomk::msgs::ext::ExtEchoReq::shared(yomk::payload::ext::ExtEchoReq{"async"}))
         .request();
 

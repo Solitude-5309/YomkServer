@@ -14,7 +14,7 @@ public:
 private:
     yomk::payload::Response listServices(YomkConstMsgPtr msg);
     yomk::payload::Response listFunctions(YomkConstMsgPtr msg);
-    yomk::payload::Response functionInfo(YomkConstMsgPtr msg);
+    yomk::payload::Response entryInfo(YomkConstMsgPtr msg);
     yomk::payload::Response listAll(YomkConstMsgPtr msg);
 
 private:

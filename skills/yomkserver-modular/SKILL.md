@@ -185,8 +185,8 @@ add_executable(${PROJECT_NAME}
 // 同步：url → msg → request，单表达式内联
 yomk::payload::Response resp = yomk::server().url("/XxxService/my_func")
                                      .msg(yomk::msgs::MyData::shared(MyData{"hello", 1})).request();
-// 异步：.async(cb) 切入异步分面，.request() 返回 void，结果经 cb 送达
-yomk::server().url("/XxxService/my_func").async([](yomk::payload::Response resp) { })
+// 异步：.async_cb(cb) 切入异步分面，.request() 返回 void，结果经 cb 送达
+yomk::server().url("/XxxService/my_func").async_cb([](yomk::payload::Response resp) { })
               .msg(yomk::msgs::MyData::shared(MyData{"hello", 1})).request();
 ```
 
@@ -209,14 +209,14 @@ int XxxService::init() {
     yomk::ctx().key("key").checker_fn(weakFunc(&XxxService::myCheck)).apply();
     yomk::ctx().key("key").monitor_fn(weakFunc(&XxxService::myMonitor)).apply();
     // 异步响应回调同样适用
-    yomk::server().url("/OtherService/func").async(weakFunc(&XxxService::onResp)).msg(msg).request();
+    yomk::server().url("/OtherService/func").async_cb(weakFunc(&XxxService::onResp)).msg(msg).request();
     return 0;
 }
 ```
 
 - 丢弃语义与判活细节（引用计数 + 注销标志双层判活、`remove()`/同名替换置位注销标志即停、`shutdown()` 走排空不置位）见 [reference.md](reference.md) "installFunc / weakFunc" 与 server 域 `.remove()`/`.shutdown()` 行
 - 覆写 `virtual void deinit()` 停止非弱绑定路径的生产者（线程/定时器/外部注册），删除服务时由框架自动调用
-- **异步响应回调的生命周期要求**：`.async(cb)` 的 `cb` 框架不自动弱绑定（区别于 `installFunc`），优先用服务成员函数配合 `weakFunc(&Class::Method)`（见上例）；若必须用普通 lambda，捕获对象的生命周期必须覆盖整个异步执行期，不得捕获即将销毁的局部对象引用/指针，尽量值捕获自包含数据
+- **异步响应回调的生命周期要求**：`.async_cb(cb)` 的 `cb` 框架不自动弱绑定（区别于 `installFunc`），优先用服务成员函数配合 `weakFunc(&Class::Method)`（见上例）；若必须用普通 lambda，捕获对象的生命周期必须覆盖整个异步执行期，不得捕获即将销毁的局部对象引用/指针，尽量值捕获自包含数据
 
 ### 优雅关闭（shutdown）
 
@@ -234,7 +234,7 @@ yomk::server().shutdown();
 
 ### 服务内省（调试）
 
-框架内置 `/YomkServerInfo` 服务（随 `.init()` 自动启动），提供调试内省：服务列表、函数列表、单函数类型查询。功能函数安装时第三参声明期望消息类型（一律引用 `T::kTypeName`、禁止手写消息名字符串），**第四参写功能语义描述**——非强制约束，是让内省消费者不读源码即可理解端点行为的语义澄清。描述常量与 URL 常量同置各自 `XxxUrl.h`（URL 常量集中在前、语义描述常量集中在后（按序一一对应），命名对称，如 `kCtxCreate`/`kCtxCreateDesc`，类型 `inline constexpr const char*`），installFunc 第四参仅引用常量：一律多行 `R"(...)"` 块，固定五章节且顺序不变（`# Overview` 做什么 / `# Inputs` 载荷字段与前置参数 / `# Outputs` status·msg·data 与回调载荷 / `# Behavior` 同步异步·阻塞·副作用·线程上下文 / `# Notes` 约束·线程安全·生命周期陷阱·失败归因），某章节无内容时保留标题、正文留空；文案须与实现相符，失败按三态归因写在 Notes（Invalid=入参非法，Failed=业务未命中/冲突）。框架全部内置端点均已填写，自定义服务遵循同一格式。内省数据的消费入口为 `yomk::srv_info()`（services/functions/get_info/all），模板工程 `MyBoot::after()` 末尾提供了完整的消费演示（遍历 `/functions` 输出各端点语义）：
+框架内置 `/YomkServerInfo` 服务（随 `.init()` 自动启动），提供调试内省：服务列表、函数列表、单函数类型查询。功能函数安装时第三参声明期望消息类型（一律引用 `T::kTypeName`、禁止手写消息名字符串），**第四参写功能语义描述**——非强制约束，是让内省消费者不读源码即可理解端点行为的语义澄清。描述常量与 URL 常量同置各自 `XxxUrl.h`（URL 常量集中在前、语义描述常量集中在后（按序一一对应），命名对称，如 `kCtxCreate`/`kCtxCreateDesc`，类型 `inline constexpr const char*`），installFunc 第四参仅引用常量：一律多行 `R"(...)"` 块，固定五章节且顺序不变（`# Overview` 做什么 / `# Inputs` 载荷字段与前置参数 / `# Outputs` status·msg·data 与回调载荷 / `# Behavior` 同步异步·阻塞·副作用·线程上下文 / `# Notes` 约束·线程安全·生命周期陷阱·失败归因），某章节无内容时保留标题、正文留空；文案须与实现相符，失败按三态归因写在 Notes（Invalid=入参非法，Failed=业务未命中/冲突）。框架全部内置端点均已填写，自定义服务遵循同一格式。内省数据的消费入口为 `yomk::srv_info()`（services/functions/info/all），模板工程 `MyBoot::after()` 末尾提供了完整的消费演示（遍历 `/functions` 输出各端点语义）：
 
 ```cpp
 int XxxService::init() {
@@ -248,7 +248,7 @@ yomk::payload::Response resp = yomk::srv_info().services();
 // 指定服务的函数列表（FuncInfoList 结构化清单：funcName/msgName/description，msg 恒 "ok"）
 resp = yomk::srv_info().srv_name("/XxxService").functions();
 // 单函数元信息查询（命中返回结构化 FuncInfo 包：msgName=类型名、description=四参说明，msg 恒 "ok"）
-resp = yomk::srv_info().fn_url("/XxxService/my_func").get_info();
+resp = yomk::srv_info().fn_url("/XxxService/my_func").info();
 // 全量拓扑（ServerServiceInfoList 层级包：serviceName 服务名 + funcs 函数元信息列表）
 resp = yomk::srv_info().all();
 ```

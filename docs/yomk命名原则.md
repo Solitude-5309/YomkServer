@@ -60,7 +60,7 @@
    模块聚合头以 `Api` 结尾（`YomkPlugSysApi.h`）。
 
 ## 7. 现有惯例速查（仅记录）
-1. 内省三件套：点查 `get_info()`、枚举 `list_<宾语>()`、全量 `all()`。
+1. 内省三件套：点查 `info()`（端点 `/entry_info`）、枚举复数名词（`services`/`functions`/`keys` 等）、全量 `all()`。
 2. 分面/链式类后缀 `Builder`；三态结果枚举 `{Invalid, Succeeded, Failed}`。
 3. 消息包成员名 `d`、运行时类型标识 `kTypeName`、消息命名空间 `yomk::msgs`、载荷 `yomk::payload`。
 4. 常量命名：`k` + 域前缀驼峰 + 端点驼峰；语义描述常量为同名 + `Desc`

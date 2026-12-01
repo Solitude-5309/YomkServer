@@ -32,10 +32,10 @@
  * @li Returns Invalid if uninitialized, with diagnostics recorded
  *
  * @par Asynchronous request
- * yomk::server().url(url).async(func).msg(msg).request()
+ * yomk::server().url(url).async_cb(func).msg(msg).request()
  * @li Posts the message and returns immediately, the result is delivered via callback func
  * @li func may be nullptr: post only, no reply is taken back
- * @li .msg(msg) may appear before or after .async()
+ * @li .msg(msg) may appear before or after .async_cb()
  *
  * @par Status query
  * @li .status(): three-state terminating variant of the synchronous request, returns ResStatus only
@@ -58,7 +58,7 @@
 // @zh: par 异步请求
 // @zh: li 投递消息后立即返回，结果通过回调 func 送达
 // @zh: li func 可为 nullptr：仅投递，不取回应答
-// @zh: li .msg(msg) 可放在 .async() 之前或之后
+// @zh: li .msg(msg) 可放在 .async_cb() 之前或之后
 // @zh: par 状态查询
 // @zh: li .status()：同步请求的三态收敛终结，仅返回 ResStatus
 // @zh: li url：支持服务注册名 / 原始字符串，取自 yomk::url 常量池
@@ -90,10 +90,10 @@ inline detail::RequestBuilder server();  // 按值返回需完整类型, 定义�
 namespace yomk::detail
 {
 /**
- * @brief Asynchronous request facet: after async(), further calls accumulate via this class and terminate with request()
+ * @brief Asynchronous request facet: after async_cb(), further calls accumulate via this class and terminate with request()
  * @warning Like RequestBuilder, holds a string_view, use inline in a single expression only, never cache or reuse the builder
  */
-// @zh: 异步请求分面：async() 之后经由本类继续累积并以 request() 终结
+// @zh: 异步请求分面：async_cb() 之后经由本类继续累积并以 request() 终结
 // @zh: warning 与 RequestBuilder 同为 string_view 持有，仅限单表达式内联使用，禁止缓存复用
 class AsyncRequestBuilder
 {
@@ -152,10 +152,10 @@ inline bool requireServer()
 }
 
 /**
- * @brief Server domain builder: url/msg accumulation + request/status synchronous termination + async facet
+ * @brief Server domain builder: url/msg accumulation + request/status synchronous termination + async_cb facet
  * + lifecycle / service management terminators
  */
-// @zh: 服务器域 builder：url/msg 累积 + request/status 同步终结 + async 异步分面
+// @zh: 服务器域 builder：url/msg 累积 + request/status 同步终结 + async_cb 异步分面
 // @zh: + 生命周期 / 服务管理终结
 class RequestBuilder
 {
@@ -243,7 +243,7 @@ public:
     // @zh: func 结果回调，nullptr = 仅投递不取回
     // @zh: return 异步分面 builder（可继续 .msg() 后 .request() 终结）
     // @zh: note 已累积的消息携带进分面；非阻塞
-    AsyncRequestBuilder async(YomkResponseFunc func = nullptr)
+    AsyncRequestBuilder async_cb(YomkResponseFunc func = nullptr)
     {
         return AsyncRequestBuilder(m_url, std::move(m_msg), std::move(func));
     }

@@ -9,7 +9,7 @@
 // S2. /functions：FuncInfoList 结构化清单（funcName 带 / 前缀、msgName 类型名/空、
 // description 四参说明）；空 srvName ResStatus::Invalid；不存在服务 ResStatus::Succeeded 空表；内置
 // /YomkContext 与 /YomkServerInfo 自身条目
-// S3. /function：命中时 msg 精确等于 msgName（特殊契约，非 "ok"）、无类型函数 msg 为空；
+// S3. /entry_info：命中时 msg 精确等于 msgName（特殊契约，非 "ok"）、无类型函数 msg 为空；
 // 四参函数说明挂入数据段（msg 契约保持）、无说明函数数据段为空；
 // URL 解析边界（空串/无 / 开头/无第二个 /）；服务不存在/函数不存在契约消息；null msg
 // S4. /all：ServerServiceInfoList 结构化包（按 serviceName 查条目；funcs map 字典序
@@ -19,7 +19,7 @@
 // S6. 内置服务删除/重注册自举契约（对齐 Context Lifecycle S4/S5 模式）：删除后 4 端点不可路由、
 // 服务表快照反映删除；create() 无参重注册（构造函数固定名生效）后自举恢复
 // S7. 超长名内省边界（65536 字符服务名）：/services 行完整、/functions 条目字段、
-// /function 长名下 URL 二段解析、/all 超长条目完整无截断
+// /entry_info 长名下 URL 二段解析、/all 超长条目完整无截断
 //
 // 说明：S1-S5 经 yomk::server().init() 单例 + yomk::server() 内省终结走完整路由链；S0 类级直连
 // （include srv_info/YomkServerInfo.h，CMake 已追加 src 目录），
@@ -232,10 +232,10 @@ int main()
         YOMK_TEST_CHECK(rFunctions.status == yomk::payload::ResStatus::Failed && rFunctions.msg == "server has been destroyed",
               "/functions server destroyed: ResStatus::Failed + 契约消息");
 
-        // /function 先做 URL 解析校验，须传合法 url 越过前置校验到达 lock 失败点
-        auto rFunction = info->invoke("/function", yomk::msgs::String::shared(std::string("/Any/f")));
+        // /entry_info 先做 URL 解析校验，须传合法 url 越过前置校验到达 lock 失败点
+        auto rFunction = info->invoke("/entry_info", yomk::msgs::String::shared(std::string("/Any/f")));
         YOMK_TEST_CHECK(rFunction.status == yomk::payload::ResStatus::Failed && rFunction.msg == "server has been destroyed",
-              "/function server destroyed: ResStatus::Failed + 契约消息");
+              "/entry_info server destroyed: ResStatus::Failed + 契约消息");
 
         auto rAll = info->invoke("/all", nullptr);
         YOMK_TEST_CHECK(rAll.status == yomk::payload::ResStatus::Failed && rAll.msg == "server has been destroyed",
@@ -308,15 +308,15 @@ int main()
         auto selfFuncs = unpackFuncInfoList(self);
         YOMK_TEST_CHECK(self.status == yomk::payload::ResStatus::Succeeded && selfFuncs.size() == 4,
               "/YomkServerInfo 自身恰 4 个端点");
-        const yomk::payload::FuncInfo* function = findFunc(selfFuncs, "/function");
+        const yomk::payload::FuncInfo* function = findFunc(selfFuncs, "/entry_info");
         YOMK_TEST_CHECK(function != nullptr && function->msgName == yomk::msgs::String::kTypeName && findFunc(selfFuncs, "/all") != nullptr,
-              "自身条目含带类型 /function 与无类型 /all");
+              "自身条目含带类型 /entry_info 与无类型 /all");
     }
 
-    // ============ S3. /function ============
-    std::cout << "===== S3. /function 端点 =====" << std::endl;
+    // ============ S3. /entry_info ============
+    std::cout << "===== S3. /entry_info 端点 =====" << std::endl;
     {
-        auto hitTyped = yomk::srv_info().fn_url("/FmtSrv/echo").get_info();
+        auto hitTyped = yomk::srv_info().fn_url("/FmtSrv/echo").info();
         YOMK_TEST_CHECK(hitTyped.status == yomk::payload::ResStatus::Succeeded && hitTyped.msg == "ok",
               "命中三参函数：ResStatus::Succeeded 且 msg 恒为 ok");
         auto typedInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(hitTyped.data);
@@ -324,40 +324,40 @@ int main()
         YOMK_TEST_CHECK(typedInfo && typedInfo->d.funcName == "/echo" && typedInfo->d.msgName == yomk::msgs::String::kTypeName,
               "命中三参函数字段 funcName/msgName 一致");
 
-        auto hitPlain = yomk::srv_info().fn_url("/FmtSrv/ping").get_info();
+        auto hitPlain = yomk::srv_info().fn_url("/FmtSrv/ping").info();
         YOMK_TEST_CHECK(hitPlain.status == yomk::payload::ResStatus::Succeeded && hitPlain.msg == "ok",
               "命中两参函数：ResStatus::Succeeded 且 msg 恒为 ok");
         auto plainInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(hitPlain.data);
         YOMK_TEST_CHECK(plainInfo && plainInfo->d.funcName == "/ping" && plainInfo->d.msgName.empty(),
               "命中两参函数字段 funcName 一致且 msgName 为空");
 
-        auto emptyUrl = yomk::srv_info().fn_url("").get_info();
+        auto emptyUrl = yomk::srv_info().fn_url("").info();
         YOMK_TEST_CHECK(emptyUrl.status == yomk::payload::ResStatus::Failed && emptyUrl.msg.find("please start with /") != std::string::npos,
               "空 url 返回 ResStatus::Failed + please start with /: " + emptyUrl.msg);
 
-        auto noSlash = yomk::srv_info().fn_url("abc").get_info();
+        auto noSlash = yomk::srv_info().fn_url("abc").info();
         YOMK_TEST_CHECK(noSlash.status == yomk::payload::ResStatus::Failed && noSlash.msg.find("please start with /") != std::string::npos,
               "无 / 开头返回 ResStatus::Failed + please start with /");
 
-        auto noFuncPart = yomk::srv_info().fn_url("/FmtSrv").get_info();
+        auto noFuncPart = yomk::srv_info().fn_url("/FmtSrv").info();
         YOMK_TEST_CHECK(noFuncPart.status == yomk::payload::ResStatus::Failed &&
                   noFuncPart.msg.find("no function name") != std::string::npos,
               "无第二个 / 返回 ResStatus::Failed + no function name: " + noFuncPart.msg);
 
-        auto noSrv = yomk::srv_info().fn_url("/NoSuchSrv/f").get_info();
+        auto noSrv = yomk::srv_info().fn_url("/NoSuchSrv/f").info();
         YOMK_TEST_CHECK(noSrv.status == yomk::payload::ResStatus::Failed && noSrv.msg == "service not found: /NoSuchSrv",
               "服务不存在契约消息精确匹配: " + noSrv.msg);
 
-        auto noFunc = yomk::srv_info().fn_url("/FmtSrv/nope").get_info();
+        auto noFunc = yomk::srv_info().fn_url("/FmtSrv/nope").info();
         YOMK_TEST_CHECK(noFunc.status == yomk::payload::ResStatus::Failed && noFunc.msg == "function not found: /FmtSrv/nope",
               "函数不存在契约消息精确匹配: " + noFunc.msg);
 
-        auto nullMsg = yomk::server().url("/YomkServerInfo/function").request();
+        auto nullMsg = yomk::server().url("/YomkServerInfo/entry_info").request();
         YOMK_TEST_CHECK(nullMsg.status == yomk::payload::ResStatus::Failed && nullMsg.msg.find(std::string("msg is not ") + yomk::msgs::String::kTypeName + ", got 'null'") != std::string::npos,
               "null msg 返回 ResStatus::Failed + got 'null'（unpack 守卫）");
 
         // description 透出：四参安装的 /echo 命中时说明承载于 FuncInfo 包；无说明的 /ping 恒挂包但说明为空
-        auto hitDesc = yomk::srv_info().fn_url("/FmtSrv/echo").get_info();
+        auto hitDesc = yomk::srv_info().fn_url("/FmtSrv/echo").info();
         YOMK_TEST_CHECK(hitDesc.status == yomk::payload::ResStatus::Succeeded && hitDesc.msg == "ok",
               "四参函数命中：msg 恒为 ok");
         auto descInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(hitDesc.data);
@@ -440,7 +440,7 @@ int main()
                     g_badFuncs.fetch_add(1);
                 }
 
-                if (yomk::srv_info().fn_url("/FmtSrv/ping").get_info().status != yomk::payload::ResStatus::Succeeded)
+                if (yomk::srv_info().fn_url("/FmtSrv/ping").info().status != yomk::payload::ResStatus::Succeeded)
                 {
                     g_badStatus.fetch_add(1);
                 }
@@ -532,9 +532,9 @@ int main()
              longPing->msgName.empty()),
             "超长名下函数条目字段完整");
 
-        auto longFunction = yomk::srv_info().fn_url(longName + "/ping").get_info();
+        auto longFunction = yomk::srv_info().fn_url(longName + "/ping").info();
         YOMK_TEST_CHECK(longFunction.status == yomk::payload::ResStatus::Succeeded && longFunction.msg == "ok",
-              "超长名下 /function URL 二段解析正确（msg 恒为 ok）");
+              "超长名下 /entry_info URL 二段解析正确（msg 恒为 ok）");
         auto longFuncInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(longFunction.data);
         YOMK_TEST_CHECK(longFuncInfo && longFuncInfo->d.funcName == "/ping",
               "超长名下 URL 二段解析正确（funcName == \"/ping\"）");

@@ -7,7 +7,7 @@
 //
 // 本示例用"机械臂产线一次班次"贯穿 6 个场景：每个场景是一个 showXXX 小函数，
 // 形成独立小闭环（背景铺垫 -> 操作 -> 日志自证），允许组合多个接口；
-// 全部 4 个 yomk::server() 内省终结（services/functions/get_info/all）无一遗漏（服务注册/请求/注销/关闭
+// 全部 4 个 yomk::server() 内省终结（services/functions/info/all）无一遗漏（服务注册/请求/注销/关闭
 // 作为自省对象的素材接口随之演示）。
 //
 // 日志统一走 YomkLogger 并按 tag 分层（arm.demo 叙事与结果 / arm.station
@@ -143,7 +143,7 @@ static void logStringLine(const std::string& api, const std::string& line)
 }
 
 // 自省结果展开：单个函数 FuncInfo 的全部字段逐行展示（函数名行 + 字段行），
-// functions() 清单与 get_info() 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
+// functions() 清单与 info() 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
 // 字段行缩进对齐，元数据为空时兜底"(未指定)"
 static void logFuncInfo(const std::string& api, const yomk::payload::FuncInfo& info)
 {
@@ -378,7 +378,7 @@ static void showArmFuncLookup()
         "不存在均为 ResStatus::Failed。");
 
     logAction("调阅质量抽检函数名片");
-    yomk::payload::Response resp = yomk::srv_info().fn_url("/ArmStation/quality_check").get_info();
+    yomk::payload::Response resp = yomk::srv_info().fn_url("/ArmStation/quality_check").info();
     logResp("INFO_FUNCTION /ArmStation/quality_check", resp);
     auto info = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
     if (info)
@@ -388,7 +388,7 @@ static void showArmFuncLookup()
     logVerify("命中契约：msg 恒 ok、数据走 data；msgName=QualityCheckReq、description=第四参说明——与场景 2 清单同族");
 
     logAction("调阅状态上报函数名片");
-    resp = yomk::srv_info().fn_url("/ArmStation/report").get_info();
+    resp = yomk::srv_info().fn_url("/ArmStation/report").info();
     logResp("INFO_FUNCTION /ArmStation/report", resp);
     auto reportInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
     if (reportInfo)
@@ -398,16 +398,16 @@ static void showArmFuncLookup()
     logVerify("2 参注册的 /report msgName 为(未指定)：元数据是可选声明，不影响调用");
 
     logAction("以不以 / 开头的 url 单查", "INFO_FUNCTION ArmStation/quality_check (无/)",
-        [&] { return yomk::srv_info().fn_url("ArmStation/quality_check").get_info(); });
+        [&] { return yomk::srv_info().fn_url("ArmStation/quality_check").info(); });
 
     logAction("以缺函数名的 url 单查", "INFO_FUNCTION /ArmStation (缺函数名)",
-        [&] { return yomk::srv_info().fn_url("/ArmStation").get_info(); });
+        [&] { return yomk::srv_info().fn_url("/ArmStation").info(); });
 
     logAction("以服务不存在的 url 单查", "INFO_FUNCTION /GhostStation/hi (服务不存在)",
-        [&] { return yomk::srv_info().fn_url("/GhostStation/hi").get_info(); });
+        [&] { return yomk::srv_info().fn_url("/GhostStation/hi").info(); });
 
     logAction("以函数不存在的 url 单查", "INFO_FUNCTION /ArmStation/ghost (函数不存在)",
-        [&] { return yomk::srv_info().fn_url("/ArmStation/ghost").get_info(); });
+        [&] { return yomk::srv_info().fn_url("/ArmStation/ghost").info(); });
     logVerify("4 种坏 URL 均为 ResStatus::Failed 且 msg 说明原因：url 解析失败 / 目标不存在是普通返回值，不报错不崩溃");
 }
 

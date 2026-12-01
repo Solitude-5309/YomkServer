@@ -78,7 +78,7 @@ main.cpp → boot/MyBoot.cpp 一条线读完全部要素，启动运行即可在
 | 语义描述与内省 | Desc 五章节描述常量（installFunc 第四参）+ `yomk::srv_info().functions()` 消费 | `ConfigServiceUrl.h` / `MyBoot::after` |
 | 自定义消息收发 | `YOMK_DEFINE_MSG_NS` 声明、`shared(...)` 构造、`unpack<T>` 判空取 `->d` | `/get` `/set` |
 | Context 全局 K-V | `yomk::ctx().key(k).value(msg).create()` 写、`.msg<T>().with_default(d).get()` 读 | 配置文件路径 |
-| 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async(func).msg(m).request()` | `MyBoot::after` |
+| 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async_cb(func).msg(m).request()` | `MyBoot::after` |
 | EventLoop | `yomk::event_loop().loop(n).handle_fn(fn).start()` / `.msg(m).loop(n).post()` | `MyBoot::after` |
 | FunctionPool | `yomk::fn_pool().fn_name(n).fn(f).install()` / `.msg(m).call()` | `MyBoot::after` |
 | 日志 | `yomk::log().tag(t).info(...)` / `.error(...)` | 全程 |

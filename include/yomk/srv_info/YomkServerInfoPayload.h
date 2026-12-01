@@ -21,7 +21,7 @@ struct FuncInfo
 struct ServerServiceInfo
 {
     std::string serviceName;      // 服务名(带 / 前缀,如 "/FmtSrv")
-    std::vector<FuncInfo> funcs;  // 函数元信息(与 /function 单查同族,funcName 带 / 前缀 url 段)
+    std::vector<FuncInfo> funcs;  // 函数元信息(与 /entry_info 单查同族,funcName 带 / 前缀 url 段)
 };
 
 }  // namespace yomk::payload

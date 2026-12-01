@@ -77,12 +77,12 @@ int main(int argc, char* argv[])
         check(false, "echo utf-8 round-trip", utf8Resp.msg);
     }
 
-    // 5. 异步请求：async(func).msg(msg).request()，回调内拿到应答
+    // 5. 异步请求：async_cb(func).msg(msg).request()，回调内拿到应答
     std::atomic<bool> done{false};
     Response asyncResp;
     yomk::server()
         .url(yomk::url::ext::kEcho)
-        .async([&done, &asyncResp](Response r) { asyncResp = r; done = true; })
+        .async_cb([&done, &asyncResp](Response r) { asyncResp = r; done = true; })
         .msg(yomk::msgs::ext::ExtEchoReq::shared(yomk::payload::ext::ExtEchoReq{"async"}))
         .request();
     for (int i = 0; !done && i < 100; ++i)

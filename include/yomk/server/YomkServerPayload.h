@@ -55,9 +55,9 @@ struct Response
 // @zh: note 在请求工作线程执行；应无阻塞副作用，返回的 Response 即投递给调用方的响应
 using YomkServiceFunc = std::function<yomk::payload::Response(YomkConstMsgPtr msg)>;
 /**
- * @brief Async request completion callback: receives the response after an async() request completes
+ * @brief Async request completion callback: receives the response after an async_cb() request completes
  * @note Runs on the async request thread pool; must not synchronously wait for the same request inside the callback, does not throw
  */
-// @zh: 异步请求完成回调：async() 请求完成后收到响应
+// @zh: 异步请求完成回调：async_cb() 请求完成后收到响应
 // @zh: note 在异步请求线程池执行；回调内不得再同步等待该请求，不抛异常
 using YomkResponseFunc = std::function<void(yomk::payload::Response response)>;

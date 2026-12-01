@@ -30,7 +30,7 @@
 // 在册清单（2 个业务工位排最前 + 5 个内置服务）。
 // 场景 2 showArmLinkCheck      [REQUEST]
 // 通讯自检与寻址异常：REQUEST 同步回环拿到回包 data；请求不存在的
-// 服务/函数分别得到 service/function not found——ResStatus::Failed 是普通返回值
+// 服务/函数分别得到 service/entry_info not found——ResStatus::Failed 是普通返回值
 // 不崩溃。
 // 场景 3 showArmAsyncTeach     [ASYNC_REQUEST]
 // 异步下发示教任务：发送即返回不阻塞控制回路，回调稍后在框架异步
@@ -61,9 +61,9 @@
 // yomk::server().srv_name(name).srv_ptr(ptr).add()                注册已有实例（同名即替换）
 // yomk::server().srv_name(name).remove()                     注销服务（删除即停）
 // yomk::server().boot_ptr(cfg).run()                             启动编排（before -> start -> after）
-// yomk::server().url(u)[.msg(m)].request() / .async(cb)[.msg(m)].request()  同步 / 异步请求
+// yomk::server().url(u)[.msg(m)].request() / .async_cb(cb)[.msg(m)].request()  同步 / 异步请求
 // yomk::server().instance().get() / yomk::server().instance()            全局单例
-// yomk::srv_info().services() / .srv_name(n).functions() / .fn_url(u).get_info() / .all()  调用拓扑自省
+// yomk::srv_info().services() / .srv_name(n).functions() / .fn_url(u).info() / .all()  调用拓扑自省
 // installFunc("/x", &C::m[, yomk::msgs::Msg::kTypeName][, "desc"]) / weakFunc(&Class::Method) / 成员 request  服务侧 API
 
 #include <chrono>
@@ -167,7 +167,7 @@ static void logStringLine(const std::string& api, const std::string& line)
 }
 
 // 自省结果展开：单个函数 FuncInfo 的全部字段逐行展示（函数名行 + 字段行），
-// functions() 清单与 get_info() 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
+// functions() 清单与 info() 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
 // 字段行缩进对齐，元数据为空时兜底"(未指定)"
 static void logFuncInfo(const std::string& api, const yomk::payload::FuncInfo& info)
 {
@@ -299,7 +299,7 @@ static void showArmAsyncTeach()
     };
 
     logAction("异步下发示教点自检请求");
-    yomk::server().url("/MotionService/echo").async(onTeachDone).msg(yomk::msgs::String::shared("teach point #1")).request();
+    yomk::server().url("/MotionService/echo").async_cb(onTeachDone).msg(yomk::msgs::String::shared("teach point #1")).request();
     logVerify("ASYNC_REQUEST 无同步结果行：发送即返回，控制回路不等回调");
 
     // 等待异步回调送达，保证回调日志先于下一条验证行出现、可读
@@ -366,7 +366,7 @@ static void showArmIntrospect()
     logVerify("msgName 即 installFunc 第三参声明的期望消息类型、description 即第四参函数说明；2 参注册的 /echo 两字段为(未指定)");
 
     logAction("调阅运动指令函数名片");
-    yomk::payload::Response resp = yomk::srv_info().fn_url("/MotionService/move").get_info();
+    yomk::payload::Response resp = yomk::srv_info().fn_url("/MotionService/move").info();
     logResp("INFO_FUNCTION /MotionService/move", resp);
     auto info = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
     if (info)

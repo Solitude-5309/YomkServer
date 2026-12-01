@@ -26,7 +26,7 @@ builder 按值传递、全程 `auto` 接收，仅限单表达式内联使用（�
 | 链 | 终结与返回 |
 |---|---|
 | `yomk::server().url(u).msg(msg)` | `.request()` → `Response`，阻塞至服务应答；`.status()` → 三态 `ResStatus`（失败细节进诊断日志） |
-| `yomk::server().url(u).async(cb)` | 切入异步分面，继续 `.msg(msg)` 后 `.request()` → `void`：投递到框架内置线程池后立即返回，结果经 `cb` 送达；`cb` 传 `nullptr` 仅投递不取回；`.msg()` 可放 `.async()` 之前或之后 |
+| `yomk::server().url(u).async_cb(cb)` | 切入异步分面，继续 `.msg(msg)` 后 `.request()` → `void`：投递到框架内置线程池后立即返回，结果经 `cb` 送达；`cb` 传 `nullptr` 仅投递不取回；`.msg()` 可放 `.async_cb()` 之前或之后 |
 
 `.msg(msg)` 为 `YOMK_DEFINE_MSG` 消息对象（见 [消息包](YomkMsg.md)），缺省为空消息。
 
@@ -53,7 +53,7 @@ builder 按值传递、全程 `auto` 接收，仅限单表达式内联使用（�
 
 ### 拓扑内省（读终结，返回 `Response`）
 
-`yomk::srv_info().services()`（服务名清单）/ `.srv_name(n).functions()`（指定服务函数清单）/ `.fn_url(url).get_info()`（单函数元信息）/ `.all()`（全量拓扑），详见 [服务自省](YomkServerInfo.md)。
+`yomk::srv_info().services()`（服务名清单）/ `.srv_name(n).functions()`（指定服务函数清单）/ `.fn_url(url).info()`（单函数元信息）/ `.all()`（全量拓扑），详见 [服务自省](YomkServerInfo.md)。
 
 ## 使用示例
 
@@ -90,7 +90,7 @@ int main()
     yomk::log().info("Response:", ret.msg);
 
     yomk::server().url("/MyService/hello")                             // 异步请求：立即返回
-        .async([](yomk::payload::Response r) { yomk::log().info("Async:", r.msg); })
+        .async_cb([](yomk::payload::Response r) { yomk::log().info("Async:", r.msg); })
         .msg(yomk::msgs::String::shared("yomk")).request();
 
     yomk::server().srv_name("/MyService").remove();                    // 删除服务（触发 deinit）
@@ -169,7 +169,7 @@ int MyService::init()
     yomk::ctx().key("k").monitor_fn(weakFunc(&MyService::myMonitor)).apply();
 
     // 异步响应回调：框架不自动弱绑定，同样用 weakFunc（普通 lambda 须值捕获自包含数据）
-    yomk::server().url("/OtherService/func").async(weakFunc(&MyService::onResp)).request();
+    yomk::server().url("/OtherService/func").async_cb(weakFunc(&MyService::onResp)).request();
     return 0;
 }
 ```

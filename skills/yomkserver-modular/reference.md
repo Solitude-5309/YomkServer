@@ -2,7 +2,7 @@
 
 ## 链式域入口（七个）
 
-框架全部操作经七个链式域入口暴露，累积方法（`url/msg/srv/key/loop/fn_name/tag/dir` 等）前置、任意顺序组合，终结动作（`request/create/set/start/call/remove/loggers/get_info` 等）一律无参（唯一例外：log 域六级发射终端接收可变参数包）：
+框架全部操作经七个链式域入口暴露，累积方法（`url/msg/srv/key/loop/fn_name/tag/dir` 等）前置、任意顺序组合，终结动作（`request/create/set/start/call/remove/loggers/info` 等）一律无参（唯一例外：log 域六级发射终端接收可变参数包）：
 
 | 入口 | 模块 | 职责 |
 |------|------|------|
@@ -34,7 +34,7 @@
 |---|---|
 | request / status / 各域写与内省终结 | `ResStatus::Invalid` |
 | create / add / remove（服务注册类终结） | `-1` |
-| `.async()` 异步请求 | 静默丢弃，回调不触发 |
+| `.async_cb()` 异步请求 | 静默丢弃，回调不触发 |
 | `ctx().msg<T>().get()` 类型化读 | 原样返回调用方默认值 |
 | `.version()` / `.instance()` / `.shutdown()` | 免初始化安全 |
 
@@ -129,7 +129,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 | 链 | 终结与返回 |
 |---|---|
 | `.url(u).msg(msg)` | `.request()` → `Response` 阻塞至服务应答；`.status()` → 三态 `ResStatus`（失败细节进诊断日志） |
-| `.url(u).async(cb)` | 切入异步分面，`.msg(msg)`（可在 `.async()` 前或后）后 `.request()` → `void`：投递到内置线程池立即返回，结果经 `cb` 送达；`cb` 传 `nullptr` 仅投递不取回 |
+| `.url(u).async_cb(cb)` | 切入异步分面，`.msg(msg)`（可在 `.async_cb()` 前或后）后 `.request()` → `void`：投递到内置线程池立即返回，结果经 `cb` 送达；`cb` 传 `nullptr` 仅投递不取回 |
 
 `.msg(msg)` 可省略 = 空消息。
 
@@ -148,7 +148,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 
 ### 拓扑内省（读终结，返回 `Response`）
 
-`.services()` 服务名清单（StringArray）/ `.srv_name(n).functions()` 指定服务函数清单（FuncInfoList）/ `.fn_url(u).get_info()` 单函数元信息（FuncInfo）/ `.all()` 全量拓扑（ServerServiceInfoList：`serviceName` + `funcs`）。服务不存在时 `functions()` 为空清单。
+`.services()` 服务名清单（StringArray）/ `.srv_name(n).functions()` 指定服务函数清单（FuncInfoList）/ `.fn_url(u).info()` 单函数元信息（FuncInfo）/ `.all()` 全量拓扑（ServerServiceInfoList：`serviceName` + `funcs`）。服务不存在时 `functions()` 为空清单。
 
 ## Context 域（yomk::ctx()）
 

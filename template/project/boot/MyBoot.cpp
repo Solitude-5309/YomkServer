@@ -115,10 +115,10 @@ int MyBoot::after()
     }
 
     // ---- 框架要素演示：异步请求 ----
-    // async(func).msg(msg).request()：投出后立即返回，应答在回调内处理，不阻塞启动流程
+    // async_cb(func).msg(msg).request()：投出后立即返回，应答在回调内处理，不阻塞启动流程
     yomk::server()
         .url(yomk::url::kCfgGet)
-        .async([](yomk::payload::Response r) {
+        .async_cb([](yomk::payload::Response r) {
             auto val = yomk::msgs::unpack<yomk::msgs::String>(r.data);
             yomk::log().tag("MyBoot::after").info("async get name: ", val ? val->d : r.msg);
         })
