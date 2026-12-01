@@ -106,7 +106,7 @@ class MyBoot(YomkBoot):
             return -1
         log().tag("MyBoot::after").info("config name: ", resp.data.value)
 
-        # 测试版本号接口：获取并输出工程版本号（typedefine/TypeDefine.py 定义的 APP_VERSION 常量）
+        # 验证版本号接口：获取并输出工程版本号（typedefine/TypeDefine.py 定义的 APP_VERSION 常量）
         resp = server().url(CFG_VERSION).request()
         if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("get version failed: ", resp.msg)
@@ -176,7 +176,7 @@ Type Define
 统一存放常量定义、类型定义等可复用公共定义
 """
 
-# ContextOpts
+# 上下文键名（ctx 域 /YomkContext）
 CTX_CONFIG_PATH = "config_path"
 
 # 工程版本号（单一来源：本文件）
@@ -225,10 +225,10 @@ CFG_VERSION = "/ConfigService/version"
 # /ConfigService/* —— 内省描述常量（与上方 URL 常量按序一一对应）
 CFG_LOAD_DESC = """
 # Overview
-从 ContextOpts 指定路径加载配置文件（JSON），整体载入内存配置表。
+从上下文指定路径加载配置文件（JSON），整体载入内存配置表。
 
 # Inputs
-无（不带请求包）；配置文件路径取自 ContextOpts 键 config_path（String 包，缺省空串）。
+无（不带请求包）；配置文件路径取自上下文键 config_path（String 包，缺省空串）。
 
 # Outputs
 data 无负载，msg "ok"。
@@ -237,7 +237,7 @@ data 无负载，msg "ok"。
 同步执行：读取文件并 json 解析后整体替换内存表；dot-path 嵌套键在 /get 时逐段解析，本端点不做展平。
 
 # Notes
-ContextOpts 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed（msg 携带路径与异常），此时内存表保留旧值不清空。
+上下文无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed（msg 携带路径与异常），此时内存表保留旧值不清空。
 """
 CFG_GET_DESC = """
 # Overview
@@ -273,10 +273,10 @@ data 无负载，msg "ok"。
 """
 CFG_RELOAD_DESC = """
 # Overview
-重新从 ContextOpts 指定路径读取配置文件，整体替换内存配置表。
+重新从上下文指定路径读取配置文件，整体替换内存配置表。
 
 # Inputs
-无（不带请求包）；路径取自 ContextOpts 键 config_path。
+无（不带请求包）；路径取自上下文键 config_path。
 
 # Outputs
 data 无负载，msg "ok"。
@@ -285,7 +285,7 @@ data 无负载，msg "ok"。
 同步执行：与 /load 同一读取逻辑；加载成功整体替换内存表，失败保留旧表（不清空后重试）。
 
 # Notes
-ContextOpts 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed 且旧表保留。
+上下文无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed 且旧表保留。
 """
 CFG_VERSION_DESC = """
 # Overview
@@ -489,7 +489,7 @@ TemplateProject/
 
 | 目录 | 职责 |
 |------|------|
-| `boot/` | 程序生命周期管理（before/start/after），路径推导、ContextOpts 创建、按需启动服务 |
+| `boot/` | 程序生命周期管理（before/start/after），路径推导、上下文键创建、按需启动服务 |
 | `config/` | 配置文件目录 |
 | `interfaces/` | 工程对外接口声明集中管理：消息包（ProjectMsg.py）+ URL/语义描述常量（ConfigServiceUrl.py，按服务分子文件，install_func 第三/四参引用） |
 | `services/` | 所有服务实现，按业务类别分子目录存放 |
@@ -516,13 +516,13 @@ main.py → boot/MyBoot.py 一条线读完全部要素，启动运行即可在�
 | 服务与路由 | 派生 `YomkService`，`init()` 内 `install_func`；url = 服务名 + funcName | `ConfigService` |
 | 语义描述与内省 | DESC 五章节描述常量（`install_func` 第四参）+ `srv_info().functions()` 消费 | `interfaces/ConfigServiceUrl.py` / `MyBoot.after` |
 | 自定义消息收发 | 继承 `YomkMsg`（TYPE_NAME 自动全限定）、`unpack` 判真假 | `/get` `/set` |
-| ContextOpts 全局 K-V | `ctx().key(k).value(msg).create()` 写、`.msg(cls).with_default(d).get()` 读 | 配置文件路径 |
+| 上下文全局 K-V（/YomkContext） | `ctx().key(k).value(msg).create()` 写、`.msg(cls).with_default(d).get()` 读 | 配置文件路径 |
 | 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async_cb(cb).msg(m).request()` | `MyBoot.after` |
 | EventLoop | `event_loop().loop(n).handle_fn(fn).start()` / `.msg(m).loop(n).post()` | `MyBoot.after` |
 | FunctionPool | `fn_pool().fn_name(n).fn(f).install()` / `.msg(m).call()` | `MyBoot.after` |
 | 日志 | `log().tag(t).info(...)` / `.error(...)` | 全程 |
 
-> 版本号口径：Python 版单一来源为 `typedefine/TypeDefine.py` 的 `APP_VERSION` 常量（C++ 版为 CMake 编译期注入，无构建期注入机制）。
+> 版本号口径：Python 版单一来源为 `typedefine/TypeDefine.py` 的 `APP_VERSION` 常量（C++ 版为 CMake 编译期注入宏；Python 版无构建期注入机制）。
 > 更多框架能力（call 服务内直调、日志代理与文件日志、EventLoop 内省/stop/destroy、FunctionPool 卸载与元信息查询等）模板不演示，见 docs/ 各文档。
 ````
 
@@ -600,7 +600,7 @@ server().boot(MyBoot(["/ConfigService", "/UserService"])).run()
 
 ---
 
-## 示例2：ContextOpts Checker/Monitor
+## 示例2：上下文 Checker/Monitor
 
 ```python
 from yomk.msgs import String
@@ -852,7 +852,7 @@ srv_info().fn_url("/DemoService/not_exist").info()  # Failed
 resp = srv_info().all()
 ```
 
-说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（ContextOpts 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().loggers()/info()/status()/all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
+说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（上下文的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().loggers()/info()/status()` 与 `log_mgr().all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
 
 ## 示例6：日志
 
@@ -892,7 +892,7 @@ log_mgr().file("app").remove()                        # 删除（console+file �
 log_mgr().file("app").remove()                        # Failed（两表皆未命中）
 # 注：缺省 "main" 无特殊保护，删除后下次写控制台日志会惰性重建
 
-# 控制台代理：每条先过代理，收 LogOpts 包（level/log/logger/tag），False 消费不再输出、True 穿透；None 卸载
+# 控制台代理：每条先过代理，收 LogOpts 包（level/content/logger_name/tag），False 消费不再输出、True 穿透；None 卸载
 def my_log_proxy(log: LogOpts) -> bool:
     print(f"[{log.tag}] {log.content}")
     return False
@@ -1105,7 +1105,7 @@ class ExtensionService(YomkService):
 ### src/yomk/url/extension/__init__.py
 ```python
 # /ExtensionService/* 第三方扩展 URL 常量与内省描述（与框架 src/yomk/url/<域>/ 同构）。
-# yomk.url 为纯命名空间层（与 yomk.msgs 同构，无 __init__）：扩展自带 yomk/url/extension/
+# yomk.url 为纯命名空间层（无 __init__）：扩展自带 yomk/url/extension/
 # 叶子子包即可并入框架常量池，与 yomk/url/ctx 等平级共存。
 #
 # 使用方式（推荐优先）：统一请求接口（server 域链式形态，屏蔽 URL 之下的路由细节）

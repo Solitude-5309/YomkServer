@@ -27,7 +27,7 @@ Python 链对象按值持有、无悬垂风险，但 `log()` 域入口在调用�
 
 | 链 | 终结与返回 |
 |---|---|
-| `server().async_thread(n)` | `.init()`：初始化单例并自动启动内置服务（Logger / ContextOpts / EventLoop / FunctionPool / ServerInfo），无返回值；`n` 为异步请求线程池大小（省略 = 0 自动检测），仅首次生效；进程内幂等，并挂 atexit 兜底销毁。派生服务的 `init()` 建议显式 `return 0` 表示初始化成功 |
+| `server().async_thread(n)` | `.init()`：初始化单例并自动启动内置服务（Logger / Context / EventLoop / FunctionPool / ServerInfo），无返回值；`n` 为异步请求线程池大小（省略 = 0 自动检测），仅首次生效；进程内幂等，并挂 atexit 兜底销毁。派生服务的 `init()` 建议显式 `return 0` 表示初始化成功 |
 | — | `.version()`：版本字符串，免初始化可用。C++ 与 Python 双侧实现为独立分包，各自维护版本号、独立演进（字符串仅作展示识别，不承载跨侧兼容语义） |
 | — | `.instance()`：全局单例 `YomkServer`；未初始化返回 `None`（`shutdown()` 后亦为 `None`，见"注意事项"） |
 | — | `.shutdown()`：关闭服务器（见"注意事项"）；未初始化空转 |
@@ -129,7 +129,7 @@ ContextOpts 包：key 键名；value 值包（非空）；group 组名（缺省 
 
 ## 弱绑定（防失效回调）
 
-服务成员函数注册到**外部子系统**（函数池 / 事件循环 / ContextOpts checker·monitor / 异步响应回调）时必须用 `self.weak_func(方法)` 弱绑定——服务删除后回调自动判活失效，避免访问已注销服务的 `self`。`install_func("/x", self.method)` 注册到本服务函数表已自动弱绑定，无需手动处理：
+服务成员函数注册到**外部子系统**（函数池 / 事件循环 / 上下文 checker·monitor / 异步响应回调）时必须用 `self.weak_func(方法)` 弱绑定——服务删除后回调自动判活失效，避免访问已注销服务的 `self`。`install_func("/x", self.method)` 注册到本服务函数表已自动弱绑定，无需手动处理：
 
 ```python
 class MyService(YomkService):
