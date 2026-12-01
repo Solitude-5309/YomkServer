@@ -175,7 +175,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `server().srv(cls, name="")` | `.create()` → `int`：创建并注册派生服务（`name` 省略沿用构造默认名）；0 成功，-1 失败（未初始化 / `init()` 非 0 回滚注销） |
 | `server().srv_name(n).srv_ptr(s)` | `.add()` → `int`：注册已有实例；累积非空 `srv_name` 时注册前先改名；守卫拒绝时实例仍归调用方 |
 | `server().srv_name(n)` | `.remove()` → `int`：按名注销并触发 `deinit`；-1 三因：不存在 / 名称为空 / 未初始化 |
-| `server().boot_ptr(boot)` | `.run()` → `int`：先 init 再 before → start → after；任一阶段非 0 立即中止并**原样传播**；`boot` 省略 = 仅 init 返回 0 |
+| `server().boot(boot)` | `.run()` → `int`：先 init 再 before → start → after；任一阶段非 0 立即中止并**原样传播**；`boot` 省略 = 仅 init 返回 0 |
 | `srv_info()` | `.services()` 服务名清单 / `.srv_name(n).functions()` 函数清单 / `.fn_url(u).info()` 单函数元信息 / `.all()` 全量拓扑（`ServerServiceInfo`），均 → `Response` |
 
 服务管理语义：

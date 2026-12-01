@@ -13,7 +13,7 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 |------|------|------|
 | **YomkServer** | 服务容器，管理生命周期 | `server()` |
 | **YomkService** | 功能模块单元，通过 URL `/服务名/功能名` 访问 | `server().srv(cls, name)` |
-| **YomkBoot** | 三段式启动编排（before/start/after） | `server().boot_ptr(boot).run()` |
+| **YomkBoot** | 三段式启动编排（before/start/after） | `server().boot(boot).run()` |
 | **YomkContext** | 全局 K-V 状态管理（Checker防非法迁移、Monitor监听变更、分组隔离） | `ctx()` |
 | **YomkEventLoop** | 线程隔离事件循环（同循环顺序执行、不同循环并行） | `event_loop()` |
 | **YomkFunctionPool** | 动态函数池（运行时注册/热替换） | `fn_pool()` |
@@ -43,7 +43,7 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 
 ```
 TemplateProject/
-├── main.py               // 入口：server().boot_ptr(MyBoot(...)).run() 启动
+├── main.py               // 入口：server().boot(MyBoot(...)).run() 启动
 ├── boot/
 │   └── MyBoot.py         // 生命周期：before/start/after
 ├── config/
@@ -131,7 +131,7 @@ from services.XxxService import XxxService
 
 4. **启动列表添加**（`main.py` 中 MyBoot 参数）：
 ```python
-server().boot_ptr(MyBoot(["/ConfigService", "/XxxService"])).run()
+server().boot(MyBoot(["/ConfigService", "/XxxService"])).run()
 ```
 
 ### 跨服务调用

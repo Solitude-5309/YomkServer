@@ -25,9 +25,9 @@ arm.motion 运动服务函数体 / arm.telemetry 留痕服务函数体），日�
 
 小示例清单（场景 / 函数 / 展示的接口 / 设计思路）：
 
-场景 1 show_arm_power_on_register [server().version() / server().instance() / server().create() / server().boot_ptr().run() / srv_info().services()]
+场景 1 show_arm_power_on_register [server().version() / server().instance() / server().create() / server().boot().run() / srv_info().services()]
        控制柜上电与工位注册：框架版本与全局单例自检；server().create() 一步创建
-       并注册运动服务；server().boot_ptr().run() 三阶段编排注册留痕服务（arm.boot 日志夹在开始
+       并注册运动服务；server().boot().run() 三阶段编排注册留痕服务（arm.boot 日志夹在开始
        行与结果行之间，before→start→after 顺序可见）；srv_info().services() 复查
        在册清单（2 个业务工位排最前 + 5 个内置服务）。
 场景 2 show_arm_link_check      [server().url().request()]
@@ -62,7 +62,7 @@ arm.motion 运动服务函数体 / arm.telemetry 留痕服务函数体），日�
   server().srv(cls).create()                   创建并注册服务（最常用）
   server().srv_name(name).srv_ptr(srv).add()   注册已有实例（同名即替换）
   server().srv_name(name).remove()             注销服务（删除即停）
-  server().boot_ptr(boot).run()                启动编排（before -> start -> after）
+  server().boot(boot).run()                启动编排（before -> start -> after）
   server().url(u).msg(msg).request() / .async_cb(cb).request()  同步 / 异步请求
   server().instance()                          全局单例
   srv_info().services() / .functions() / .fn_url(u).info() / .all()  调用拓扑自省
@@ -134,7 +134,7 @@ def log_action(op, api, call):
 def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
-# 操作日志（int 返回版）：server().create()/server().srv_ptr().add()/server().remove()/server().boot_ptr().run() 等框架管理
+# 操作日志（int 返回版）：server().create()/server().srv_ptr().add()/server().remove()/server().boot().run() 等框架管理
 # 接口返回 int（0=成功，-1=失败），先打开始行再调用，结果行标注返回值
 def log_action_int(op, api, call):
     log().tag("arm.demo").info("开始执行 " + op)
@@ -164,18 +164,18 @@ def log_verify(text):
 # ---------------------------------------------------------------------------
 # 8 个场景小示例：每个函数独立小闭环，可单独阅读；main 按上电会话顺序编排。
 # 工位流转：/MotionService 场景 1 注册，场景 2/3/4/5 请求与自省读它；
-# /TelemetryService 场景 1 经 server().boot_ptr().run() 注册，场景 6 同名替换、场景 7 下线；
+# /TelemetryService 场景 1 经 server().boot().run() 注册，场景 6 同名替换、场景 7 下线；
 # 场景 8 断电。
 # ---------------------------------------------------------------------------
 
-# 场景 1：控制柜上电与工位注册（自检 + server().create() + server().boot_ptr().run() + 在册清单）
+# 场景 1：控制柜上电与工位注册（自检 + server().create() + server().boot().run() + 在册清单）
 def show_arm_power_on_register():
     log_scene(
         1,
         "控制柜上电与工位注册",
-        "server().version() / server().instance() / server().create() / server().boot_ptr().run() / srv_info().services()",
+        "server().version() / server().instance() / server().create() / server().boot().run() / srv_info().services()",
         "控制柜上电先自检（框架版本、全局单例就绪），再把业务工位注册进框架："
-        "server().create() 一步创建并注册运动服务；server().boot_ptr().run() 按 before→start→after 三阶段"
+        "server().create() 一步创建并注册运动服务；server().boot().run() 按 before→start→after 三阶段"
         "编排注册留痕服务；srv_info().services() 复查在册清单。")
 
     log_action_start("控制柜上电自检：读取框架版本与全局单例")
@@ -189,8 +189,8 @@ def show_arm_power_on_register():
     log_verify("返回 0 即注册成功：URL 前缀 /MotionService 生效，init() 已被框架调用（arm.motion 的 init 日志为证）")
 
     log_action_int(
-        "启动编排注册留痕工位 /TelemetryService", "server().boot_ptr().run() ArmBoot",
-        lambda: server().boot_ptr(ArmBoot(["/TelemetryService"])).run())
+        "启动编排注册留痕工位 /TelemetryService", "server().boot().run() ArmBoot",
+        lambda: server().boot(ArmBoot(["/TelemetryService"])).run())
     log_verify("arm.boot 三段日志夹在开始行与结果行之间：boot 按 before→start→after 顺序执行")
 
     log_action_start("复查控制柜在册服务清单")

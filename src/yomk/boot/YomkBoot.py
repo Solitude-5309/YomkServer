@@ -6,9 +6,9 @@ from abc import ABC, abstractmethod
 
 
 class YomkBoot(ABC):
-    """Boot hook contract driven by server().boot_ptr(boot).run().
+    """Boot hook contract driven by server().boot(boot).run().
 
-    启动钩子契约，由 server().boot_ptr(boot).run() 驱动。
+    启动钩子契约，由 server().boot(boot).run() 驱动。
 
     Note:
         Hooks run in before -> start -> after order; returning None means success,

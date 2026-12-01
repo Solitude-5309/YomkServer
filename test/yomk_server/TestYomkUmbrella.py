@@ -53,7 +53,7 @@ EXPECTED_HEADS = {
     "server": ("ServerBuilder", [
         "url", "msg", "request", "status", "async_cb", "version", "async_thread",
         "init", "instance", "shutdown", "srv", "create", "srv_name", "srv_ptr",
-        "add", "remove", "boot_ptr", "run"]),
+        "add", "remove", "boot", "run"]),
     "ctx": ("ContextBuilder", [
         "key", "group", "value", "create", "set", "destroy", "checker_fn",
         "monitor_fn", "async_", "apply", "checker", "monitor", "keys", "info",
@@ -198,8 +198,8 @@ def main():
     check(ret == 0, "S2: remove(umb_add) == 0")
 
     # ============ S3 boot 编排 ============
-    ret = server().boot_ptr(UmbrellaBoot()).run()
-    check(ret == 0, "S3: boot_ptr().run() == 0")
+    ret = server().boot(UmbrellaBoot()).run()
+    check(ret == 0, "S3: boot().run() == 0")
 
     # ============ S4 上下文 ============
     ret = ctx().key("umb_k").group("main").value(String("v1")).create()

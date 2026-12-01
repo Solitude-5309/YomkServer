@@ -34,7 +34,7 @@ Python 链对象按值持有、无悬垂风险，但 `log()` 域入口在调用�
 | `server().srv(cls, name)` | `.create()` → `int`：创建并注册 `YomkService` 派生服务；`name` 省略则沿用构造时的默认名；0 成功，-1 失败（未初始化 / 未先调 `srv()` / `init()` 非 0） |
 | `server().srv_name(n).srv_ptr(s)` | `.add()` → `int`：注册已有实例；累积了非空 `srv_name` 时注册前先改名；守卫拒绝时实例仍归调用方 |
 | `server().srv_name(n)` | `.remove()` → `int`：按名注销并触发 `deinit`；-1 = 不存在 / 名称为空 / 未初始化 |
-| `server().boot_ptr(boot)` | `.run()` → `int`：先 init 再按 before → start → after 执行编排（见文末）；`boot` 省略 = 仅 init 返回 0 |
+| `server().boot(boot)` | `.run()` → `int`：先 init 再按 before → start → after 执行编排（见文末）；`boot` 省略 = 仅 init 返回 0 |
 
 ### 拓扑内省（读终结，返回 `Response`）
 
@@ -162,7 +162,7 @@ class MyService(YomkService):
 
 ## 启动编排（YomkBoot）
 
-`YomkBoot`（`yomk.boot` 域，ABC 纯虚）提供 before / start / after 三段式契约（`before()` 前置准备如读配置、`start()` 主体如创建注册服务、`after()` 后置动作如挂载监听），封装从框架初始化到业务就绪的完整流程。经 `server().boot_ptr(boot).run()` 消费：内部先完成框架 init，再按序执行三段；任一阶段返回非 0 立即中止并原样传播该返回值。参考实现见 `examples/boot/ArmBoot.py`。
+`YomkBoot`（`yomk.boot` 域，ABC 纯虚）提供 before / start / after 三段式契约（`before()` 前置准备如读配置、`start()` 主体如创建注册服务、`after()` 后置动作如挂载监听），封装从框架初始化到业务就绪的完整流程。经 `server().boot(boot).run()` 消费：内部先完成框架 init，再按序执行三段；任一阶段返回非 0 立即中止并原样传播该返回值。参考实现见 `examples/boot/ArmBoot.py`。
 
 ## 第三方扩展的 API 形态
 

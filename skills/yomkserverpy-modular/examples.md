@@ -33,7 +33,7 @@ from yomk.server import server
 from yomk.log import log
 from boot.MyBoot import MyBoot
 
-server().boot_ptr(MyBoot(["/ConfigService"])).run()
+server().boot(MyBoot(["/ConfigService"])).run()
 log().tag("main").info("running, press Enter to exit.")
 try:
     input()
@@ -595,7 +595,7 @@ cur_srvs = {
 
 ### 4. 启动列表（main.py 修改）
 ```python
-server().boot_ptr(MyBoot(["/ConfigService", "/UserService"])).run()
+server().boot(MyBoot(["/ConfigService", "/UserService"])).run()
 ```
 
 ---

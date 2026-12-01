@@ -75,14 +75,14 @@ class BootRecorder(YomkBoot):
 def main():
     global g_before_ret, g_start_ret, g_after_ret
     print("===== 1. boot(None) 隐式 init =====")
-    check(server().boot_ptr(None).run() == 0, "boot(None) 返回 0（不经过三段）")
+    check(server().boot(None).run() == 0, "boot(None) 返回 0（不经过三段）")
     check(server().instance() is not None,
           "boot(None) 内部隐式 init 路径，单例被初始化")
 
     print("===== 2. before 失败短路 =====")
     reset_globals()
     g_before_ret = -1
-    ret = server().boot_ptr(BootRecorder()).run()
+    ret = server().boot(BootRecorder()).run()
     check(ret == -1, "before 失败返回原值 -1")
     check(g_before_count == 1, "before 执行 1 次")
     check(g_start_count == 0, "start 被短路未执行")
@@ -91,7 +91,7 @@ def main():
     print("===== 3. start 失败短路 =====")
     reset_globals()
     g_start_ret = -2
-    ret = server().boot_ptr(BootRecorder()).run()
+    ret = server().boot(BootRecorder()).run()
     check(ret == -2, "start 失败返回原值 -2（非 -1 错误码同样透传）")
     check(g_before_count == 1, "before 执行 1 次")
     check(g_start_count == 1, "start 执行 1 次")
@@ -100,14 +100,14 @@ def main():
     print("===== 4. after 失败透传 =====")
     reset_globals()
     g_after_ret = -3
-    ret = server().boot_ptr(BootRecorder()).run()
+    ret = server().boot(BootRecorder()).run()
     check(ret == -3, "after 失败返回原值 -3")
     check(g_before_count == 1 and g_start_count == 1 and g_after_count == 1,
           "三段各执行 1 次（after 为末段无短路语义）")
 
     print("===== 5. 全部成功执行序 =====")
     reset_globals()
-    ret = server().boot_ptr(BootRecorder()).run()
+    ret = server().boot(BootRecorder()).run()
     check(ret == 0, "三段全部成功返回 0")
     check(g_order == ["before", "start", "after"],
           "执行序严格 before -> start -> after")

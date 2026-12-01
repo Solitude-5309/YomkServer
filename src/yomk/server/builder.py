@@ -45,7 +45,7 @@ class ServerBuilder:
         Async:     server().url(u).async_cb(cb).msg(m).request()
         Lifecycle: server().async_thread(n).init() / .instance() / .shutdown()
         Service:   server().srv(cls, name).create() / .srv_ptr(s).add() / .srv_name(n).remove()
-        Boot:      server().boot_ptr(b).run()
+        Boot:      server().boot(b).run()
 
         request 返回 Response，status 仅返回三态 ResStatus；异步投递后立即返回；
         create/add/remove 返回 0 成功 / -1 失败；run 返回 0 或钩子错误码。
@@ -187,7 +187,13 @@ class ServerBuilder:
             return -1
         return server.del_service(self._srv_name)
 
-    def boot_ptr(self, b):
+    def boot(self, b):
+        """Accumulate the boot orchestration object; ownership transfers to run().
+
+        累积启动编排对象；编排权随 run() 移交（对齐 C++ unique_ptr 移交语义，
+        python 引用语义下以契约承载——run() 后调用方不应复用该实例再次驱动编排）；
+        省略时 run() 仅执行 init 并返回 0。
+        """
         self._boot = b
         return self
 
