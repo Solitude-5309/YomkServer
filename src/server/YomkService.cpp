@@ -69,7 +69,7 @@ void YomkService::installFunc(const std::string& funcName, YomkServiceFunc func,
     m_p->installFunc(funcName, func, msgName, description);
 }
 
-std::map<std::string, yomk::payload::FuncInfo> YomkService::funcInfos()
+std::map<std::string, yomk::payload::FunctionEntryInfo> YomkService::funcInfos()
 {
     if (!m_p)
     {

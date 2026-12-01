@@ -24,7 +24,7 @@
 | `YOMK_DEFINE_MSG_NS(NS, DataType, MsgName, VarName)` | 同上，但生成类落 `yomk::msgs::NS` 子命名空间、`kTypeName` 为 `"yomk::msgs::NS::MsgName"`；工程/扩展自有消息用它，避免占用 `yomk::msgs` 根（`NS` 为 C++17 嵌套命名空间 token，不得含空格；载荷类型与 NS 或祖先同名时写根限定名 `::` 开头） |
 | `yomk::msgs::MsgName::shared(args...)` | 类内静态工厂，转发构造参数创建 `shared_ptr<MsgName>` 包装的消息包 |
 | `msg->typeName()` | 运行期类型名读取：基类纯虚 `typeName()` 返回各类型静态 `kTypeName`（`std::string_view`，零分配）；期望类型直接用 `T::kTypeName`，反查实际类型用本接口（空包需调用方自行判空） |
-| `msg->clone()` | 拷贝构造出可变副本，返回 `YomkConstMsgPtr`（`shared_ptr<const YomkMsg>`）；写时拷入的唯一途径（Context 存储、快照发布），宏为每个消息类型自动实现；副本隔离深度取决于载荷自身拷贝语义，含指针成员时见「[载荷拷贝语义](#载荷拷贝语义指针成员与深拷贝)」 |
+| `msg->clone()` | 拷贝构造出可变副本，返回 `YomkConstMsgPtr`（`shared_ptr<const YomkMsg>`）；写时拷入的唯一途径（ContextOpts 存储、快照发布），宏为每个消息类型自动实现；副本隔离深度取决于载荷自身拷贝语义，含指针成员时见「[载荷拷贝语义](#载荷拷贝语义指针成员与深拷贝)」 |
 | `yomk::msgs::unpack<yomk::msgs::MsgName>(msg)` | 按消息类型解包模板：返回 `UnpackResult<MsgName>`；命中时 `if (r)` 判真、`r->d` 访问载荷（`operator->` / `operator*` / `r.msg()` 出口均为 `const`）；未命中时结果判假，`r.error()` 给出标准文案 `"msg is not <期望类型>, got '<实际类型>'"`（空包报 `"null"`）；不抛异常，失败处理由调用方手写（如 `if (!r) return {...}`）；需把消息指针交给其他接口时取 `r.msg()`（`shared_ptr<const Msg>`） |
 
 ## 内置标准类型
@@ -99,7 +99,7 @@ YOMK_DEFINE_MSG(Image, Image, d);
 
 要点：
 
-- 写好载荷拷贝构造后，`clone()`、Context `create/set` 入库克隆、`get_copy()` 全部自动变深拷贝，无需改框架或宏。
+- 写好载荷拷贝构造后，`clone()`、ContextOpts `create/set` 入库克隆、`get_copy()` 全部自动变深拷贝，无需改框架或宏。
 - `void*` 无法深拷贝：不知道指向元素的类型与长度，`memcpy` 尺寸无从得知；需深拷贝的指针载荷必须自带类型化指针与长度（如上 `Image`），或直接用值类型成员。
 - 反向用法：句柄语义、明确不许拷贝的消息，把载荷拷贝构造 `= delete`，宏展开处的 `static_assert`（"message payload must be copyable for clone()"）随即报错，倒逼显式决策。
 - 浅拷贝与只读分界线正交：`YomkConstMsgPtr` 只让消息对象为 const（`msg->d.ptr` 是 `T* const`，指针不可重绑），指向对象仍可经指针写穿透——句柄语义下这是约定，不是框架保证。
@@ -108,7 +108,7 @@ YOMK_DEFINE_MSG(Image, Image, d);
 
 - 类型匹配以运行期类型名为准：`kTypeName` 为全限定类型标识（根级 `"yomk::msgs::MsgName"`、NS 形式 `"yomk::msgs::NS::MsgName"`），恒等于 C++ 全限定名。各处声明的"期望消息类型名"——`installFunc("/x", &C::m, yomk::msgs::Msg::kTypeName)` 第三参、`yomk::fn_pool().msg_name(...)`、`yomk::event_loop().msg_name(...)`——一律引用 `T::kTypeName`，**禁止手写消息名字符串**；仅作内省元数据，不拦截调用。
 - `kTypeName` 是类型身份的唯一权威常量；`typeName()` 为基类纯虚函数，直接返回各类型的静态 `kTypeName`（`std::string_view`，零分配、不可伪造），是运行期反查实际类型的唯一入口（判空与自有 `std::string` 拼接由调用方负责，框架内 `unpack` 已封装）；`unpack` 以“`typeName()` 比对 + `dynamic_pointer_cast<const Msg>`”两步完成解包（项目内唯一保留的 cast），失败文案随结果对象的 `error()` 返回。
-- 期望类型名与说明字符串均供自省读取（函数池与函数单查返回 `FuncInfo`：`funcName` / `msgName` / `description`，见 [服务自省](YomkServerInfo.md)）。
+- 期望类型名与说明字符串均供自省读取（函数池与函数单查返回 `FunctionEntryInfo`：`funcName` / `msgName` / `description`，见 [服务自省](YomkServerInfo.md)）。
 - 上下文类型化读自带同类校验：`yomk::ctx().key(k).msg<MsgName>()...get()` 内部就是 `unpack<MsgName>(response.data)`，与 `unpack` 语义一致，返回 `shared_ptr<const MsgName>`。
 
 ## 常见问题 FAQ

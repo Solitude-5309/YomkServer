@@ -67,7 +67,7 @@ static void logScene(int n, const std::string& title, const std::string& apis, c
 
 // API 结果行（yomk::payload::Response 版）：call() 与 INFO 查询等仍返回 yomk::payload::Response 的调用打印 status/msg（数据形态各异，由调用处按需展开）。
 // call() 的返回值即被调函数的返回值——结果数据若挂 String 包则随行展示（如负载合计值）；
-// 其余内省包（StringArray/FuncInfo/FuncInfoList）形态各异，解包类型不匹配时静默不展示
+// 其余内省包（StringArray/FunctionEntryInfo/FunctionEntryInfoList）形态各异，解包类型不匹配时静默不展示
 // status 三态：0=ResStatus::Succeeded 成功；1=ResStatus::Failed 名字不存在或被拒绝；-1=ResStatus::Invalid 参数无效或未初始化
 static void logResp(const std::string& api, const yomk::payload::Response& resp)
 {
@@ -129,9 +129,9 @@ static void logAction(const std::string& op)
     yomk::log().tag("arm.demo").info("开始执行 " + op);
 }
 
-// 自省结果展开：单个函数 FuncInfo 的全部字段逐行展示（函数名行 + 字段行），
+// 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
 // info() 与 all() 共用；紧随其结果行输出，函数名行以 "-" 起头、字段行缩进对齐
-static void logFuncInfo(const std::string& api, const yomk::payload::FuncInfo& info)
+static void logFuncInfo(const std::string& api, const yomk::payload::FunctionEntryInfo& info)
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << info.funcName;
@@ -249,7 +249,7 @@ static void showArmToolMeta()
     logAction("查看握手工具元信息");
     yomk::payload::Response resp = yomk::fn_pool().fn_name("tool.handshake").info();
     logResp("info() tool.handshake", resp);
-    auto info = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
+    auto info = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfo>(resp.data);
     if (info)
     {
         logFuncInfo("info()", info->d);
@@ -310,7 +310,7 @@ static void showArmToolHotSwap()
     logAction("复查握手工具元信息");
     yomk::payload::Response resp = yomk::fn_pool().fn_name("tool.handshake").info();
     logResp("info() tool.handshake", resp);
-    auto info = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
+    auto info = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfo>(resp.data);
     if (info)
     {
         logFuncInfo("info()", info->d);
@@ -355,7 +355,7 @@ static void showArmToolDashboard()
     logAction("全量导出工具元信息");
     resp = yomk::fn_pool().all();
     logResp("all()", resp);
-    auto allArr = yomk::msgs::unpack<yomk::msgs::FuncInfoList>(resp.data);
+    auto allArr = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfoList>(resp.data);
     if (allArr)
     {
         for (const auto& info : allArr->d)
@@ -396,7 +396,7 @@ static void showArmToolCleanup()
     logAction("巡检清单确认已清空");
     yomk::payload::Response allResp = yomk::fn_pool().all();
     logResp("all()", allResp);
-    auto allArr = yomk::msgs::unpack<yomk::msgs::FuncInfoList>(allResp.data);
+    auto allArr = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfoList>(allResp.data);
     logVerify(allArr && allArr->d.empty() ? "函数清单已空：班次结束，工具柜清空，班次闭环" : "函数清单非空：存在未注销工具");
 }
 

@@ -126,7 +126,7 @@ using YomkConstMsgPtr = std::shared_ptr<const YomkMsg>;   // 消费侧：传输/
 
 // @zh: 宏生成的 clone() 固定为 make_shared<MsgName>(*this)：整条消息按拷贝构造重建，不调用载荷上任何名为 clone() 的成员函数（写了也无人调用）
 // @zh: 拷贝深度由 DataType 的拷贝构造决定：值成员（标量/string/vector 等）天然隔离；裸指针/句柄成员为浅拷贝，克隆件与原件共享底层对象
-// @zh: 指针成员需深拷贝时在载荷上自定义拷贝构造/拷贝赋值（Rule of Three，保留默认构造，见 docs/YomkMsg.md「载荷拷贝语义」），clone/Context 入库/get_copy 随之自动加深；禁止拷贝则 = delete 载荷拷贝构造，宏内 static_assert(is_copy_constructible) 随即报错
+// @zh: 指针成员需深拷贝时在载荷上自定义拷贝构造/拷贝赋值（Rule of Three，保留默认构造，见 docs/YomkMsg.md「载荷拷贝语义」），clone/ContextOpts 入库/get_copy 随之自动加深；禁止拷贝则 = delete 载荷拷贝构造，宏内 static_assert(is_copy_constructible) 随即报错
 
 namespace yomk::msgs
 {

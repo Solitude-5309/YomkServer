@@ -130,9 +130,9 @@ static void openGate()
 
 // 轮询等待谓词成立，超时返回最终谓词值
 // 类型化观测快照（替代 infoLine 人读状态行解析通道）：与内省终结同一锁域取数
-static yomk::payload::EventLoopInfo loopSnap(EventLoop& loop, std::size_t tagCount = 3)
+static yomk::payload::EventLoopEntryInfo loopSnap(EventLoop& loop, std::size_t tagCount = 3)
 {
-    yomk::payload::EventLoopInfo info;
+    yomk::payload::EventLoopEntryInfo info;
     loop.infoSnapshot(info, tagCount);
     return info;
 }
@@ -417,7 +417,7 @@ int main()
             {
                 auto r = yomk::event_loop().loop("conc_loop").info();
                 pollCount.fetch_add(1);
-                auto info = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(r.data);
+                auto info = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(r.data);
                 if (r.status == yomk::payload::ResStatus::Succeeded && info && info->d.running)
                 {
                     pollOk.fetch_add(1);

@@ -101,7 +101,7 @@ int MyBoot::after()
         yomk::log().tag("MyBoot::after").error("introspect functions failed: ", resp.msg);
         return -1;
     }
-    auto funcs = yomk::msgs::unpack<yomk::msgs::FuncInfoList>(resp.data);
+    auto funcs = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfoList>(resp.data);
     if (!funcs)
     {
         yomk::log().tag("MyBoot::after").error("introspect functions: unexpected data type");
@@ -125,7 +125,7 @@ int MyBoot::after()
         .msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"name"}))
         .request();
 
-    // ---- 框架要素演示：EventLoop ----
+    // ---- 框架要素演示：EventLoopOpts ----
     // 线程隔离事件循环：建一个名为 work 的循环，投一条事件，处理器在循环自有线程执行
     yomk::event_loop()
         .loop("work")

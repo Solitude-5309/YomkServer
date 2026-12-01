@@ -56,7 +56,7 @@
  *     specified logger state (the two tables allow duplicate names, must query exactly by type)
  * @li yomk::log_mgr().console().status() / yomk::log_mgr().file().status():
  *     global master switch state (6 levels + proxy, the two master switches are independent)
- * @li yomk::log_mgr().all(): all loggers with per-logger gating state (LoggerInfoList)
+ * @li yomk::log_mgr().all(): all loggers with per-logger gating state (LoggerEntryInfoList)
  *
  * @par Version
  * @li yomk::log_mgr().version(): log module version string (compile-time constant, does not go through the request channel)
@@ -88,7 +88,7 @@
 // @zh: yomk::log_mgr().console().loggers() / yomk::log_mgr().file().loggers()：该类型全部日志器名（StringArray，字典序）
 // @zh: yomk::log_mgr().console(name).info() / yomk::log_mgr().file(name).info()：指定日志器状态（两表允许同名，须按类型精确单查）
 // @zh: yomk::log_mgr().console().status() / yomk::log_mgr().file().status()：全局主闸状态（6 级别 + proxy，两套主闸相互独立）
-// @zh: yomk::log_mgr().all()：全部日志器及逐器门控状态（LoggerInfoList）
+// @zh: yomk::log_mgr().all()：全部日志器及逐器门控状态（LoggerEntryInfoList）
 // @zh: 版本
 // @zh: yomk::log_mgr().version()：log 模块版本号（编译期常量，不经请求通道）
 // @zh: warning log() 域入口在调用行捕获位置，仅限单表达式内联使用，禁止缓存复用 Builder！
@@ -225,19 +225,19 @@ std::string buildLogContent(const YomkSourceLoc& loc, Args&&... args)
     (YomkLogFmt::appendLogArg(content, std::forward<Args>(args)), ...);
     return content;
 }
-// 控制台 emit 核心: Log 的 name 与 tag 字段均为 tag
+// 控制台 emit 核心: LogOpts 的 name 与 tag 字段均为 tag
 template <typename... Args>
 yomk::payload::ResStatus emitConsoleLog(yomk::payload::LogLevel lv,
     const std::string& tag, const YomkSourceLoc& loc, Args&&... args)
 {
-    return yomk::server().url(yomk::url::kLoggerConsoleLog).msg(yomk::msgs::Log::shared(yomk::payload::Log{lv, buildLogContent(loc, std::forward<Args>(args)...), tag, tag})).status();
+    return yomk::server().url(yomk::url::kLoggerConsoleLog).msg(yomk::msgs::LogOpts::shared(yomk::payload::LogOpts{lv, buildLogContent(loc, std::forward<Args>(args)...), tag, tag})).status();
 }
-// 文件 emit 核心: Log 的 name 字段为 logFile
+// 文件 emit 核心: LogOpts 的 name 字段为 logFile
 template <typename... Args>
 yomk::payload::ResStatus emitFileLog(yomk::payload::LogLevel lv,
     const std::string& logFile, const std::string& tag, const YomkSourceLoc& loc, Args&&... args)
 {
-    return yomk::server().url(yomk::url::kLoggerFileLog).msg(yomk::msgs::Log::shared(yomk::payload::Log{lv, buildLogContent(loc, std::forward<Args>(args)...), logFile, tag})).status();
+    return yomk::server().url(yomk::url::kLoggerFileLog).msg(yomk::msgs::LogOpts::shared(yomk::payload::LogOpts{lv, buildLogContent(loc, std::forward<Args>(args)...), logFile, tag})).status();
 }
 // 逐级别开关公共核心: console/file × on/off × 六级别共用.
 // loggerName 空 = 全局主闸; 具名 = 逐器门控, 文件路径未知名返回 ResStatus::Failed
@@ -247,7 +247,7 @@ inline yomk::payload::ResStatus setLogByLevel(
     std::string_view url = console
         ? (on ? yomk::url::kLoggerEnableConsoleLogByLevel : yomk::url::kLoggerDisableConsoleLogByLevel)
         : (on ? yomk::url::kLoggerEnableFileLogByLevel : yomk::url::kLoggerDisableFileLogByLevel);
-    return yomk::server().url(url).msg(yomk::msgs::Log::shared(yomk::payload::Log{lv, "", loggerName})).status();
+    return yomk::server().url(url).msg(yomk::msgs::LogOpts::shared(yomk::payload::LogOpts{lv, "", loggerName})).status();
 }
 
 /**
@@ -515,7 +515,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kLoggerEntryInfo).msg(yomk::msgs::LoggerQuery::shared(yomk::payload::LoggerQuery{m_file, "file"})).request();
+        return yomk::server().url(yomk::url::kLoggerEntryInfo).msg(yomk::msgs::LoggerLocator::shared(yomk::payload::LoggerLocator{m_file, "file"})).request();
     }
     /**
      * @brief Query the file global master switch state (6 levels + proxy)
@@ -539,7 +539,7 @@ public:
     // @zh: return 三态 ResStatus；空名/空目录返回 Invalid，同名已存在返回 Failed
     yomk::payload::ResStatus create()
     {
-        return yomk::server().url(yomk::url::kLoggerCreateFileLogger).msg(yomk::msgs::LogFile::shared(yomk::payload::LogFile{m_file, m_dir})).status();
+        return yomk::server().url(yomk::url::kLoggerCreateFileLogger).msg(yomk::msgs::LogFileOpts::shared(yomk::payload::LogFileOpts{m_file, m_dir})).status();
     }
     /**
      * @brief Flush the specified logger's buffer to disk
@@ -670,7 +670,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kLoggerEntryInfo).msg(yomk::msgs::LoggerQuery::shared(yomk::payload::LoggerQuery{m_name, "console"})).request();
+        return yomk::server().url(yomk::url::kLoggerEntryInfo).msg(yomk::msgs::LoggerLocator::shared(yomk::payload::LoggerLocator{m_name, "console"})).request();
     }
     /**
      * @brief Query the console global master switch state (6 levels + proxy)
@@ -819,11 +819,11 @@ public:
     }
     /**
      * @brief Query all loggers with per-logger gating state
-     * @return Response carrying LoggerInfoList (console/file entries hold their own per-logger gating layer truth);
+     * @return Response carrying LoggerEntryInfoList (console/file entries hold their own per-logger gating layer truth);
      *     returns Invalid if uninitialized
      */
     // @zh: 查询全部日志器及逐器门控状态
-    // @zh: return Response 携带 LoggerInfoList（console/file 条目为各自逐器门控层真值）；未初始化返回 Invalid
+    // @zh: return Response 携带 LoggerEntryInfoList（console/file 条目为各自逐器门控层真值）；未初始化返回 Invalid
     yomk::payload::Response all()
     {
         if (!detail::requireServer())

@@ -37,7 +37,7 @@ static int g_failed = 0;
     } while (0)
 
 // 内省辅助：在 funcInfos 中查找 funcName，命中可选返回其 msgName 与 description
-static bool findFuncInfo(const std::map<std::string, yomk::payload::FuncInfo>& infos, const std::string& funcName,
+static bool findFuncInfo(const std::map<std::string, yomk::payload::FunctionEntryInfo>& infos, const std::string& funcName,
                          std::string* msgName = nullptr, std::string* description = nullptr)
 {
     auto iter = infos.find(funcName);
@@ -166,7 +166,7 @@ static void testInstallFunc(DemoService* demo)
     // 空函数对象：安装被拒（空函数对象守卫）
     demo->installFunc("/null_func", nullptr);
 
-    std::map<std::string, yomk::payload::FuncInfo> infos = demo->funcInfos();
+    std::map<std::string, yomk::payload::FunctionEntryInfo> infos = demo->funcInfos();
     std::string msgName;
 
     YOMK_TEST_CHECK(findFuncInfo(infos, "/manual"), "合法 / 开头名安装成功，funcInfos 命中");

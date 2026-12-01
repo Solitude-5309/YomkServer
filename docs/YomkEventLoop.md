@@ -91,7 +91,7 @@ yomk::event_loop().loop("TaskLoop").destroy();
 - 失败契约：循环不存在 `Failed` "event loop '<循环名>' does not exist"；已停止（未销毁）时投递 `Failed` "event loop '<循环名>' not running, post rejected"（`post_wait` 同族消息）；`destroy()` 丢弃在队事件时，等待者 / `.on_done()` 回调收到 `Failed` "event loop destroyed, pending event discarded"。
 - `post()` 的三态仅表示入队/拒绝；执行结果用 `.on_done(cb)`（异步回调）或 `.post_wait()`（同步返回）取回，二者互斥。
 - 处理函数抛出的异常由框架收敛为 `Failed` 结果（"event handler threw: ..."）并记错误日志，循环继续存活、后续事件照常执行。
-- 单查 `info()` 返回 `EventLoopInfo`：`running`（worker 运行中）、`pending`（积压事件数）、`hasDefaultFunc`、`msgName`、`nextTags`（队列头起最多 n 条 tag，空串保留）。
+- 单查 `info()` 返回 `EventLoopEntryInfo`：`running`（worker 运行中）、`pending`（积压事件数）、`hasDefaultFunc`、`msgName`、`nextTags`（队列头起最多 n 条 tag，空串保留）。
 - 服务成员函数注册为事件处理函数时须用 `weakFunc(&Class::Method)` 弱绑定，见 [YomkServer.md](YomkServer.md) 弱绑定一节。
 
 ## 常见问题 FAQ

@@ -41,7 +41,7 @@ void YomkServicePrivate::installFunc(const std::string& funcName, YomkServiceFun
     m_funcMap[funcName] = func;
     if (!msgName.empty() || !description.empty())
     {
-        yomk::payload::FuncInfo info;
+        yomk::payload::FunctionEntryInfo info;
         info.funcName = funcName;
         info.msgName = msgName;
         info.description = description;
@@ -54,13 +54,13 @@ void YomkServicePrivate::installFunc(const std::string& funcName, YomkServiceFun
     }
 }
 
-std::map<std::string, yomk::payload::FuncInfo> YomkServicePrivate::funcInfos()
+std::map<std::string, yomk::payload::FunctionEntryInfo> YomkServicePrivate::funcInfos()
 {
-    std::map<std::string, yomk::payload::FuncInfo> infos;
+    std::map<std::string, yomk::payload::FunctionEntryInfo> infos;
     std::shared_lock<std::shared_mutex> lock(m_funcMapMtx);
     for (auto& iter : m_funcMap)
     {
-        yomk::payload::FuncInfo info;
+        yomk::payload::FunctionEntryInfo info;
         info.funcName = iter.first;
         auto itInfo = m_funcInfoMap.find(iter.first);
         if (itInfo != m_funcInfoMap.end())

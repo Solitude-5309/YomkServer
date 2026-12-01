@@ -38,7 +38,7 @@ public:
     void installFunc(const std::string& funcName, YomkServiceFunc func, const std::string& msgName = "",
                      const std::string& description = "");
     yomk::payload::Response invoke(std::string_view funcName, YomkConstMsgPtr msg = nullptr);
-    std::map<std::string, yomk::payload::FuncInfo> funcInfos();
+    std::map<std::string, yomk::payload::FunctionEntryInfo> funcInfos();
     yomk::payload::Response request(std::string_view url, YomkConstMsgPtr msg = nullptr);
     void asyncRequest(std::string_view url, YomkConstMsgPtr msg = nullptr, YomkResponseFunc func = nullptr);
 
@@ -50,6 +50,6 @@ protected:
     // 删除/同名替换后为 true,weakFunc 判活叠加此标志(删除即停)
     std::atomic<bool> m_deleted{false};
     std::map<std::string, YomkServiceFunc, std::less<>> m_funcMap;
-    std::map<std::string, yomk::payload::FuncInfo, std::less<>> m_funcInfoMap; // funcName -> 函数信息(类型名 + 说明)
+    std::map<std::string, yomk::payload::FunctionEntryInfo, std::less<>> m_funcInfoMap; // funcName -> 函数信息(类型名 + 说明)
     std::shared_mutex m_funcMapMtx;
 };

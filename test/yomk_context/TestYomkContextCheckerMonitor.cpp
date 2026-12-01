@@ -86,8 +86,8 @@ static void resetGlobals()
     }
 }
 
-// 从 Context 数据中取出 String value（失败返回空串）
-static std::string contextStringValue(const yomk::payload::Context& ctx)
+// 从 ContextOpts 数据中取出 String value（失败返回空串）
+static std::string contextStringValue(const yomk::payload::ContextOpts& ctx)
 {
     auto sp = yomk::msgs::unpack<yomk::msgs::String>(ctx.value);
     return sp ? sp->d : std::string();
@@ -120,17 +120,17 @@ int main()
         auto cr = yomk::ctx().key("ck_key").value(yomk::msgs::String::shared(std::string("init"))).create();
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "创建 ck_key 成功");
 
-        auto emptyKey = yomk::ctx().key("").checker_fn([](const yomk::payload::Context&) { return CheckStatus::Accept; }).apply();
+        auto emptyKey = yomk::ctx().key("").checker_fn([](const yomk::payload::ContextOpts&) { return CheckStatus::Accept; }).apply();
         YOMK_TEST_CHECK(emptyKey == yomk::payload::ResStatus::Invalid, "set_checker 空 key 返回 ResStatus::Invalid(入参非法三态统一)");
 
         auto nullFunc = yomk::ctx().key("ck_key").checker_fn(nullptr).apply();
         YOMK_TEST_CHECK(nullFunc == yomk::payload::ResStatus::Invalid, "set_checker null checkFunc 返回 ResStatus::Invalid(入参非法三态统一)");
 
         auto noKey =
-            yomk::ctx().key("no_such_key").checker_fn([](const yomk::payload::Context&) { return CheckStatus::Accept; }).apply();
+            yomk::ctx().key("no_such_key").checker_fn([](const yomk::payload::ContextOpts&) { return CheckStatus::Accept; }).apply();
         YOMK_TEST_CHECK(noKey == yomk::payload::ResStatus::Failed, "set_checker 不存在 key 返回 ResStatus::Failed");
 
-        auto ok = yomk::ctx().key("ck_key").checker_fn([](const yomk::payload::Context&) { return CheckStatus::Accept; }).apply();
+        auto ok = yomk::ctx().key("ck_key").checker_fn([](const yomk::payload::ContextOpts&) { return CheckStatus::Accept; }).apply();
         YOMK_TEST_CHECK(ok == yomk::payload::ResStatus::Succeeded, "set_checker 正常设置返回 ResStatus::Succeeded");
     }
 
@@ -146,7 +146,7 @@ int main()
     // ============ Section 3: checker accept/reject ============
     {
         // accept-checker，全局开启
-        yomk::ctx().key("ck_key").checker_fn([](const yomk::payload::Context&)
+        yomk::ctx().key("ck_key").checker_fn([](const yomk::payload::ContextOpts&)
             {
                 ++g_checkerCalls;
                 return CheckStatus::Accept;
@@ -159,7 +159,7 @@ int main()
         YOMK_TEST_CHECK(g_checkerCalls.load() == 1, "accept-checker 被调用 1 次");
 
         // reject-checker 覆盖
-        yomk::ctx().key("ck_key").checker_fn([](const yomk::payload::Context&)
+        yomk::ctx().key("ck_key").checker_fn([](const yomk::payload::ContextOpts&)
             {
                 ++g_checkerCalls;
                 return CheckStatus::Reject;
@@ -203,16 +203,16 @@ int main()
         auto cr = yomk::ctx().key("mon_bound").value(yomk::msgs::String::shared(std::string("m0"))).create();
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "创建 mon_bound 成功");
 
-        auto emptyKey = yomk::ctx().key("").monitor_fn([](const yomk::payload::Context&) {}).apply();
+        auto emptyKey = yomk::ctx().key("").monitor_fn([](const yomk::payload::ContextOpts&) {}).apply();
         YOMK_TEST_CHECK(emptyKey == yomk::payload::ResStatus::Invalid, "set_monitor 空 key 返回 ResStatus::Invalid(入参非法三态统一)");
 
         auto nullFunc = yomk::ctx().key("mon_bound").monitor_fn(nullptr).apply();
         YOMK_TEST_CHECK(nullFunc == yomk::payload::ResStatus::Invalid, "set_monitor null func 返回 ResStatus::Invalid(入参非法三态统一)");
 
-        auto noKey = yomk::ctx().key("no_such_key").monitor_fn([](const yomk::payload::Context&) {}).apply();
+        auto noKey = yomk::ctx().key("no_such_key").monitor_fn([](const yomk::payload::ContextOpts&) {}).apply();
         YOMK_TEST_CHECK(noKey == yomk::payload::ResStatus::Failed, "set_monitor 不存在 key 返回 ResStatus::Failed");
 
-        auto ok = yomk::ctx().key("mon_bound").monitor_fn([](const yomk::payload::Context&) {}).apply();
+        auto ok = yomk::ctx().key("mon_bound").monitor_fn([](const yomk::payload::ContextOpts&) {}).apply();
         YOMK_TEST_CHECK(ok == yomk::payload::ResStatus::Succeeded, "set_monitor 正常设置返回 ResStatus::Succeeded");
     }
 
@@ -230,7 +230,7 @@ int main()
         auto cr = yomk::ctx().key("mon_sync").value(yomk::msgs::String::shared(std::string("s0"))).create();
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "创建 mon_sync 成功");
 
-        yomk::ctx().key("mon_sync").monitor_fn([](const yomk::payload::Context& ctx)
+        yomk::ctx().key("mon_sync").monitor_fn([](const yomk::payload::ContextOpts& ctx)
             {
                 ++g_syncMonitorCalls;
                 g_lastSyncValue = contextStringValue(ctx);
@@ -259,19 +259,19 @@ int main()
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "创建 mon_throw 成功");
 
         // monitor A：抛 std::exception
-        yomk::ctx().key("mon_throw").monitor_fn([](const yomk::payload::Context&)
+        yomk::ctx().key("mon_throw").monitor_fn([](const yomk::payload::ContextOpts&)
             {
                 ++g_throwACalls;
                 throw std::runtime_error("sync monitor std exception");
             }).apply();
         // monitor B：抛非 std::exception
-        yomk::ctx().key("mon_throw").monitor_fn([](const yomk::payload::Context&)
+        yomk::ctx().key("mon_throw").monitor_fn([](const yomk::payload::ContextOpts&)
             {
                 ++g_throwBCalls;
                 throw 42;
             }).apply();
         // monitor C：正常，验证异常不影响后续 monitor
-        yomk::ctx().key("mon_throw").monitor_fn([](const yomk::payload::Context&) { ++g_syncMonitorCalls; }).apply();
+        yomk::ctx().key("mon_throw").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_syncMonitorCalls; }).apply();
 
         g_throwACalls.store(0);
         g_throwBCalls.store(0);
@@ -292,9 +292,9 @@ int main()
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "创建 mon_multi 成功");
 
         g_order.clear();
-        yomk::ctx().key("mon_multi").monitor_fn([](const yomk::payload::Context&) { g_order.push_back("1"); }).apply();
-        yomk::ctx().key("mon_multi").monitor_fn([](const yomk::payload::Context&) { g_order.push_back("2"); }).apply();
-        yomk::ctx().key("mon_multi").monitor_fn([](const yomk::payload::Context&) { g_order.push_back("3"); }).apply();
+        yomk::ctx().key("mon_multi").monitor_fn([](const yomk::payload::ContextOpts&) { g_order.push_back("1"); }).apply();
+        yomk::ctx().key("mon_multi").monitor_fn([](const yomk::payload::ContextOpts&) { g_order.push_back("2"); }).apply();
+        yomk::ctx().key("mon_multi").monitor_fn([](const yomk::payload::ContextOpts&) { g_order.push_back("3"); }).apply();
 
         auto resp = yomk::ctx().key("mon_multi").value(yomk::msgs::String::shared(std::string("u1"))).set();
         YOMK_TEST_CHECK(resp == yomk::payload::ResStatus::Succeeded, "多 monitor set 返回 ResStatus::Succeeded");
@@ -316,7 +316,7 @@ int main()
             std::lock_guard<std::mutex> lk(g_asyncMutex);
             g_asyncOrder.clear();
         }
-        yomk::ctx().key("mon_async").monitor_fn([](const yomk::payload::Context& ctx)
+        yomk::ctx().key("mon_async").monitor_fn([](const yomk::payload::ContextOpts& ctx)
             {
                 std::string v = contextStringValue(ctx);
                 {
@@ -353,7 +353,7 @@ int main()
             std::lock_guard<std::mutex> lk(g_asyncMutex);
             g_asyncOrder.clear();
         }
-        yomk::ctx().key("mon_conc").monitor_fn([](const yomk::payload::Context& ctx)
+        yomk::ctx().key("mon_conc").monitor_fn([](const yomk::payload::ContextOpts& ctx)
             {
                 std::string v = contextStringValue(ctx);
                 {
@@ -412,7 +412,7 @@ int main()
 
         g_checkerSeenValue = nullptr;
         g_monitorSeenValue = nullptr;
-        yomk::ctx().key("snap_key").checker_fn([](const yomk::payload::Context& ctx)
+        yomk::ctx().key("snap_key").checker_fn([](const yomk::payload::ContextOpts& ctx)
             {
                 // 编译期：ctx.value 为只读指针，解引用结果恒 const（checker 无法篡改待写入值）
                 static_assert(std::is_const_v<std::remove_reference_t<decltype(*ctx.value)>>,
@@ -420,7 +420,7 @@ int main()
                 g_checkerSeenValue = ctx.value.get();
                 return CheckStatus::Accept;
             }).apply();
-        yomk::ctx().key("snap_key").monitor_fn([](const yomk::payload::Context& ctx)
+        yomk::ctx().key("snap_key").monitor_fn([](const yomk::payload::ContextOpts& ctx)
             {
                 static_assert(std::is_const_v<std::remove_reference_t<decltype(*ctx.value)>>,
                     "monitor 收到的 ctx.value 必须是只读指针");
@@ -466,7 +466,7 @@ int main()
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "创建 mon_drain 成功");
 
         g_drainCalls.store(0);
-        yomk::ctx().key("mon_drain").monitor_fn([](const yomk::payload::Context&) { ++g_drainCalls; }).async(/*async=*/true).apply();
+        yomk::ctx().key("mon_drain").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_drainCalls; }).async(/*async=*/true).apply();
 
         const int N = 50;
         for (int i = 0; i < N; ++i)
@@ -474,7 +474,7 @@ int main()
             yomk::ctx().key("mon_drain").value(yomk::msgs::String::shared(std::string("d") + std::to_string(i))).set();
         }
 
-        // 立即 shutdown，触发 Context deinit 排空 monitor 池
+        // 立即 shutdown，触发 ContextOpts deinit 排空 monitor 池
         yomk::server().shutdown();
 
         // shutdown 返回后排空已完成，计数应等于投递次数

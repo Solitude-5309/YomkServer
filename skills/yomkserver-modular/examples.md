@@ -176,7 +176,7 @@ int MyBoot::after()
         yomk::log().tag("MyBoot::after").error("introspect functions failed: ", resp.msg);
         return -1;
     }
-    auto funcs = yomk::msgs::unpack<yomk::msgs::FuncInfoList>(resp.data);
+    auto funcs = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfoList>(resp.data);
     if (!funcs)
     {
         yomk::log().tag("MyBoot::after").error("introspect functions: unexpected data type");
@@ -200,7 +200,7 @@ int MyBoot::after()
         .msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"name"}))
         .request();
 
-    // ---- 框架要素演示：EventLoop ----
+    // ---- 框架要素演示：EventLoopOpts ----
     // 线程隔离事件循环：建一个名为 work 的循环，投一条事件，处理器在循环自有线程执行
     yomk::event_loop()
         .loop("work")
@@ -235,7 +235,7 @@ int MyBoot::after()
 }
 ```
 
-> 内省消费链：`yomk::srv_info()` 需包含 `<yomk/srv_info/YomkServerInfoApi.h>`；返回的 `FuncInfoList` 逐条携带 funcName / msgName / description——description 即 installFunc 第四参的多行语义块，写端点的人填、调端点的人读，无需读源码。
+> 内省消费链：`yomk::srv_info()` 需包含 `<yomk/srv_info/YomkServerInfoApi.h>`；返回的 `FunctionEntryInfoList` 逐条携带 funcName / msgName / description——description 即 installFunc 第四参的多行语义块，写端点的人填、调端点的人读，无需读源码。
 ```cpp
 #pragma once
 #include <string>
@@ -245,7 +245,7 @@ int MyBoot::after()
  *  统一存放常量定义、宏定义、类型定义等可复用公共定义
  */
 
-// Context
+// ContextOpts
 constexpr const char* const CTX_CONFIG_PATH = "config_path";
 ```
 
@@ -358,7 +358,7 @@ int ConfigService::init()
 
 yomk::payload::Response ConfigService::loadConfig(YomkConstMsgPtr msg)
 {
-    // 从 Context 获取配置文件路径
+    // 从 ContextOpts 获取配置文件路径
     auto ctxVal = yomk::ctx().key(CTX_CONFIG_PATH).msg<yomk::msgs::String>().with_default(nullptr).get();
     if (!ctxVal)
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "config_path not found in context");
@@ -738,11 +738,11 @@ add_executable(${PROJECT_NAME}
 
 ---
 
-## 示例2：Context Checker/Monitor
+## 示例2：ContextOpts Checker/Monitor
 
 ```cpp
 // 检查函数：只允许非空字符串
-yomk::payload::CheckStatus nonEmptyChecker(const yomk::payload::Context& ctx)
+yomk::payload::CheckStatus nonEmptyChecker(const yomk::payload::ContextOpts& ctx)
 {
     auto val = yomk::msgs::unpack<yomk::msgs::String>(ctx.value);
     if (!val || val->d.empty())
@@ -751,7 +751,7 @@ yomk::payload::CheckStatus nonEmptyChecker(const yomk::payload::Context& ctx)
 }
 
 // 监控函数：记录变更（仅通知发生了一次 set，回传该次键值快照）
-void changeLogger(const yomk::payload::Context& ctx)
+void changeLogger(const yomk::payload::ContextOpts& ctx)
 {
     auto val = yomk::msgs::unpack<yomk::msgs::String>(ctx.value);
     if (!val)
@@ -806,9 +806,9 @@ int MyService::init() {
   - 在 set 写锁内投入该组自持的单线程监控池、set 返回后延迟执行；**入队序=提交序 ⇒ 恒按 set 提交序送达（并发 set 亦然）**，随服务 deinit / `yomk::server().shutdown()` 排空停止、不丢。
   - 适合耗时回调（跨服务/落盘/通知）解耦；池线程迭代执行、平栈不溢出，**更适合会在回调内再 set 的状态机/级联回写**（仍需保证收敛，否则任务自续活锁）。
 
-> 提示：正式工程建议 Context key 用 typedefine 常量定义（示例0 的 `CTX_CONFIG_PATH` 即范例），避免散落的裸字符串。
+> 提示：正式工程建议 ContextOpts key 用 typedefine 常量定义（示例0 的 `CTX_CONFIG_PATH` 即范例），避免散落的裸字符串。
 
-## 示例3：EventLoop 异步事件处理
+## 示例3：EventLoopOpts 异步事件处理
 
 ```cpp
 // 事件处理函数
@@ -938,15 +938,15 @@ data 无负载，msg "ok"。
 yomk::payload::Response resp = yomk::srv_info().services();
 auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(resp.data);  // arr->d: ["/DemoService", "/YomkServerInfo", ...]
 
-// 指定服务的函数清单（FuncInfoList 结构化清单：funcName/msgName/description，msg 恒 "ok"）
+// 指定服务的函数清单（FunctionEntryInfoList 结构化清单：funcName/msgName/description，msg 恒 "ok"）
 resp = yomk::srv_info().srv_name("/DemoService").functions();
 
-// 单函数元信息（结构化 FuncInfo 包，msg 恒 "ok"）
+// 单函数元信息（结构化 FunctionEntryInfo 包，msg 恒 "ok"）
 resp = yomk::srv_info().fn_url("/DemoService/with_type").info();  // Succeeded，msgName = "String"
 resp = yomk::srv_info().fn_url("/DemoService/with_desc").info();  // Succeeded，msgName = "String"，description = "对函数的说明"
 resp = yomk::srv_info().fn_url("/DemoService/not_exist").info();  // Failed
 
-// 全量拓扑（ServerServiceInfoList 层级包：serviceName 服务名 + funcs 函数元信息列表）
+// 全量拓扑（ServiceInfoList 层级包：serviceName 服务名 + funcs 函数元信息列表）
 resp = yomk::srv_info().all();
 ```
 
@@ -962,7 +962,7 @@ yomk::ctx().key("str_key").monitor_fn(myMonitor).async(true).apply();
 // 键名清单（StringArray；末位可选组名，缺省 main）
 yomk::payload::Response resp = yomk::ctx().keys();                // arr->d: ["str_key"]
 
-// 单键元信息：结构化 ContextKeyInfo 包（key/typeName/checkerOn/monitorCount/asyncMonitorCount/group，msg 恒 "ok"）
+// 单键元信息：结构化 ContextEntryInfo 包（key/typeName/checkerOn/monitorCount/asyncMonitorCount/group，msg 恒 "ok"）
 resp = yomk::ctx().key("str_key").info();     // Succeeded
 resp = yomk::ctx().key("not_exist").info();   // Failed
 
@@ -987,13 +987,13 @@ yomk::event_loop().msg(yomk::msgs::String::shared("data")).loop("loop_a").handle
 // 循环名清单（StringArray 字典序）
 yomk::payload::Response resp = yomk::event_loop().loops();   // arr->d: ["loop_a", "loop_b"]
 
-// 单循环元信息：EventLoopInfo（loopName/running/pending/hasDefaultFunc/msgName/nextTags）
+// 单循环元信息：EventLoopEntryInfo（loopName/running/pending/hasDefaultFunc/msgName/nextTags）
 // nextTags 存原值取 n 条（队列不足 n 时全部列出），n 缺省 3；msg 恒 "ok"
 resp = yomk::event_loop().loop("loop_a").info();
 resp = yomk::event_loop().loop("loop_a").tag_count(5).info();
 resp = yomk::event_loop().loop("not_exist").info();     // Failed
 
-// 全量循环元信息（EventLoopInfoList，元素为单查同款）
+// 全量循环元信息（EventLoopEntryInfoList，元素为单查同款）
 resp = yomk::event_loop().all();
 ```
 
@@ -1011,11 +1011,11 @@ yomk::fn_pool().fn_name("func_b").fn(funcB).install();
 // 注册函数名清单（StringArray）
 yomk::payload::Response resp = yomk::fn_pool().fn_names();     // arr->d: ["func_a", "func_b", "func_desc"]
 
-// 单函数元信息（结构化 FuncInfo 包，msg 恒 "ok"；未注册 Failed）
+// 单函数元信息（结构化 FunctionEntryInfo 包，msg 恒 "ok"；未注册 Failed）
 resp = yomk::fn_pool().fn_name("func_a").info();       // funcName="func_a" msgName="String"
 resp = yomk::fn_pool().fn_name("not_exist").info();    // Failed
 
-// 全量函数元信息（FuncInfoList）
+// 全量函数元信息（FunctionEntryInfoList）
 resp = yomk::fn_pool().all();
 ```
 
@@ -1033,15 +1033,15 @@ yomk::payload::Response resp = yomk::log_mgr().console().loggers();
 resp = yomk::log_mgr().file().loggers();
 // arr->d: ["info_logger"]
 
-// 单器状态（LoggerInfo：loggerName/type/dir，msg 恒 "ok"；两表允许同名，须按类型精确单查）
+// 单器状态（LoggerEntryInfo：loggerName/type/dir，msg 恒 "ok"；两表允许同名，须按类型精确单查）
 resp = yomk::log_mgr().console("main").info();       // Succeeded，type="console"，dir 空串
 resp = yomk::log_mgr().file("info_logger").info();   // Succeeded，type="file"，dir="/tmp"
 resp = yomk::log_mgr().console("not_exist").info();  // Failed
 
-// 全量清单（LoggerInfoList，每条内嵌 LoggerState 状态段=逐器门控层真值 + proxyOn 报对应侧代理态）
+// 全量清单（LoggerEntryInfoList，每条内嵌 LoggerStatus 状态段=逐器门控层真值 + proxyOn 报对应侧代理态）
 resp = yomk::log_mgr().all();
 
-// 全局主闸状态单查（LoggerState：六级别开关 + proxyOn；独立于逐器门控层，两层归因）
+// 全局主闸状态单查（LoggerStatus：六级别开关 + proxyOn；独立于逐器门控层，两层归因）
 resp = yomk::log_mgr().console().status();   // 控制台侧主闸 + 控制台代理态
 resp = yomk::log_mgr().file().status();      // 文件侧主闸 + 文件代理态（两套独立）
 
@@ -1071,7 +1071,7 @@ yomk::log_mgr().file("app").remove();                                 // Failed,
 // 注：默认日志器 "main" 无特殊保护，删除后下次写控制台日志惰性重建
 
 // 控制台日志代理
-bool myLogProxy(const yomk::payload::Log& log)
+bool myLogProxy(const yomk::payload::LogOpts& log)
 {
     std::cout << "[" << log.logger << "] " << log.log << std::endl;
     return false;   // 消费该条，不再走框架默认输出
@@ -1080,7 +1080,7 @@ yomk::log_mgr().console().proxy(myLogProxy).apply();
 yomk::log_mgr().console().proxy(nullptr).apply();   // 卸载代理恢复默认输出；内省状态段 proxyOn 随之回 false
 
 // 文件日志代理：与控制台代理相互独立，false 拦截该条不落盘、true 穿透默认落盘
-yomk::log_mgr().file().proxy([](const yomk::payload::Log& log) {
+yomk::log_mgr().file().proxy([](const yomk::payload::LogOpts& log) {
     return log.level != yomk::payload::LogLevel::Debug;   // 拦截 DEBUG 不落盘，其余放行
 }).apply();
 yomk::log_mgr().file().proxy(nullptr).apply();

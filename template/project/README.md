@@ -47,7 +47,7 @@ TemplateProject/
 
 | 目录 | 职责 |
 |------|------|
-| `boot/` | 程序生命周期管理（before/start/after），路径推导、Context 创建、按需启动服务 |
+| `boot/` | 程序生命周期管理（before/start/after），路径推导、ContextOpts 创建、按需启动服务 |
 | `config/` | 配置文件目录，安装后与 bin/ 同级 |
 | `interfaces/` | 工程对外接口声明集中管理：载荷（ProjectPayload.h，`yomk::payload::prj`）+ 消息包注册（ProjectMsg.h，`YOMK_DEFINE_MSG_NS(prj, ...)`）+ URL/语义描述常量（按服务分子文件，installFunc 第三/四参引用） |
 | `services/` | 所有服务实现，按业务类别分子目录存放 |
@@ -77,10 +77,10 @@ main.cpp → boot/MyBoot.cpp 一条线读完全部要素，启动运行即可在
 | 服务与路由 | 派生 `YomkService`，`init()` 内 installFunc；url = 服务名 + funcName | `ConfigService` |
 | 语义描述与内省 | Desc 五章节描述常量（installFunc 第四参）+ `yomk::srv_info().functions()` 消费 | `ConfigServiceUrl.h` / `MyBoot::after` |
 | 自定义消息收发 | `YOMK_DEFINE_MSG_NS` 声明、`shared(...)` 构造、`unpack<T>` 判空取 `->d` | `/get` `/set` |
-| Context 全局 K-V | `yomk::ctx().key(k).value(msg).create()` 写、`.msg<T>().with_default(d).get()` 读 | 配置文件路径 |
+| ContextOpts 全局 K-V | `yomk::ctx().key(k).value(msg).create()` 写、`.msg<T>().with_default(d).get()` 读 | 配置文件路径 |
 | 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async_cb(func).msg(m).request()` | `MyBoot::after` |
-| EventLoop | `yomk::event_loop().loop(n).handle_fn(fn).start()` / `.msg(m).loop(n).post()` | `MyBoot::after` |
+| EventLoopOpts | `yomk::event_loop().loop(n).handle_fn(fn).start()` / `.msg(m).loop(n).post()` | `MyBoot::after` |
 | FunctionPool | `yomk::fn_pool().fn_name(n).fn(f).install()` / `.msg(m).call()` | `MyBoot::after` |
 | 日志 | `yomk::log().tag(t).info(...)` / `.error(...)` | 全程 |
 
-> 更多框架能力（invoke 服务内直调、日志代理与文件日志、EventLoop 内省/stop/destroy、FunctionPool 卸载与元信息查询等）模板不演示，见 docs/ 各文档。
+> 更多框架能力（invoke 服务内直调、日志代理与文件日志、EventLoopOpts 内省/stop/destroy、FunctionPool 卸载与元信息查询等）模板不演示，见 docs/ 各文档。

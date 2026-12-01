@@ -474,7 +474,7 @@ static uint64_t introspectionRounds(uint64_t entries)
 }
 
 // 从 ALL 清单取首条 console 条目的控制台状态段（无 console 条目返回 nullptr）
-static const yomk::payload::LoggerState* firstConsoleState(yomk::msgs::LoggerInfoListConstPtr listMsg)
+static const yomk::payload::LoggerStatus* firstConsoleState(yomk::msgs::LoggerEntryInfoListConstPtr listMsg)
 {
     if (!listMsg)
     {
@@ -507,7 +507,7 @@ static LatencyStat measureIntrospection(uint64_t rounds, bool useAll, uint64_t& 
         }
         if (useAll)
         {
-            auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerInfoList>(resp.data);
+            auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfoList>(resp.data);
             lastLines = listMsg ? listMsg->d.size() : 0;
         }
         else
@@ -552,7 +552,7 @@ static void resetGate()
 // （proxy 安装后本测试全程不卸载，故此后恒置 true 穿透，不影响后续 Section；
 //  可传 nullptr 卸载，卸载语义由 Lifecycle S3 覆盖）
 // ============================================================================
-static bool lg4Proxy(const yomk::payload::Log& /*log*/)
+static bool lg4Proxy(const yomk::payload::LogOpts& /*log*/)
 {
     g_proxyHits.fetch_add(1, std::memory_order_relaxed);
     return g_proxyReturn.load(std::memory_order_relaxed);
@@ -1109,16 +1109,16 @@ int main()
             "S4A: ALL ResStatus::Succeeded + 日志器数守恒（" + std::to_string(linesA) + "/" + std::to_string(entries) + "）");
 
         // ---- Phase B：全局主闸状态 + ALL 条目逐器真值 + 与 LOGGERS 的数量/类型计数等价（原子快照可观测等价）----
-        // 结构化后数据段形态不同（LoggerInfo vs 纯名行），逐行字符串比对改为数量与类型计数比对；
+        // 结构化后数据段形态不同（LoggerEntryInfo vs 纯名行），逐行字符串比对改为数量与类型计数比对；
         // S4 阶段表内条目不再增删，console/file 两端点各自单锁快照后计数等价；
         // 条目改报逐器门控层真值后，"全 on" 验证语义迁移至主闸 status()（log_mgr().console().status()）
-        auto gsMsg = yomk::msgs::unpack<yomk::msgs::LoggerState>(yomk::log_mgr().console().status().data);
+        auto gsMsg = yomk::msgs::unpack<yomk::msgs::LoggerStatus>(yomk::log_mgr().console().status().data);
         YOMK_TEST_CHECK(
             (gsMsg && gsMsg->d.debugOn && gsMsg->d.infoOn && gsMsg->d.warnOn &&
              gsMsg->d.errorOn && gsMsg->d.proxyOn),
             "S4B: 全局主闸状态全 on（proxy 已在 S1D 安装）");
-        auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerInfoList>(yomk::log_mgr().all().data);
-        const yomk::payload::LoggerState* st = firstConsoleState(listMsg.msg());
+        auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfoList>(yomk::log_mgr().all().data);
+        const yomk::payload::LoggerStatus* st = firstConsoleState(listMsg.msg());
         YOMK_TEST_CHECK(
             (st != nullptr && st->debugOn && st->infoOn && st->warnOn && st->errorOn && st->proxyOn),
             "S4B: ALL 首条 console 条目逐器门控真值全 on（未做具名开关，含 proxyOn）");
@@ -1213,7 +1213,7 @@ int main()
                         g_s4dSnapBadStatus.fetch_add(1, std::memory_order_relaxed);
                         continue;
                     }
-                    auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerInfoList>(resp.data);
+                    auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfoList>(resp.data);
                     const uint64_t lines = listMsg ? listMsg->d.size() : 0;
                     g_s4dSnapCount.fetch_add(1, std::memory_order_relaxed);
                     if (lines < prevLines)

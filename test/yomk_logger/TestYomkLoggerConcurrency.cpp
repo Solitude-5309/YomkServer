@@ -319,7 +319,7 @@ static std::vector<std::string> unpackLines(const yomk::payload::Response& resp)
 }
 
 // 从 ALL 清单取首条 console 条目的控制台状态段（无 console 条目返回 nullptr）
-static const yomk::payload::LoggerState* firstConsoleState(yomk::msgs::LoggerInfoListConstPtr listMsg)
+static const yomk::payload::LoggerStatus* firstConsoleState(yomk::msgs::LoggerEntryInfoListConstPtr listMsg)
 {
     if (!listMsg)
     {
@@ -382,13 +382,13 @@ static void resetGate()
 // ============================================================================
 // S3 用 proxy 函数（v1/v2 交替，均恒返回 true 穿透态）
 // ============================================================================
-static bool s3ProxyV1(const yomk::payload::Log& /*log*/)
+static bool s3ProxyV1(const yomk::payload::LogOpts& /*log*/)
 {
     g_s3V1Hits.fetch_add(1, std::memory_order_relaxed);
     return true;  // 穿透：继续走默认控制台输出，不影响后续 Section
 }
 
-static bool s3ProxyV2(const yomk::payload::Log& /*log*/)
+static bool s3ProxyV2(const yomk::payload::LogOpts& /*log*/)
 {
     g_s3V2Hits.fetch_add(1, std::memory_order_relaxed);
     return true;
@@ -575,7 +575,7 @@ int main()
         YOMK_TEST_CHECK(countBadOccurrence(raceMarkers) == 0, "S2a: 全部 marker 恰出现 1 次（不丢不重）");
 
         auto raceInfo = yomk::log_mgr().console(kRaceTag).info();
-        auto raceMsg = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(raceInfo.data);
+        auto raceMsg = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(raceInfo.data);
         YOMK_TEST_CHECK(
             (raceInfo.status == yomk::payload::ResStatus::Succeeded && raceMsg && raceMsg->d.type == "console"),
             "S2a: LOGGER(" + kRaceTag + ") 命中 console 类型");
@@ -636,7 +636,7 @@ int main()
         {
             std::string tag = "lg3_s2_t" + std::to_string(t);
             auto info = yomk::log_mgr().console(tag).info();
-            auto spreadMsg = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(info.data);
+            auto spreadMsg = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(info.data);
             if (info.status != yomk::payload::ResStatus::Succeeded || !spreadMsg || spreadMsg->d.type != "console")
             {
                 allSpreadHit = false;
@@ -706,8 +706,8 @@ int main()
                 {
                     while (!g_s3Stop.load(std::memory_order_acquire))
                     {
-                        auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerInfoList>(yomk::log_mgr().all().data);
-                        const yomk::payload::LoggerState* st = firstConsoleState(listMsg.msg());
+                        auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfoList>(yomk::log_mgr().all().data);
+                        const yomk::payload::LoggerStatus* st = firstConsoleState(listMsg.msg());
                         if (st && !st->proxyOn)
                         {
                             g_s5BadProxyState.fetch_add(1, std::memory_order_relaxed);
@@ -1215,10 +1215,10 @@ int main()
                             {
                                 g_s5BadStatus.fetch_add(1, std::memory_order_relaxed);
                             }
-                            auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerInfoList>(allResp.data);
+                            auto listMsg = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfoList>(allResp.data);
                             if (listMsg)
                             {
-                                const yomk::payload::LoggerState* st = firstConsoleState(listMsg.msg());
+                                const yomk::payload::LoggerStatus* st = firstConsoleState(listMsg.msg());
                                 if (st == nullptr || !st->proxyOn)
                                 {
                                     g_s5BadProxyState.fetch_add(1, std::memory_order_relaxed);
@@ -1475,13 +1475,13 @@ int main()
         // ---- 最终一致性：全局主闸状态 + ALL 条目逐器真值 + 日志器数跨端点一致 + file sink 落盘守恒 ----
         // 条目改报逐器门控层真值后，"收尾全 ON" 验证语义迁移至主闸 status()（log_mgr().console().status()）；
         // ALL 条目断言保留，验证未做具名开关时逐器真值恒 on（退化性基线）
-        auto finalGs = yomk::msgs::unpack<yomk::msgs::LoggerState>(yomk::log_mgr().console().status().data);
+        auto finalGs = yomk::msgs::unpack<yomk::msgs::LoggerStatus>(yomk::log_mgr().console().status().data);
         YOMK_TEST_CHECK(
             (finalGs && finalGs->d.debugOn && finalGs->d.infoOn &&
              finalGs->d.warnOn && finalGs->d.errorOn && finalGs->d.proxyOn),
             "S5: 收尾四级别全 ON 后全局主闸状态全 on（含 S3 已设的 proxyOn）");
-        auto finalListMsg = yomk::msgs::unpack<yomk::msgs::LoggerInfoList>(yomk::log_mgr().all().data);
-        const yomk::payload::LoggerState* finalSt = firstConsoleState(finalListMsg.msg());
+        auto finalListMsg = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfoList>(yomk::log_mgr().all().data);
+        const yomk::payload::LoggerStatus* finalSt = firstConsoleState(finalListMsg.msg());
         YOMK_TEST_CHECK(
             (finalSt != nullptr && finalSt->debugOn && finalSt->infoOn &&
              finalSt->warnOn && finalSt->errorOn && finalSt->proxyOn),

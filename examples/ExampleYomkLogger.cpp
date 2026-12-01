@@ -35,7 +35,7 @@
 // 期间文件 DEBUG 照常落盘（两套开关独立）；文件具名关断期间 INFO 静默
 // 吞条而文件主闸仍 on——两层归因，恢复后落盘回归。
 // 场景 5 showArmLoggerDashboard [console().loggers / file().loggers / info / all + console()/file().status()]
-// 运维面板：console/file 清单（字典序）、单查结构化 LoggerInfo（含未
+// 运维面板：console/file 清单（字典序）、单查结构化 LoggerEntryInfo（含未
 // 注册 ResStatus::Failed）、全量导出——console/file 条目各自承载逐器门控层真值与
 // 对应侧代理态，再查 console().status()/file().status() 复核两套主闸态，
 // 两层一起看全。
@@ -130,9 +130,9 @@ static void logAction(const std::string& op)
     yomk::log().tag("arm.demo").info("开始执行 " + op);
 }
 
-// 自省结果展开：单个日志器 LoggerInfo 的字段逐行展示（名称行 + type/状态行），
+// 自省结果展开：单个日志器 LoggerEntryInfo 的字段逐行展示（名称行 + type/状态行），
 // info 与 all() 共用；console 条目状态段单行承载五开关
-static void logLoggerInfo(const std::string& api, const yomk::payload::LoggerInfo& info)
+static void logLoggerInfo(const std::string& api, const yomk::payload::LoggerEntryInfo& info)
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << info.loggerName;
@@ -149,7 +149,7 @@ static void logLoggerInfo(const std::string& api, const yomk::payload::LoggerInf
         yomk::log().tag("arm.demo").info(oss.str());
         return;
     }
-    const yomk::payload::LoggerState& state = info.loggerState;
+    const yomk::payload::LoggerStatus& state = info.loggerState;
     oss.str("");
     oss << "[" << api << "]     state: debug=" << (state.debugOn ? "on" : "off")
         << " info=" << (state.infoOn ? "on" : "off") << " warn=" << (state.warnOn ? "on" : "off")
@@ -186,7 +186,7 @@ static void logFileContent(const fs::path& path)
 // 返回 true 放行继续框架默认打印。回调在调用方线程同步执行，内部只走文件日志
 // （文件路径不经过代理，无递归），不可再打控制台日志。
 // ---------------------------------------------------------------------------
-bool blackboxProxy(const yomk::payload::Log& log)
+bool blackboxProxy(const yomk::payload::LogOpts& log)
 {
     // WARN/ERROR 关键事件：预拼一行（原文 + tag）转写黑匣子，控制台不再输出
     if (log.level == yomk::payload::LogLevel::Warn || log.level == yomk::payload::LogLevel::Error)
@@ -218,7 +218,7 @@ bool blackboxProxy(const yomk::payload::Log& log)
 // 不写入内存缓冲，返回 true 穿透继续默认落盘。回调在调用方线程同步执行，
 // 内部不要再写文件日志（会重入本代理），语义与控制台代理对称、相互独立。
 // ---------------------------------------------------------------------------
-bool fileDebugProxy(const yomk::payload::Log& log)
+bool fileDebugProxy(const yomk::payload::LogOpts& log)
 {
     return log.level != yomk::payload::LogLevel::Debug;  // 仅拦截 DEBUG，其余放行
 }
@@ -297,7 +297,7 @@ static void showArmSilentMode()
     logAction("复查 main 开关状态");
     yomk::payload::Response resp = yomk::log_mgr().console("main").info();
     logResp("console(main).info()", resp);
-    auto info = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(resp.data);
+    auto info = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(resp.data);
     if (info)
     {
         logLoggerInfo("info", info->d);
@@ -314,7 +314,7 @@ static void showArmSilentMode()
     logAction("复查全局主闸状态");
     yomk::payload::Response gResp = yomk::log_mgr().console().status();
     logResp("console().status()", gResp);
-    auto gs = yomk::msgs::unpack<yomk::msgs::LoggerState>(gResp.data);
+    auto gs = yomk::msgs::unpack<yomk::msgs::LoggerStatus>(gResp.data);
     if (gs)
     {
         std::ostringstream oss;
@@ -324,7 +324,7 @@ static void showArmSilentMode()
         yomk::log().tag("arm.demo").info(oss.str());
     }
     yomk::payload::Response jResp = yomk::log_mgr().console("arm.joint").info();
-    auto jInfo = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(jResp.data);
+    auto jInfo = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(jResp.data);
     if (jInfo)
     {
         logLoggerInfo("info arm.joint", jInfo->d);
@@ -362,7 +362,7 @@ static void showArmBlackbox(const std::string& logDir)
     logAction("查看代理安装状态");
     yomk::payload::Response resp = yomk::log_mgr().console("main").info();
     logResp("console(main).info()", resp);
-    auto proxyInfo = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(resp.data);
+    auto proxyInfo = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(resp.data);
     if (proxyInfo)
     {
         logLoggerInfo("info", proxyInfo->d);
@@ -379,7 +379,7 @@ static void showArmBlackbox(const std::string& logDir)
     logAction("复查代理状态");
     resp = yomk::log_mgr().console("main").info();
     logResp("console(main).info()", resp);
-    auto offInfo = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(resp.data);
+    auto offInfo = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(resp.data);
     if (offInfo)
     {
         logLoggerInfo("info", offInfo->d);
@@ -390,7 +390,7 @@ static void showArmBlackbox(const std::string& logDir)
     logAction("安装文件日志代理", "file().proxy(fileDebugProxy).apply()", [&] { return yomk::log_mgr().file().proxy(fileDebugProxy).apply(); });
     resp = yomk::log_mgr().file().status();
     logResp("file().status()", resp);
-    auto fgs = yomk::msgs::unpack<yomk::msgs::LoggerState>(resp.data);
+    auto fgs = yomk::msgs::unpack<yomk::msgs::LoggerStatus>(resp.data);
     if (fgs)
     {
         std::ostringstream oss;
@@ -446,7 +446,7 @@ static void showArmShiftLog(const std::string& logDir)
     logAction("静默期间存档通报（INFO，被门控吞掉）", "log().to_file(...).info shiftlog", [&] { return yomk::log().to_file("shiftlog").info("静默期间此行不应落盘"); });
     yomk::payload::Response resp = yomk::log_mgr().file().status();
     logResp("file().status()", resp);
-    auto fgs = yomk::msgs::unpack<yomk::msgs::LoggerState>(resp.data);
+    auto fgs = yomk::msgs::unpack<yomk::msgs::LoggerStatus>(resp.data);
     if (fgs)
     {
         std::ostringstream oss;
@@ -472,7 +472,7 @@ static void showArmLoggerDashboard()
         "日志系统运维面板",
         "console().loggers / file().loggers / info / all + console()/file().status()",
         "班中巡检日志系统：console().loggers()/file().loggers() 按侧拉取日志器名清单（字典序）；info() 按侧"
-        "单查结构化 LoggerInfo（两表允许同名，须精确指定）；all() 全量导出——"
+        "单查结构化 LoggerEntryInfo（两表允许同名，须精确指定）；all() 全量导出——"
         "框架只回结构化数据，展示格式由用户定义；末尾 console().status()/file().status()"
         "分流单查控制台/文件两套主闸态，与条目逐器真值两层一起看全。");
 
@@ -505,7 +505,7 @@ static void showArmLoggerDashboard()
     logAction("单查班次存档器 shiftlog");
     yomk::payload::Response resp = yomk::log_mgr().file("shiftlog").info();
     logResp("file(shiftlog).info()", resp);
-    auto shiftInfo = yomk::msgs::unpack<yomk::msgs::LoggerInfo>(resp.data);
+    auto shiftInfo = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(resp.data);
     if (shiftInfo)
     {
         logLoggerInfo("info", shiftInfo->d);
@@ -520,7 +520,7 @@ static void showArmLoggerDashboard()
     logAction("全量导出日志器状态");
     resp = yomk::log_mgr().all();
     logResp("all()", resp);
-    auto allArr = yomk::msgs::unpack<yomk::msgs::LoggerInfoList>(resp.data);
+    auto allArr = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfoList>(resp.data);
     if (allArr)
     {
         for (const auto& info : allArr->d)
@@ -534,7 +534,7 @@ static void showArmLoggerDashboard()
     logAction("复查控制台侧全局主闸状态");
     resp = yomk::log_mgr().console().status();
     logResp("console().status()", resp);
-    auto gs = yomk::msgs::unpack<yomk::msgs::LoggerState>(resp.data);
+    auto gs = yomk::msgs::unpack<yomk::msgs::LoggerStatus>(resp.data);
     if (gs)
     {
         std::ostringstream oss;
@@ -546,7 +546,7 @@ static void showArmLoggerDashboard()
     logAction("复查文件侧全局主闸状态");
     resp = yomk::log_mgr().file().status();
     logResp("file().status()", resp);
-    auto fgs = yomk::msgs::unpack<yomk::msgs::LoggerState>(resp.data);
+    auto fgs = yomk::msgs::unpack<yomk::msgs::LoggerStatus>(resp.data);
     if (fgs)
     {
         std::ostringstream oss;

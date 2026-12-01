@@ -6,17 +6,17 @@
 // （m_weakServer.lock() 失败分支；YomkService 框架协作面已收紧为 protected，
 // 经白盒子类 using 再暴露 invoke——该分支无 URL 通道可达，直调是唯一触达路径）
 // S1. /services：ResStatus::Succeeded + StringArray 含 5 内置服务；FmtSrv 注册后出现、删除后消失、重注册后出现
-// S2. /functions：FuncInfoList 结构化清单（funcName 带 / 前缀、msgName 类型名/空、
+// S2. /functions：FunctionEntryInfoList 结构化清单（funcName 带 / 前缀、msgName 类型名/空、
 // description 四参说明）；空 srvName ResStatus::Invalid；不存在服务 ResStatus::Succeeded 空表；内置
 // /YomkContext 与 /YomkServerInfo 自身条目
 // S3. /entry_info：命中时 msg 精确等于 msgName（特殊契约，非 "ok"）、无类型函数 msg 为空；
 // 四参函数说明挂入数据段（msg 契约保持）、无说明函数数据段为空；
 // URL 解析边界（空串/无 / 开头/无第二个 /）；服务不存在/函数不存在契约消息；null msg
-// S4. /all：ServerServiceInfoList 结构化包（按 serviceName 查条目；funcs map 字典序
+// S4. /all：ServiceInfoList 结构化包（按 serviceName 查条目；funcs map 字典序
 // /echo 在 /ping 前，字段断言替代缩进行精确串）
 // S5. 轻量并发快照一致性：3 churn 线程 add/del × 3 内省线程轮询 4 端点（服务表 shared_mutex
 // 读写竞争），恒 ResStatus::Succeeded、/services 恒含存活服务、churn 后无残留
-// S6. 内置服务删除/重注册自举契约（对齐 Context Lifecycle S4/S5 模式）：删除后 4 端点不可路由、
+// S6. 内置服务删除/重注册自举契约（对齐 ContextOpts Lifecycle S4/S5 模式）：删除后 4 端点不可路由、
 // 服务表快照反映删除；create() 无参重注册（构造函数固定名生效）后自举恢复
 // S7. 超长名内省边界（65536 字符服务名）：/services 行完整、/functions 条目字段、
 // /entry_info 长名下 URL 二段解析、/all 超长条目完整无截断
@@ -62,9 +62,9 @@ static bool nameIn(const std::vector<std::string>& names, const std::string& srv
     return std::find(names.begin(), names.end(), srvName) != names.end();
 }
 
-// 在 ServerServiceInfoList 解包结果中按服务名查找条目（/all 结构化消费 helper）
-static const yomk::payload::ServerServiceInfo* findServiceInfo(
-    const std::shared_ptr<const yomk::msgs::ServerServiceInfoList>& list, const std::string& srvName)
+// 在 ServiceInfoList 解包结果中按服务名查找条目（/all 结构化消费 helper）
+static const yomk::payload::ServiceInfo* findServiceInfo(
+    const std::shared_ptr<const yomk::msgs::ServiceInfoList>& list, const std::string& srvName)
 {
     if (!list)
     {
@@ -81,7 +81,7 @@ static const yomk::payload::ServerServiceInfo* findServiceInfo(
 }
 
 // 在服务条目内按函数名查找元信息（funcName 带 / 前缀 url 段）
-static const yomk::payload::FuncInfo* findFuncInfo(const yomk::payload::ServerServiceInfo* srv, const std::string& funcName)
+static const yomk::payload::FunctionEntryInfo* findFuncInfo(const yomk::payload::ServiceInfo* srv, const std::string& funcName)
 {
     if (srv == nullptr)
     {
@@ -113,15 +113,15 @@ static std::vector<std::string> unpackStringArray(const yomk::payload::Response&
     return lines;
 }
 
-// 解包 FuncInfoList 响应数据段（/functions 的 data 为 FuncInfoList 结构化包）
-static std::vector<yomk::payload::FuncInfo> unpackFuncInfoList(const yomk::payload::Response& resp)
+// 解包 FunctionEntryInfoList 响应数据段（/functions 的 data 为 FunctionEntryInfoList 结构化包）
+static std::vector<yomk::payload::FunctionEntryInfo> unpackFuncInfoList(const yomk::payload::Response& resp)
 {
-    std::vector<yomk::payload::FuncInfo> funcs;
+    std::vector<yomk::payload::FunctionEntryInfo> funcs;
     if (resp.status != yomk::payload::ResStatus::Succeeded || !resp.data)
     {
         return funcs;
     }
-    auto listMsg = yomk::msgs::unpack<yomk::msgs::FuncInfoList>(resp.data);
+    auto listMsg = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfoList>(resp.data);
     if (listMsg)
     {
         funcs = listMsg->d;
@@ -129,8 +129,8 @@ static std::vector<yomk::payload::FuncInfo> unpackFuncInfoList(const yomk::paylo
     return funcs;
 }
 
-// 在 FuncInfoList 解包结果中按函数名查找元信息（funcName 带 / 前缀 url 段）
-static const yomk::payload::FuncInfo* findFunc(const std::vector<yomk::payload::FuncInfo>& funcs, const std::string& funcName)
+// 在 FunctionEntryInfoList 解包结果中按函数名查找元信息（funcName 带 / 前缀 url 段）
+static const yomk::payload::FunctionEntryInfo* findFunc(const std::vector<yomk::payload::FunctionEntryInfo>& funcs, const std::string& funcName)
 {
     for (const auto& func : funcs)
     {
@@ -283,10 +283,10 @@ int main()
         YOMK_TEST_CHECK(resp.status == yomk::payload::ResStatus::Succeeded, "/functions(FmtSrv) 返回 ResStatus::Succeeded");
         auto funcs = unpackFuncInfoList(resp);
         YOMK_TEST_CHECK(funcs.size() == 2, "FmtSrv 恰 2 个功能函数: " + std::to_string(funcs.size()));
-        const yomk::payload::FuncInfo* echo = findFunc(funcs, "/echo");
+        const yomk::payload::FunctionEntryInfo* echo = findFunc(funcs, "/echo");
         YOMK_TEST_CHECK(echo != nullptr && echo->msgName == yomk::msgs::String::kTypeName && echo->description == "echo demo description",
               "四参安装条目 /echo：类型 String + 说明透出");
-        const yomk::payload::FuncInfo* ping = findFunc(funcs, "/ping");
+        const yomk::payload::FunctionEntryInfo* ping = findFunc(funcs, "/ping");
         YOMK_TEST_CHECK(ping != nullptr && ping->msgName.empty(), "两参安装条目 /ping（msgName 空）");
 
         auto empty = yomk::srv_info().srv_name("").functions();
@@ -299,16 +299,16 @@ int main()
 
         auto ctx = yomk::srv_info().srv_name("/YomkContext").functions();
         auto ctxFuncs = unpackFuncInfoList(ctx);
-        const yomk::payload::FuncInfo* create = findFunc(ctxFuncs, "/create");
-        YOMK_TEST_CHECK(ctx.status == yomk::payload::ResStatus::Succeeded && create != nullptr && create->msgName == yomk::msgs::Context::kTypeName,
-              "内置 /YomkContext 含 /create 期望类型 Context");
+        const yomk::payload::FunctionEntryInfo* create = findFunc(ctxFuncs, "/create");
+        YOMK_TEST_CHECK(ctx.status == yomk::payload::ResStatus::Succeeded && create != nullptr && create->msgName == yomk::msgs::ContextOpts::kTypeName,
+              "内置 /YomkContext 含 /create 期望类型 ContextOpts");
         YOMK_TEST_CHECK(findFunc(ctxFuncs, "/keys") != nullptr, "内置 /YomkContext 无类型端点 /keys（msgName 空）");
 
         auto self = yomk::srv_info().srv_name("/YomkServerInfo").functions();
         auto selfFuncs = unpackFuncInfoList(self);
         YOMK_TEST_CHECK(self.status == yomk::payload::ResStatus::Succeeded && selfFuncs.size() == 4,
               "/YomkServerInfo 自身恰 4 个端点");
-        const yomk::payload::FuncInfo* function = findFunc(selfFuncs, "/entry_info");
+        const yomk::payload::FunctionEntryInfo* function = findFunc(selfFuncs, "/entry_info");
         YOMK_TEST_CHECK(function != nullptr && function->msgName == yomk::msgs::String::kTypeName && findFunc(selfFuncs, "/all") != nullptr,
               "自身条目含带类型 /entry_info 与无类型 /all");
     }
@@ -319,15 +319,15 @@ int main()
         auto hitTyped = yomk::srv_info().fn_url("/FmtSrv/echo").info();
         YOMK_TEST_CHECK(hitTyped.status == yomk::payload::ResStatus::Succeeded && hitTyped.msg == "ok",
               "命中三参函数：ResStatus::Succeeded 且 msg 恒为 ok");
-        auto typedInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(hitTyped.data);
-        YOMK_TEST_CHECK(typedInfo, "命中三参函数：数据为 FuncInfo 包");
+        auto typedInfo = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfo>(hitTyped.data);
+        YOMK_TEST_CHECK(typedInfo, "命中三参函数：数据为 FunctionEntryInfo 包");
         YOMK_TEST_CHECK(typedInfo && typedInfo->d.funcName == "/echo" && typedInfo->d.msgName == yomk::msgs::String::kTypeName,
               "命中三参函数字段 funcName/msgName 一致");
 
         auto hitPlain = yomk::srv_info().fn_url("/FmtSrv/ping").info();
         YOMK_TEST_CHECK(hitPlain.status == yomk::payload::ResStatus::Succeeded && hitPlain.msg == "ok",
               "命中两参函数：ResStatus::Succeeded 且 msg 恒为 ok");
-        auto plainInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(hitPlain.data);
+        auto plainInfo = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfo>(hitPlain.data);
         YOMK_TEST_CHECK(plainInfo && plainInfo->d.funcName == "/ping" && plainInfo->d.msgName.empty(),
               "命中两参函数字段 funcName 一致且 msgName 为空");
 
@@ -356,11 +356,11 @@ int main()
         YOMK_TEST_CHECK(nullMsg.status == yomk::payload::ResStatus::Failed && nullMsg.msg.find(std::string("msg is not ") + yomk::msgs::String::kTypeName + ", got 'null'") != std::string::npos,
               "null msg 返回 ResStatus::Failed + got 'null'（unpack 守卫）");
 
-        // description 透出：四参安装的 /echo 命中时说明承载于 FuncInfo 包；无说明的 /ping 恒挂包但说明为空
+        // description 透出：四参安装的 /echo 命中时说明承载于 FunctionEntryInfo 包；无说明的 /ping 恒挂包但说明为空
         auto hitDesc = yomk::srv_info().fn_url("/FmtSrv/echo").info();
         YOMK_TEST_CHECK(hitDesc.status == yomk::payload::ResStatus::Succeeded && hitDesc.msg == "ok",
               "四参函数命中：msg 恒为 ok");
-        auto descInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(hitDesc.data);
+        auto descInfo = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfo>(hitDesc.data);
         YOMK_TEST_CHECK(descInfo && descInfo->d.msgName == yomk::msgs::String::kTypeName, "四参函数命中：msgName == \"String\"");
         YOMK_TEST_CHECK(descInfo && descInfo->d.description == "echo demo description",
               "四参函数命中：description == \"echo demo description\"");
@@ -374,11 +374,11 @@ int main()
         auto resp = yomk::srv_info().all();
         YOMK_TEST_CHECK(resp.status == yomk::payload::ResStatus::Succeeded && resp.msg == "ok", "/all 返回 ResStatus::Succeeded + ok");
 
-        auto list = yomk::msgs::unpack<yomk::msgs::ServerServiceInfoList>(resp.data);
+        auto list = yomk::msgs::unpack<yomk::msgs::ServiceInfoList>(resp.data);
         YOMK_TEST_CHECK(list && !list->d.empty(), "/all 输出非空");
 
         // FmtSrv 段：按 serviceName 查条目，段内 map 字典序 /echo 在 /ping 前
-        const yomk::payload::ServerServiceInfo* fmt = findServiceInfo(list.msg(), "/FmtSrv");
+        const yomk::payload::ServiceInfo* fmt = findServiceInfo(list.msg(), "/FmtSrv");
         YOMK_TEST_CHECK(fmt != nullptr, "/all 含 FmtSrv 服务条目");
         YOMK_TEST_CHECK(fmt && fmt->funcs.size() == 2 && fmt->funcs[0].funcName == "/echo" &&
                   fmt->funcs[0].msgName == yomk::msgs::String::kTypeName && fmt->funcs[1].funcName == "/ping" &&
@@ -386,7 +386,7 @@ int main()
               "FmtSrv 段：/echo [String] 与 /ping 字段齐全（map 字典序）");
 
         // 内置 /YomkServerInfo 段：4 端点齐全（/services、/all 无类型，另两个带 [String]）
-        const yomk::payload::ServerServiceInfo* self = findServiceInfo(list.msg(), "/YomkServerInfo");
+        const yomk::payload::ServiceInfo* self = findServiceInfo(list.msg(), "/YomkServerInfo");
         YOMK_TEST_CHECK(self != nullptr, "/all 含 /YomkServerInfo 服务条目");
         YOMK_TEST_CHECK(findFuncInfo(self, "/services") != nullptr, "内置段含 \"/services\" 条目");
         YOMK_TEST_CHECK(findFuncInfo(self, "/functions") != nullptr &&
@@ -506,7 +506,7 @@ int main()
         YOMK_TEST_CHECK(restored.status == yomk::payload::ResStatus::Succeeded &&
                   nameIn(unpackStringArray(restored), "/YomkServerInfo"),
               "重注册后自举恢复：/services ResStatus::Succeeded 且含自身");
-        auto restoredAll = yomk::msgs::unpack<yomk::msgs::ServerServiceInfoList>(yomk::srv_info().all().data);
+        auto restoredAll = yomk::msgs::unpack<yomk::msgs::ServiceInfoList>(yomk::srv_info().all().data);
         YOMK_TEST_CHECK(findServiceInfo(restoredAll.msg(), "/YomkServerInfo") != nullptr,
               "重注册后 /all 含自身段（自举查询成功）");
     }
@@ -525,8 +525,8 @@ int main()
         auto longFuncList = unpackFuncInfoList(longFuncs);
         YOMK_TEST_CHECK(longFuncs.status == yomk::payload::ResStatus::Succeeded && longFuncList.size() == 2,
               "超长名服务 /functions 返回 2 条目");
-        const yomk::payload::FuncInfo* longEcho = findFunc(longFuncList, "/echo");
-        const yomk::payload::FuncInfo* longPing = findFunc(longFuncList, "/ping");
+        const yomk::payload::FunctionEntryInfo* longEcho = findFunc(longFuncList, "/echo");
+        const yomk::payload::FunctionEntryInfo* longPing = findFunc(longFuncList, "/ping");
         YOMK_TEST_CHECK(
             (longEcho != nullptr && longEcho->msgName == yomk::msgs::String::kTypeName && longPing != nullptr &&
              longPing->msgName.empty()),
@@ -535,12 +535,12 @@ int main()
         auto longFunction = yomk::srv_info().fn_url(longName + "/ping").info();
         YOMK_TEST_CHECK(longFunction.status == yomk::payload::ResStatus::Succeeded && longFunction.msg == "ok",
               "超长名下 /entry_info URL 二段解析正确（msg 恒为 ok）");
-        auto longFuncInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(longFunction.data);
+        auto longFuncInfo = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfo>(longFunction.data);
         YOMK_TEST_CHECK(longFuncInfo && longFuncInfo->d.funcName == "/ping",
               "超长名下 URL 二段解析正确（funcName == \"/ping\"）");
 
-        auto longAll = yomk::msgs::unpack<yomk::msgs::ServerServiceInfoList>(yomk::srv_info().all().data);
-        const yomk::payload::ServerServiceInfo* longSrv = findServiceInfo(longAll.msg(), longName);
+        auto longAll = yomk::msgs::unpack<yomk::msgs::ServiceInfoList>(yomk::srv_info().all().data);
+        const yomk::payload::ServiceInfo* longSrv = findServiceInfo(longAll.msg(), longName);
         YOMK_TEST_CHECK(longSrv != nullptr, "/all 含超长服务名条目（无截断）");
         YOMK_TEST_CHECK(longSrv && longSrv->funcs.size() == 2 && longSrv->funcs[0].funcName == "/echo" &&
                   longSrv->funcs[0].msgName == yomk::msgs::String::kTypeName && longSrv->funcs[1].funcName == "/ping",

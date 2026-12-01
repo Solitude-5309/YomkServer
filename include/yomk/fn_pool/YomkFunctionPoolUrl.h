@@ -21,7 +21,7 @@ inline constexpr const char* kFpRegisterDesc = R"(
 向函数池注册可调用函数：funcName 全池唯一，同名注册即热替换。
 
 # Inputs
-Function 包：funcName 函数名；func 处理函数；msgName 期望消息类型名（仅元数据，可空）；description 函数说明（仅元数据，可空）。
+FunctionOpts 包：funcName 函数名；func 处理函数；msgName 期望消息类型名（仅元数据，可空）；description 函数说明（仅元数据，可空）。
 
 # Outputs
 data 无负载；首次注册 msg "install function success"，同名热替换 msg "function '<名>' already exists, hot-swap to current function"（status 仍为 Succeeded）。
@@ -30,7 +30,7 @@ data 无负载；首次注册 msg "install function success"，同名热替换 m
 同步执行，写函数表；注册后即可经 /call 或统一请求通道调用；热替换时 WARN 留痕。
 
 # Notes
-热替换为整条覆盖——用两参安装同名函数会清掉既有 msgName/description；Invalid=名/函数为空；请求消息非 Function → Failed。
+热替换为整条覆盖——用两参安装同名函数会清掉既有 msgName/description；Invalid=名/函数为空；请求消息非 FunctionOpts → Failed。
 )";
 inline constexpr const char* kFpUnregisterDesc = R"(
 # Overview
@@ -53,7 +53,7 @@ inline constexpr const char* kFpCallDesc = R"(
 调用函数池中已注册的函数，透传其携带的负载包。
 
 # Inputs
-CallFunction 包：funcName 函数名；msg 传给目标函数的消息包（可空，是否接受由目标函数决定）。
+FunctionCaller 包：funcName 函数名；msg 传给目标函数的消息包（可空，是否接受由目标函数决定）。
 
 # Outputs
 目标函数的 Response 原样回传（status/msg/data 均不加工）。
@@ -88,7 +88,7 @@ inline constexpr const char* kFpEntryInfoDesc = R"(
 String 包，d 为函数名。
 
 # Outputs
-data 为 FuncInfo 包（funcName/msgName/description），msg "ok"。
+data 为 FunctionEntryInfo 包（funcName/msgName/description），msg "ok"。
 
 # Behavior
 同步快照读取，命中即构造结构化包；幂等。
@@ -104,7 +104,7 @@ inline constexpr const char* kFpAllDesc = R"(
 无（不带请求包）。
 
 # Outputs
-data 为 FuncInfoList 包（总数由列表 size 承载，map 字典序），msg "ok"。
+data 为 FunctionEntryInfoList 包（总数由列表 size 承载，map 字典序），msg "ok"。
 
 # Behavior
 同步执行，锁内构造结构化快照；幂等。

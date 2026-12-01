@@ -6,7 +6,7 @@
 // request 返回 ResStatus::Invalid + 契约消息 "YomkServer is not initialized"；asyncRequest 静默返回
 // 回调不触发；create()/add()/remove() 返回 -1
 // 3. 模块 API 守卫：五模块全量——
-// EventLoop 9 入口、FunctionPool 6 入口、Logger 23 入口、Context 12 入口 + GET 特殊形态、
+// EventLoopOpts 9 入口、FunctionPool 6 入口、Logger 23 入口、ContextOpts 12 入口 + GET 特殊形态、
 // ServerInfo 4 入口；yomk::payload::Response 形态 → ResStatus::Invalid；
 // 类型化读 get() 形态 → 原样返回调用方累积的默认值（同一 requireServer 守卫）
 //
@@ -106,8 +106,8 @@ int main()
 
     std::cout << "===== 5. 模块 API 守卫（五模块全量 + 类型化读 get() 特殊形态） =====" << std::endl;
     {
-        // 五模块入口级全量（Logger 23 / EventLoop 9 / FunctionPool 6 /
-        // Context 12 + GET 特殊形态 / ServerInfo 4）
+        // 五模块入口级全量（Logger 23 / EventLoopOpts 9 / FunctionPool 6 /
+        // ContextOpts 12 + GET 特殊形态 / ServerInfo 4）
         YOMK_TEST_CHECK(
             yomk::log_mgr().console().proxy(nullptr).apply() == yomk::payload::ResStatus::Invalid,
             "console().proxy().apply() 未初始化返回 ResStatus::Invalid");

@@ -29,7 +29,7 @@ inline constexpr const char* kCtxCreateDesc = R"(
 在指定组（缺省 main）创建上下文键并写入值包；create 是键的唯一创建入口，set 只能更新已存在的键。
 
 # Inputs
-Context 包：key 键名；value 值包（非空）；group 组名（缺省 "main"）。
+ContextOpts 包：key 键名；value 值包（非空）；group 组名（缺省 "main"）。
 
 # Outputs
 data 无负载，成功 msg "create context success"。
@@ -38,14 +38,14 @@ data 无负载，成功 msg "create context success"。
 同步执行，在组存储写入键值对；非幂等——键已存在时重调必 Failed。
 
 # Notes
-key/value 为空 → Invalid；group 名为空 → Invalid；自定义组不存在时按名惰性创建；请求消息非 Context → Failed。
+key/value 为空 → Invalid；group 名为空 → Invalid；自定义组不存在时按名惰性创建；请求消息非 ContextOpts → Failed。
 )";
 inline constexpr const char* kCtxGetDesc = R"(
 # Overview
 读取上下文键当前值；键名为空或键不存在时回填并返回请求携带的默认值，故"未命中"不等于无返回。
 
 # Inputs
-Context 包：key 键名；value 默认值包（可为空）；group 组名（缺省 "main"）。
+ContextOpts 包：key 键名；value 默认值包（可为空）；group 组名（缺省 "main"）。
 
 # Outputs
 data 为键的当前值包；未命中时 data 为请求携带的默认值包（默认值可为 nullptr）。
@@ -54,14 +54,14 @@ data 为键的当前值包；未命中时 data 为请求携带的默认值包（
 同步纯读，不修改组存储；幂等，任意次调用结果一致。
 
 # Notes
-key 为空 → Invalid（仍回默认值）；键不存在 → Failed（仍回默认值）；请求消息非 Context → Failed；调用方须按 status 区分"取到默认值"与"取到现值"。
+key 为空 → Invalid（仍回默认值）；键不存在 → Failed（仍回默认值）；请求消息非 ContextOpts → Failed；调用方须按 status 区分"取到默认值"与"取到现值"。
 )";
 inline constexpr const char* kCtxSetDesc = R"(
 # Overview
 更新已存在上下文键的值，值包类型必须与原值类型一致；本端点不创建键。
 
 # Inputs
-Context 包：key 键名；value 新值包（非空）；group 组名（缺省 "main"）。
+ContextOpts 包：key 键名；value 新值包（非空）；group 组名（缺省 "main"）。
 
 # Outputs
 data 无负载，成功 msg "set context success"；失败时 msg 携带期望/实际类型名或拒绝来源。
@@ -109,7 +109,7 @@ inline constexpr const char* kCtxSetCheckerDesc = R"(
 为已存在的键安装写前校验回调；该键每次 set 前调用，返回 Reject 则写入失败。
 
 # Inputs
-ContextChecker 包：key 键名；checkFunc 校验回调（非空，入参为待写入的 Context 快照）；group 组名（缺省 "main"）。
+ContextChecker 包：key 键名；checkFunc 校验回调（非空，入参为待写入的 ContextOpts 快照）；group 组名（缺省 "main"）。
 
 # Outputs
 data 无负载，成功 msg "set checker success"。
@@ -173,7 +173,7 @@ inline constexpr const char* kCtxDestroyDesc = R"(
 删除指定组中的上下文键，连同其值、checker 与 monitor 元数据。
 
 # Inputs
-ContextGroupKey 包：group 组名（缺省 "main"）；key 键名。
+ContextLocator 包：group 组名（缺省 "main"）；key 键名。
 
 # Outputs
 data 无负载，成功 msg "destroy context success"。
@@ -182,7 +182,7 @@ data 无负载，成功 msg "destroy context success"。
 同步执行，从组存储移除键；非幂等——键不存在时重调必 Failed。
 
 # Notes
-自定义组本身不会被销毁（组表只增不减）；Invalid=键名为空；Failed=键不存在；请求消息非 ContextGroupKey → Failed。
+自定义组本身不会被销毁（组表只增不减）；Invalid=键名为空；Failed=键不存在；请求消息非 ContextLocator → Failed。
 )";
 inline constexpr const char* kCtxKeysDesc = R"(
 # Overview
@@ -205,16 +205,16 @@ inline constexpr const char* kCtxEntryInfoDesc = R"(
 查询单键内省元信息快照：键名、值消息包类型名、checker 安装态、monitor 数量与所属组。
 
 # Inputs
-ContextGroupKey 包：group 组名；key 键名。
+ContextLocator 包：group 组名；key 键名。
 
 # Outputs
-data 为 ContextKeyInfo 包（key/typeName/checkerOn/monitorCount/asyncMonitorCount/group），msg "ok"。
+data 为 ContextEntryInfo 包（key/typeName/checkerOn/monitorCount/asyncMonitorCount/group），msg "ok"。
 
 # Behavior
 同步快照读取，持组读锁构造；幂等。
 
 # Notes
-checkerOn 报该键是否已装 checker（非组总闸态）；typeName 为值消息包类型名；Invalid=键名为空；Failed=键不存在；请求消息非 ContextGroupKey → Failed。
+checkerOn 报该键是否已装 checker（非组总闸态）；typeName 为值消息包类型名；Invalid=键名为空；Failed=键不存在；请求消息非 ContextLocator → Failed。
 )";
 inline constexpr const char* kCtxGroupsDesc = R"(
 # Overview

@@ -82,7 +82,7 @@ void YomkServerPrivate::shutdown()
 
     // 先停异步请求池(拒新 -> 排空 -> join):服务 deinit 前保证无任何异步请求在执行,
     // 消除回调打到已 deinit 服务的功能性竞态;排空中嵌套发起的 asyncRequest 因 m_shutdown 已置位被拒绝,不会无限排空.
-    // 请求池排空期触发的迟到异步监控任务投给尚存活的 Context 监控池,随后由 YomkContext::deinit 排空停止
+    // 请求池排空期触发的迟到异步监控任务投给尚存活的 ContextOpts 监控池,随后由 YomkContext::deinit 排空停止
     m_requestPool.stop();
 
     std::vector<std::shared_ptr<YomkService>> srvs;
@@ -140,7 +140,7 @@ std::vector<std::string> YomkServerPrivate::serviceNames()
     return names;
 }
 
-std::map<std::string, yomk::payload::FuncInfo> YomkServerPrivate::serviceFuncInfos(const std::string& srvName)
+std::map<std::string, yomk::payload::FunctionEntryInfo> YomkServerPrivate::serviceFuncInfos(const std::string& srvName)
 {
     std::shared_ptr<YomkService> srv;
     {

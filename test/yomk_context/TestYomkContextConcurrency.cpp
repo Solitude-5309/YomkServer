@@ -7,13 +7,13 @@
 // 4. 并发 setChecker × keyInfo 同键（修复验证：写 checker 与读 checker/monitors 的读写竞争）
 // 5. 并发 set 触发 checker（checker 在 unique_lock 内串行调用）
 // 6. 并发 set 触发 sync + async monitor（同步计数确定、异步单线程池计数确定）
-// 7. 同步 monitor 重入安全（monitor 在锁外执行，内层 Context API 不死锁）
-// 8. N7 压力：8 线程 × 12500 ≈ 10 万级混合 Context 操作无崩溃/无挂起
+// 7. 同步 monitor 重入安全（monitor 在锁外执行，内层 ContextOpts API 不死锁）
+// 8. N7 压力：8 线程 × 12500 ≈ 10 万级混合 ContextOpts 操作无崩溃/无挂起
 // 9. 写后原句柄并发改写 × 持续读：读到的一直是入库 clone 快照（值语义隔离）
 //
 // 说明：yomk::server().async_thread(1).init() 拉起单例 /YomkContext，全程经 yomk::ctx() 域链式 op多线程并发路由（真实 API 路径）；
 // 各 section 用独立 key 前缀，末尾 yomk::server().shutdown()（call_once 约束，shutdown 后不可再初始化）；
-// 书面豁免：重入 checker（checker 内调用 Context API）自死锁，属设计约束（checker 在 unique_lock 内执行），不构造该用例
+// 书面豁免：重入 checker（checker 内调用 ContextOpts API）自死锁，属设计约束（checker 在 unique_lock 内执行），不构造该用例
 //
 // 风格：纯 main() + 失败计数，返回非 0 表示存在失败用例（零第三方依赖）
 
@@ -50,7 +50,7 @@ static int g_failed = 0;
 static std::atomic<int> g_syncMon{0};       // 同步 monitor 调用次数
 static std::atomic<int> g_asyncMon{0};      // 异步 monitor 调用次数
 static std::atomic<int> g_checkerCalls{0};  // checker 调用次数
-static std::atomic<int> g_reentrantOk{0};   // monitor 内重入 Context API 成功次数
+static std::atomic<int> g_reentrantOk{0};   // monitor 内重入 ContextOpts API 成功次数
 static std::atomic<int> g_illegal{0};       // 非法响应计数（压力段）
 
 static void resetGlobals()
@@ -191,7 +191,7 @@ int main()
                 {
                     for (int i = 0; i < K; ++i)
                     {
-                        auto r = yomk::ctx().key("conc_mon").monitor_fn([](const yomk::payload::Context&) { ++g_syncMon; }).async(/*async=*/false).apply();
+                        auto r = yomk::ctx().key("conc_mon").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_syncMon; }).async(/*async=*/false).apply();
                         if (r == yomk::payload::ResStatus::Succeeded)
                             ++okMon;
                         else
@@ -233,7 +233,7 @@ int main()
                     {
                         if (writer)
                         {
-                            auto r = yomk::ctx().key("conc_ck").checker_fn([](const yomk::payload::Context&) { return CheckStatus::Accept; }).apply();
+                            auto r = yomk::ctx().key("conc_ck").checker_fn([](const yomk::payload::ContextOpts&) { return CheckStatus::Accept; }).apply();
                             if (r == yomk::payload::ResStatus::Succeeded)
                                 ++okWriter;
                             else
@@ -260,7 +260,7 @@ int main()
         // 并发注册后 checker 仍有效：开启 checker 后单次 set 调用 checker 一次
         yomk::ctx().checker().enable();
         g_checkerCalls.store(0);
-        yomk::ctx().key("conc_ck").checker_fn([](const yomk::payload::Context&)
+        yomk::ctx().key("conc_ck").checker_fn([](const yomk::payload::ContextOpts&)
             {
                 ++g_checkerCalls;
                 return CheckStatus::Accept;
@@ -277,7 +277,7 @@ int main()
         resetGlobals();
         auto cr = yomk::ctx().key("conc_setck").value(yomk::msgs::String::shared(std::string("s0"))).create();
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "5.1 创建 conc_setck 成功");
-        yomk::ctx().key("conc_setck").checker_fn([](const yomk::payload::Context&)
+        yomk::ctx().key("conc_setck").checker_fn([](const yomk::payload::ContextOpts&)
             {
                 ++g_checkerCalls;
                 return CheckStatus::Accept;
@@ -319,8 +319,8 @@ int main()
         resetGlobals();
         auto cr = yomk::ctx().key("conc_setmon").value(yomk::msgs::String::shared(std::string("n0"))).create();
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "6.1 创建 conc_setmon 成功");
-        yomk::ctx().key("conc_setmon").monitor_fn([](const yomk::payload::Context&) { ++g_syncMon; }).async(/*async=*/false).apply();
-        yomk::ctx().key("conc_setmon").monitor_fn([](const yomk::payload::Context&) { ++g_asyncMon; }).async(/*async=*/true).apply();
+        yomk::ctx().key("conc_setmon").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_syncMon; }).async(/*async=*/false).apply();
+        yomk::ctx().key("conc_setmon").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_asyncMon; }).async(/*async=*/true).apply();
         yomk::ctx().monitor().enable();
 
         const int T = 8, K = 200;
@@ -363,8 +363,8 @@ int main()
         auto crb = yomk::ctx().key("conc_b").value(yomk::msgs::String::shared(std::string("b0"))).create();
         YOMK_TEST_CHECK(cra == yomk::payload::ResStatus::Succeeded && crb == yomk::payload::ResStatus::Succeeded, "7.1 创建 conc_a/conc_b 成功");
 
-        // conc_a 的同步 monitor 内重入 Context API（读 conc_b）：set 已在锁外执行 monitor，不应死锁
-        yomk::ctx().key("conc_a").monitor_fn([](const yomk::payload::Context&)
+        // conc_a 的同步 monitor 内重入 ContextOpts API（读 conc_b）：set 已在锁外执行 monitor，不应死锁
+        yomk::ctx().key("conc_a").monitor_fn([](const yomk::payload::ContextOpts&)
             {
                 auto r = yomk::ctx().key("conc_b").info();
                 if (r.status == yomk::payload::ResStatus::Succeeded)
@@ -457,7 +457,7 @@ int main()
                             }
                             case 5:
                             {
-                                auto r = yomk::ctx().key(key).checker_fn([](const yomk::payload::Context&) { return CheckStatus::Accept; }).apply();
+                                auto r = yomk::ctx().key(key).checker_fn([](const yomk::payload::ContextOpts&) { return CheckStatus::Accept; }).apply();
                                 if (r == yomk::payload::ResStatus::Succeeded)
                                     ++okOps;
                                 else
@@ -466,7 +466,7 @@ int main()
                             }
                             case 6:
                             {
-                                auto r = yomk::ctx().key(key).monitor_fn([](const yomk::payload::Context&) {}).apply();
+                                auto r = yomk::ctx().key(key).monitor_fn([](const yomk::payload::ContextOpts&) {}).apply();
                                 if (r == yomk::payload::ResStatus::Succeeded)
                                     ++okOps;
                                 else

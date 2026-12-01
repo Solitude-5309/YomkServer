@@ -99,7 +99,7 @@ static void logScene(int n, const std::string& title, const std::string& apis, c
 }
 
 // API 结果行：打印 yomk::payload::Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
-// 回包挂 String data 时随行展示；结构化包（StringArray/FuncInfo/FuncInfoList/MoveResp）
+// 回包挂 String data 时随行展示；结构化包（StringArray/FunctionEntryInfo/FunctionEntryInfoList/MoveResp）
 // 形态各异，解包类型不匹配时静默不展示
 // status 三态：0=ResStatus::Succeeded 成功；1=ResStatus::Failed 名字不存在或被拒绝；-1=ResStatus::Invalid 参数无效或未初始化
 static void logResp(const std::string& api, const yomk::payload::Response& resp)
@@ -166,10 +166,10 @@ static void logStringLine(const std::string& api, const std::string& line)
     yomk::log().tag("arm.demo").info("[" + api + "] - " + line);
 }
 
-// 自省结果展开：单个函数 FuncInfo 的全部字段逐行展示（函数名行 + 字段行），
+// 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
 // functions() 清单与 info() 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
 // 字段行缩进对齐，元数据为空时兜底"(未指定)"
-static void logFuncInfo(const std::string& api, const yomk::payload::FuncInfo& info)
+static void logFuncInfo(const std::string& api, const yomk::payload::FunctionEntryInfo& info)
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << info.funcName;
@@ -347,7 +347,7 @@ static void showArmIntrospect()
         5,
         "自省读取工位职能",
         "INFO_FUNCTIONS / INFO_FUNCTION",
-        "运维面板读取运动工位职能：INFO_FUNCTIONS 拉取函数清单（FuncInfoList "
+        "运维面板读取运动工位职能：INFO_FUNCTIONS 拉取函数清单（FunctionEntryInfoList "
         "结构化），INFO_FUNCTION 按 URL 调阅单张函数名片——4 参注册的 /move "
         "带元数据与说明，2 参注册的 /echo 双空（内省细节详见 "
         "ExampleYomkServerInfo）。");
@@ -355,7 +355,7 @@ static void showArmIntrospect()
     logAction("查阅运动工位职能清单");
     yomk::payload::Response funcsResp = yomk::srv_info().srv_name("/MotionService").functions();
     logResp("INFO_FUNCTIONS /MotionService", funcsResp);
-    auto listMsg = yomk::msgs::unpack<yomk::msgs::FuncInfoList>(funcsResp.data);
+    auto listMsg = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfoList>(funcsResp.data);
     if (listMsg)
     {
         for (const auto& func : listMsg->d)
@@ -368,7 +368,7 @@ static void showArmIntrospect()
     logAction("调阅运动指令函数名片");
     yomk::payload::Response resp = yomk::srv_info().fn_url("/MotionService/move").info();
     logResp("INFO_FUNCTION /MotionService/move", resp);
-    auto info = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
+    auto info = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfo>(resp.data);
     if (info)
     {
         logFuncInfo("INFO_FUNCTION", info->d);
@@ -449,7 +449,7 @@ static void showArmPowerOff()
     logAction("导出收班终态拓扑（摘要）");
     yomk::payload::Response allResp = yomk::srv_info().all();
     logResp("all()", allResp);
-    auto list = yomk::msgs::unpack<yomk::msgs::ServerServiceInfoList>(allResp.data);
+    auto list = yomk::msgs::unpack<yomk::msgs::ServiceInfoList>(allResp.data);
     if (list)
     {
         for (const auto& srv : list->d)

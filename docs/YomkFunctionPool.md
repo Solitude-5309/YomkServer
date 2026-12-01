@@ -21,7 +21,7 @@
 | 注册 | `yomk::fn_pool().fn_name(name).fn(f).msg_name(m).description(d)` | `.install()` → `ResStatus`；`msg_name`（期望消息类型名）与 `description`（函数说明）均为内省元数据，可省略 |
 | 注销 | `yomk::fn_pool().fn_name(name)` | `.uninstall()` → `ResStatus`（名字不存在 `Failed`） |
 | 调用 | `yomk::fn_pool().fn_name(name).msg(msg)` | `.call()` → `Response`（即函数返回值；`msg` 可省略 = 空消息；**阻塞至函数执行完成**；名字不存在 `Failed`） |
-| 内省 | `yomk::fn_pool().fn_name(name)` / — | `.info()` 单函数元信息 / `.fn_names()` 函数名清单（StringArray）/ `.all()` 全量元信息（FuncInfoList），均 → `Response` |
+| 内省 | `yomk::fn_pool().fn_name(name)` / — | `.info()` 单函数元信息 / `.fn_names()` 函数名清单（StringArray）/ `.all()` 全量元信息（FunctionEntryInfoList），均 → `Response` |
 | 版本 | `yomk::fn_pool().version()` | 模块版本号字符串（编译期常量，不经请求通道，返回 `std::string`） |
 
 > 以下为用法片段（假设框架已 `init()`）；完整可编译、带 main 的程序见文末「完整示例」。

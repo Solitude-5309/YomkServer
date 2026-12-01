@@ -9,7 +9,7 @@
 #include "yomk/msg/YomkStdMsg.h"
 #include "yomk/server/YomkServerApi.h"
 #include "yomk/server/YomkServerPayload.h"
-#include "yomk/srv_info/YomkServerInfoMsg.h"  // FuncInfo/FuncInfoList:fn_pool().info()/all() 返回数据
+#include "yomk/srv_info/YomkServerInfoMsg.h"  // FunctionEntryInfo/FunctionEntryInfoList:fn_pool().info()/all() 返回数据
 
 /**
  * @brief Function pool chained builder: install/uninstall, call and introspection
@@ -160,7 +160,7 @@ public:
     // @zh: note 终结定名 install（register 为 C++ 保留字）；同名函数覆盖更新并返回 Succeeded
     yomk::payload::ResStatus install()
     {
-        return yomk::server().url(yomk::url::kFpRegister).msg(yomk::msgs::Function::shared(yomk::payload::Function{m_name, m_fn, m_msgName, m_desc})).status();
+        return yomk::server().url(yomk::url::kFpRegister).msg(yomk::msgs::FunctionOpts::shared(yomk::payload::FunctionOpts{m_name, m_fn, m_msgName, m_desc})).status();
     }
     /**
      * @brief Terminate the chain by uninstalling the function from the function pool
@@ -186,7 +186,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kFpCall).msg(yomk::msgs::CallFunction::shared(yomk::payload::CallFunction{m_name, m_data})).request();
+        return yomk::server().url(yomk::url::kFpCall).msg(yomk::msgs::FunctionCaller::shared(yomk::payload::FunctionCaller{m_name, m_data})).request();
     }
     /**
      * @brief Query the list of all function names

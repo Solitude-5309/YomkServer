@@ -52,13 +52,13 @@ yomk::payload::Response YomkServerInfo::listFunctions(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, "server has been destroyed"};
     }
 
-    // 结构化清单:FuncInfo 三字段与 /entry_info 单查,/all 聚合同族(funcName 带 / 前缀 url 段)
-    std::vector<yomk::payload::FuncInfo> funcs;
+    // 结构化清单:FunctionEntryInfo 三字段与 /entry_info 单查,/all 聚合同族(funcName 带 / 前缀 url 段)
+    std::vector<yomk::payload::FunctionEntryInfo> funcs;
     for (auto& iter : server->serviceFuncInfos(ySrvName->d))
     {
         funcs.push_back(iter.second);
     }
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::FuncInfoList::shared(std::move(funcs))};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::FunctionEntryInfoList::shared(std::move(funcs))};
 }
 
 yomk::payload::Response YomkServerInfo::entryInfo(YomkConstMsgPtr msg)
@@ -102,12 +102,12 @@ yomk::payload::Response YomkServerInfo::entryInfo(YomkConstMsgPtr msg)
             {
                 return {yomk::payload::ResStatus::Failed, "function not found: " + url};
             }
-            // 命中:复用 yomk::payload::FuncInfo 与 FunctionPool /name 单查端点同族
-            yomk::payload::FuncInfo info;
+            // 命中:复用 yomk::payload::FunctionEntryInfo 与 FunctionPool /name 单查端点同族
+            yomk::payload::FunctionEntryInfo info;
             info.funcName = funcName;
             info.msgName = iter->second.msgName;
             info.description = iter->second.description;
-            return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::FuncInfo::shared(info)};
+            return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::FunctionEntryInfo::shared(info)};
         }
     }
 
@@ -126,11 +126,11 @@ yomk::payload::Response YomkServerInfo::listAll(YomkConstMsgPtr msg)
     }
 
     // 取数锁序:serviceNames() 一次,再逐服务 serviceFuncInfos();
-    // FuncInfo 三字段与 /entry_info 单查同族整体拷贝(funcName 为带 / 前缀 url 段)
-    std::vector<yomk::payload::ServerServiceInfo> infos;
+    // FunctionEntryInfo 三字段与 /entry_info 单查同族整体拷贝(funcName 为带 / 前缀 url 段)
+    std::vector<yomk::payload::ServiceInfo> infos;
     for (auto& srvName : server->serviceNames())
     {
-        yomk::payload::ServerServiceInfo srv;
+        yomk::payload::ServiceInfo srv;
         srv.serviceName = srvName;
         auto funcInfos = server->serviceFuncInfos(srvName);
         srv.funcs.reserve(funcInfos.size());
@@ -141,5 +141,5 @@ yomk::payload::Response YomkServerInfo::listAll(YomkConstMsgPtr msg)
         infos.push_back(std::move(srv));
     }
     // 结构化层级包:服务 → 函数元信息
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::ServerServiceInfoList::shared(std::move(infos))};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::ServiceInfoList::shared(std::move(infos))};
 }

@@ -36,7 +36,7 @@ public:
     bool postRequestTask(std::function<void()> task);
     yomk::payload::Response request(std::string_view srvName, std::string_view funcName, YomkConstMsgPtr msg = nullptr);
     std::vector<std::string> serviceNames();
-    std::map<std::string, yomk::payload::FuncInfo> serviceFuncInfos(const std::string& srvName);
+    std::map<std::string, yomk::payload::FunctionEntryInfo> serviceFuncInfos(const std::string& srvName);
 
 private:
     std::map<std::string, std::shared_ptr<YomkService>, std::less<>> m_serviceMap;

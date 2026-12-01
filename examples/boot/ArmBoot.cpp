@@ -7,7 +7,7 @@
 
 int ArmBoot::before()
 {
-    // 服务启动前的资源准备：创建 Context、EventLoop、注册公共函数、日志代理等
+    // 服务启动前的资源准备：创建 ContextOpts、EventLoopOpts、注册公共函数、日志代理等
     yomk::log().tag("arm.boot").info("before: prepare resources before services (none needed here)");
     return 0;
 }

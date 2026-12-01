@@ -22,7 +22,7 @@
 |---|---|
 | `yomk::log().info(args...)` | 主控制台输出，tag 缺省 `main`（tag 即控制台日志器名，首次使用自动创建） |
 | `yomk::log().tag(t).info(args...)` | 指定 tag |
-| `yomk::log().to_file(name).info(args...)` | 写入具名文件日志器（`Log` 六方法同理）；`.tag(t)` 可叠加；未知名返回 `Failed`，**不惰性创建**——文件日志器须先经 `log_mgr().dir().file().create()` 创建 |
+| `yomk::log().to_file(name).info(args...)` | 写入具名文件日志器（`LogOpts` 六方法同理）；`.tag(t)` 可叠加；未知名返回 `Failed`，**不惰性创建**——文件日志器须先经 `log_mgr().dir().file().create()` 创建 |
 
 输出行格式：`[YYYY-MM-DD HH:MM:SS.mmm] [级别] [tag] [位置前缀] 内容`，级别标签定宽 5（如 `[INFO ]`）保证纵向对齐；位置前缀默认仅行号：
 
@@ -43,7 +43,7 @@
 
 | 链 | 说明 |
 |---|---|
-| `yomk::log_mgr().console().proxy(fn).apply()` | 控制台代理：回调收 `const yomk::payload::Log&`，返回 `false` 消费该条不再默认输出、`true` 穿透走框架打印；`nullptr` 卸载恢复默认 |
+| `yomk::log_mgr().console().proxy(fn).apply()` | 控制台代理：回调收 `const yomk::payload::LogOpts&`，返回 `false` 消费该条不再默认输出、`true` 穿透走框架打印；`nullptr` 卸载恢复默认 |
 | `yomk::log_mgr().file().proxy(fn).apply()` | 文件代理同理（`false` 该条不落盘）；与控制台代理相互独立 |
 | `yomk::log_mgr().location().show_file(on).show_line(on).show_func(on).apply()` | 位置前缀三开关（进程级，控制台与文件同时生效；初值承接当前状态，一次性落定，`apply()` 恒 `Succeeded`）。前缀按 `[file:line:func]` 以 `:` 拼接，关断的段整体省略：默认仅行号 `[N]`；开文件+行号 `[main.cpp:N]`；三项全关无前缀 |
 
@@ -60,9 +60,9 @@
 | 链 | 说明 |
 |---|---|
 | `yomk::log_mgr().console().loggers()` / `.file().loggers()` | 该类型全部日志器名（StringArray 字典序） |
-| `yomk::log_mgr().console(name).info()` / `.file(name).info()` | 单器状态 `LoggerInfo`（两表允许同名，须按类型精确单查；未注册 `Failed`） |
-| `yomk::log_mgr().console().status()` / `.file().status()` | 全局主闸状态 `LoggerState`（六级别开关 + `proxyOn`；与逐器门控层相互独立） |
-| `yomk::log_mgr().all()` | 全部日志器及逐器门控状态（LoggerInfoList；每条内嵌 `LoggerState` 状态段为该器门控层真值） |
+| `yomk::log_mgr().console(name).info()` / `.file(name).info()` | 单器状态 `LoggerEntryInfo`（两表允许同名，须按类型精确单查；未注册 `Failed`） |
+| `yomk::log_mgr().console().status()` / `.file().status()` | 全局主闸状态 `LoggerStatus`（六级别开关 + `proxyOn`；与逐器门控层相互独立） |
+| `yomk::log_mgr().all()` | 全部日志器及逐器门控状态（LoggerEntryInfoList；每条内嵌 `LoggerStatus` 状态段为该器门控层真值） |
 
 版本号：`yomk::log_mgr().version()` → log 模块版本串（编译期常量，不经请求通道）。
 
@@ -88,7 +88,7 @@ yomk::log_mgr().console().level(yomk::payload::LogLevel::Debug).disable();
 yomk::log_mgr().console("Network").level(yomk::payload::LogLevel::Debug).enable();
 
 // 代理：拦截全部 Debug 不进控制台
-yomk::log_mgr().console().proxy([](const yomk::payload::Log& log) {
+yomk::log_mgr().console().proxy([](const yomk::payload::LogOpts& log) {
     return log.level != yomk::payload::LogLevel::Debug;   // false 消费该条
 }).apply();
 yomk::log_mgr().console().proxy(nullptr).apply();           // 卸载代理，恢复默认

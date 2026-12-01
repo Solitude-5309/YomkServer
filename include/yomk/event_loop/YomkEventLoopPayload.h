@@ -27,7 +27,7 @@ struct EventOpts
 
 /** @brief Event loop creation payload (name + default service function) */
 // @zh: 事件循环创建载荷（名称 + 默认处理函数）
-struct EventLoop
+struct EventLoopOpts
 {
     std::string eventLoopName;
     YomkServiceFunc defaultServiceFunc;
@@ -36,7 +36,7 @@ struct EventLoop
 
 /** @brief Event loop single-query payload (dedicated to /YomkEventLoop/loop): name plus queue-head tag sample count, typed fields without parsing ambiguity */
 // @zh: 事件循环单查载荷（/YomkEventLoop/loop 专用）：名称 + 队列头 tag 采样数，类型化字段无解析歧义
-struct EventLoopQuery
+struct EventLoopLocator
 {
     std::string loopName;      // 循环名(按字面量精确匹配,不做任何切分)
     std::size_t tagCount = 3;  // 队列头采样条数(缺省 3,与全量内省缺省一致)
@@ -44,7 +44,7 @@ struct EventLoopQuery
 
 /** @brief Event loop introspection snapshot */
 // @zh: 事件循环内省快照
-struct EventLoopInfo
+struct EventLoopEntryInfo
 {
     std::string loopName;               // 循环名
     bool running = false;               // worker 是否运行中

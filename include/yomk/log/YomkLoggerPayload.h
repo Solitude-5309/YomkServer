@@ -23,7 +23,7 @@ enum class LogLevel : int
 
 /** @brief Single log record payload (shared by console/file emission) */
 // @zh: 单条日志记录载荷（console/file 发射共用）
-struct Log
+struct LogOpts
 {
     LogLevel level;
     std::string log;
@@ -33,7 +33,7 @@ struct Log
 
 /** @brief File logger creation payload (directory + name) */
 // @zh: 文件日志器创建载荷（目录 + 名称）
-struct LogFile
+struct LogFileOpts
 {
     std::string logger;
     std::string dir;
@@ -43,19 +43,19 @@ struct LogFile
 // @zh: 控制台代理注册载荷
 struct ConsoleLogProxy
 {
-    std::function<bool(const Log& log)> consoleLogProxyFunc;
+    std::function<bool(const LogOpts& log)> consoleLogProxyFunc;
 };
 
 /** @brief File proxy registration payload */
 // @zh: 文件代理注册载荷
 struct FileLogProxy
 {
-    std::function<bool(const Log& log)> fileLogProxyFunc;
+    std::function<bool(const LogOpts& log)> fileLogProxyFunc;
 };
 
 /** @brief Single-logger query payload (name + type) */
 // @zh: 日志器单查载荷（名称 + 类型）
-struct LoggerQuery
+struct LoggerLocator
 {
     std::string loggerName;
     std::string type;
@@ -63,7 +63,7 @@ struct LoggerQuery
 
 /** @brief Gating state snapshot (global master switch or per-logger level) */
 // @zh: 门控状态快照（全局主闸或逐器层）
-struct LoggerState
+struct LoggerStatus
 {
     bool traceOn = false;  // trace 级别开关
     bool debugOn = false;  // debug 级别开关
@@ -76,19 +76,19 @@ struct LoggerState
 
 /** @brief Single logger introspection entry */
 // @zh: 单条日志器内省条目
-struct LoggerInfo
+struct LoggerEntryInfo
 {
     std::string loggerName;  // 日志器名
     std::string type;        // 类型:"console" 或 "file"(对应 log_mgr() 的 console/file 分面身份)
     std::string dir;         // file 类型的日志目录(console 时为空串)
-    LoggerState loggerState;
+    LoggerStatus loggerState;
 };
 
 }  // namespace yomk::payload
 
 /**
  * @brief Console log proxy callback
- * @param log Log record to be output
+ * @param log LogOpts record to be output
  * @return false blocks this record from output, true passes through to the default output
  * @note Called synchronously on the log emission thread, the callback should return quickly; see yomk::log_mgr().console().proxy(fn).apply() for details
  */
@@ -96,10 +96,10 @@ struct LoggerInfo
 // @zh: log 待输出的日志条目
 // @zh: return false 拦截该条不输出，true 穿透走默认输出
 // @zh: note 在日志发射线程同步调用，回调应快速返回；详见 yomk::log_mgr().console().proxy(fn).apply()
-using YomkConsoleLogProxyFunc = std::function<bool(const yomk::payload::Log& log)>;
+using YomkConsoleLogProxyFunc = std::function<bool(const yomk::payload::LogOpts& log)>;
 /**
  * @brief File log proxy callback
- * @param log Log record to be written to disk
+ * @param log LogOpts record to be written to disk
  * @return false blocks this record from being written to disk, true passes through to the default disk write
  * @note Called synchronously on the log emission thread, the callback should return quickly; see yomk::log_mgr().file().proxy(fn).apply() for details
  */
@@ -107,4 +107,4 @@ using YomkConsoleLogProxyFunc = std::function<bool(const yomk::payload::Log& log
 // @zh: log 待落盘的日志条目
 // @zh: return false 拦截该条不落盘，true 穿透走默认落盘
 // @zh: note 在日志发射线程同步调用，回调应快速返回；详见 yomk::log_mgr().file().proxy(fn).apply()
-using YomkFileLogProxyFunc = std::function<bool(const yomk::payload::Log& log)>;
+using YomkFileLogProxyFunc = std::function<bool(const yomk::payload::LogOpts& log)>;

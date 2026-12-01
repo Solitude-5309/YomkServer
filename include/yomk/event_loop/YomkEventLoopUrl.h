@@ -23,7 +23,7 @@ inline constexpr const char* kLoopStartDesc = R"(
 创建事件循环并启动专用消费线程；同名循环已存在则复用既有实例并再次触发启动。
 
 # Inputs
-EventLoop 包：eventLoopName 循环名；defaultServiceFunc 默认处理函数（事件未携带 serviceFunc 时使用）；msgName 期望消息类型名（仅内省元数据，可空）。
+EventLoopOpts 包：eventLoopName 循环名；defaultServiceFunc 默认处理函数（事件未携带 serviceFunc 时使用）；msgName 期望消息类型名（仅内省元数据，可空）。
 
 # Outputs
 data 无负载，msg "event loop start success"。
@@ -32,7 +32,7 @@ data 无负载，msg "event loop start success"。
 同步执行：新名创建实例、绑定默认处理函数、启动 worker 线程并登记；同名复用既有实例并 start；已在运行则幂等早退。
 
 # Notes
-循环名不做非空校验（空名会创建空名循环）；同名复用时本次携带的 defaultServiceFunc/msgName 不生效；请求消息非 EventLoop → Failed。
+循环名不做非空校验（空名会创建空名循环）；同名复用时本次携带的 defaultServiceFunc/msgName 不生效；请求消息非 EventLoopOpts → Failed。
 )";
 inline constexpr const char* kLoopStopDesc = R"(
 # Overview
@@ -119,16 +119,16 @@ inline constexpr const char* kLoopEntryInfoDesc = R"(
 查询单个事件循环的内省快照：运行态、积压数、默认处理函数元信息与队列头 tag 采样。
 
 # Inputs
-EventLoopQuery 包：loopName 循环名（按字面量精确匹配，不做切分）；tagCount 队列头采样条数（缺省 3）。
+EventLoopLocator 包：loopName 循环名（按字面量精确匹配，不做切分）；tagCount 队列头采样条数（缺省 3）。
 
 # Outputs
-data 为 EventLoopInfo 包（loopName/running/pending/hasDefaultFunc/msgName/nextTags），msg "ok"。
+data 为 EventLoopEntryInfo 包（loopName/running/pending/hasDefaultFunc/msgName/nextTags），msg "ok"。
 
 # Behavior
 同步快照读取，持队列锁拷贝后逐项填充；幂等。
 
 # Notes
-tagCount 为 0 时 nextTags 为空；采样存 tag 原值（空串保留）；循环不存在 → Failed；请求消息非 EventLoopQuery → Failed。
+tagCount 为 0 时 nextTags 为空；采样存 tag 原值（空串保留）；循环不存在 → Failed；请求消息非 EventLoopLocator → Failed。
 )";
 inline constexpr const char* kLoopAllDesc = R"(
 # Overview
@@ -138,7 +138,7 @@ inline constexpr const char* kLoopAllDesc = R"(
 无（不带请求包）。
 
 # Outputs
-data 为 EventLoopInfoList 包，msg "ok"。
+data 为 EventLoopEntryInfoList 包，msg "ok"。
 
 # Behavior
 同步执行：锁内拷贝循环指针，锁外逐循环取快照（每个固定采样队列头 3 条 tag）；幂等。

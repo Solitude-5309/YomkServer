@@ -394,10 +394,10 @@ int main(int /*argc*/, char** /*argv*/)
                         auto resp = yomk::fn_pool().all();
                         if (resp.status == yomk::payload::ResStatus::Succeeded && resp.data)
                         {
-                            auto arr = yomk::msgs::unpack<yomk::msgs::FuncInfoList>(resp.data);
+                            auto arr = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfoList>(resp.data);
                             if (arr)
                             {
-                                // 单包快照：锁内构造的 FuncInfoList 天然原子（条目数即快照规模）
+                                // 单包快照：锁内构造的 FunctionEntryInfoList 天然原子（条目数即快照规模）
                                 std::lock_guard<std::mutex> lk(g_s4ObsMutex);
                                 g_s4Snapshots.push_back(arr->d.size());
                             }

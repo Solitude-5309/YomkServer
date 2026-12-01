@@ -86,7 +86,7 @@ public:
     std::vector<std::string> serviceNames();
     /** @brief Function metadata of the given service; returns an empty list if the service does not exist */
     // @zh: 指定服务的功能函数元信息；服务不存在返回空表
-    std::map<std::string, yomk::payload::FuncInfo> serviceFuncInfos(const std::string& srvName);
+    std::map<std::string, yomk::payload::FunctionEntryInfo> serviceFuncInfos(const std::string& srvName);
     /**
      * @brief Synchronous request: routes by url in the form "/service name/function name"
      * @return Response; returns Failed if the url is invalid or the service/function does not exist

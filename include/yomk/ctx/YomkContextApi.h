@@ -153,7 +153,7 @@ public:
             return m_default;
         }
         yomk::payload::Response response =
-            yomk::server().url(yomk::url::kCtxGet).msg(yomk::msgs::Context::shared(yomk::payload::Context{std::string(m_key), m_default, std::string(m_group)})).request();
+            yomk::server().url(yomk::url::kCtxGet).msg(yomk::msgs::ContextOpts::shared(yomk::payload::ContextOpts{std::string(m_key), m_default, std::string(m_group)})).request();
         if (response.status == yomk::payload::ResStatus::Succeeded)
         {
             auto ctxData = yomk::msgs::unpack<T>(response.data);
@@ -299,7 +299,7 @@ public:
     // @zh: return 三态 ResStatus；key 空 / value 空 / key 已存在均失败
     yomk::payload::ResStatus create()
     {
-        return yomk::server().url(yomk::url::kCtxCreate).msg(yomk::msgs::Context::shared(yomk::payload::Context{std::string(m_key), m_value, std::string(m_group)})).status();
+        return yomk::server().url(yomk::url::kCtxCreate).msg(yomk::msgs::ContextOpts::shared(yomk::payload::ContextOpts{std::string(m_key), m_value, std::string(m_group)})).status();
     }
     /**
      * @brief Replace the whole context value terminator
@@ -309,7 +309,7 @@ public:
     // @zh: return 三态 ResStatus；key 不存在 / value 空 / 类型不匹配 / checker 拒绝均失败
     yomk::payload::ResStatus set()
     {
-        return yomk::server().url(yomk::url::kCtxSet).msg(yomk::msgs::Context::shared(yomk::payload::Context{std::string(m_key), m_value, std::string(m_group)})).status();
+        return yomk::server().url(yomk::url::kCtxSet).msg(yomk::msgs::ContextOpts::shared(yomk::payload::ContextOpts{std::string(m_key), m_value, std::string(m_group)})).status();
     }
     /**
      * @brief Destroy the specified context key terminator
@@ -319,7 +319,7 @@ public:
     // @zh: return 三态 ResStatus；key 不存在失败
     yomk::payload::ResStatus destroy()
     {
-        return yomk::server().url(yomk::url::kCtxDestroy).msg(yomk::msgs::ContextGroupKey::shared(yomk::payload::ContextGroupKey{std::string(m_group), std::string(m_key)})).status();
+        return yomk::server().url(yomk::url::kCtxDestroy).msg(yomk::msgs::ContextLocator::shared(yomk::payload::ContextLocator{std::string(m_group), std::string(m_key)})).status();
     }
     // —— 键级回调: checker_fn/monitor_fn 累积回调, async 累积通知形态, apply() 无参终结派发 ——
     // 命名 _fn 后缀与组级开关分面 .checker()/.monitor() 按名字分层(不靠参数区分重载)
@@ -435,7 +435,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kCtxEntryInfo).msg(yomk::msgs::ContextGroupKey::shared(yomk::payload::ContextGroupKey{std::string(m_group), std::string(m_key)})).request();
+        return yomk::server().url(yomk::url::kCtxEntryInfo).msg(yomk::msgs::ContextLocator::shared(yomk::payload::ContextLocator{std::string(m_group), std::string(m_key)})).request();
     }
     /**
      * @brief Query the list of all group names

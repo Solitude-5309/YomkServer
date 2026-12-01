@@ -14,21 +14,21 @@ YomkEventLoop::YomkEventLoop(YomkServer* server) : YomkService(server)
 
 int YomkEventLoop::init()
 {
-    installFunc("/start", &YomkEventLoop::start, yomk::msgs::EventLoop::kTypeName, yomk::url::kLoopStartDesc);
+    installFunc("/start", &YomkEventLoop::start, yomk::msgs::EventLoopOpts::kTypeName, yomk::url::kLoopStartDesc);
     installFunc("/stop", &YomkEventLoop::stop, yomk::msgs::String::kTypeName, yomk::url::kLoopStopDesc);
     installFunc("/post", &YomkEventLoop::post, yomk::msgs::EventOpts::kTypeName, yomk::url::kLoopPostDesc);
     installFunc("/post_wait", &YomkEventLoop::postWait, yomk::msgs::EventOpts::kTypeName, yomk::url::kLoopPostWaitDesc);
     installFunc("/destroy", &YomkEventLoop::destroy, yomk::msgs::String::kTypeName, yomk::url::kLoopDestroyDesc);
     // 调试内省接口,端点挂在本服务 funcMap
     installFunc("/loops", &YomkEventLoop::loops, "", yomk::url::kLoopLoopsDesc);
-    installFunc("/entry_info", &YomkEventLoop::entryInfo, yomk::msgs::EventLoopQuery::kTypeName, yomk::url::kLoopEntryInfoDesc);
+    installFunc("/entry_info", &YomkEventLoop::entryInfo, yomk::msgs::EventLoopLocator::kTypeName, yomk::url::kLoopEntryInfoDesc);
     installFunc("/all", &YomkEventLoop::listAll, "", yomk::url::kLoopAllDesc);
     return 0;
 }
 
 yomk::payload::Response YomkEventLoop::start(YomkConstMsgPtr msg)
 {
-    auto eventloop = yomk::msgs::unpack<yomk::msgs::EventLoop>(msg);
+    auto eventloop = yomk::msgs::unpack<yomk::msgs::EventLoopOpts>(msg);
     if (!eventloop)
     {
         return {yomk::payload::ResStatus::Failed, eventloop.error()};
@@ -153,10 +153,10 @@ yomk::payload::Response YomkEventLoop::loops(YomkConstMsgPtr msg)
     return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::StringArray::shared(loopNames)};
 }
 
-// 内省:单个事件循环元信息,入参 EventLoopQuery(循环名精确匹配 + tag 采样数,缺省 3)
+// 内省:单个事件循环元信息,入参 EventLoopLocator(循环名精确匹配 + tag 采样数,缺省 3)
 yomk::payload::Response YomkEventLoop::entryInfo(YomkConstMsgPtr msg)
 {
-    auto query = yomk::msgs::unpack<yomk::msgs::EventLoopQuery>(msg);
+    auto query = yomk::msgs::unpack<yomk::msgs::EventLoopLocator>(msg);
     if (!query)
     {
         return {yomk::payload::ResStatus::Failed, query.error()};
@@ -178,10 +178,10 @@ yomk::payload::Response YomkEventLoop::entryInfo(YomkConstMsgPtr msg)
     }
 
     // 命中:结构化快照
-    yomk::payload::EventLoopInfo info;
+    yomk::payload::EventLoopEntryInfo info;
     info.loopName = loopName;
     eventLoop->infoSnapshot(info, tagCount);
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::EventLoopInfo::shared(info)};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::EventLoopEntryInfo::shared(info)};
 }
 
 // 内省:全部事件循环元信息,锁内拷贝快照,锁外逐循环取结构化快照
@@ -198,14 +198,14 @@ yomk::payload::Response YomkEventLoop::listAll(YomkConstMsgPtr msg)
         }
     }
 
-    std::vector<yomk::payload::EventLoopInfo> infos;
+    std::vector<yomk::payload::EventLoopEntryInfo> infos;
     infos.reserve(eventLoops.size());
     for (size_t i = 0; i < eventLoops.size(); ++i)
     {
-        yomk::payload::EventLoopInfo info;
+        yomk::payload::EventLoopEntryInfo info;
         info.loopName = loopNames[i];
         eventLoops[i]->infoSnapshot(info, 3);
         infos.push_back(std::move(info));
     }
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::EventLoopInfoList::shared(infos)};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::EventLoopEntryInfoList::shared(infos)};
 }

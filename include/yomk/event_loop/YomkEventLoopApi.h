@@ -89,7 +89,7 @@ class EventLoopBuilder
     YomkConstMsgPtr m_data;            // msg() 累积, post/post_wait 用
     std::string m_tag;                 // tag() 累积, post/post_wait 用(缺省 "")
     YomkResponseFunc m_onDone;         // on_done() 累积, 仅 post 用(缺省空)
-    std::size_t m_tagCount = 3;        // tag_count() 累积, info 用(与 EventLoopQuery 缺省一致)
+    std::size_t m_tagCount = 3;        // tag_count() 累积, info 用(与 EventLoopLocator 缺省一致)
 public:
     /**
      * @brief Target the loop (shared by lifecycle, post and single query)
@@ -200,7 +200,7 @@ public:
     // @zh: note 同名循环不重建：复用既有实例并触发其启动，本次累积的 handle_fn / msg_name 不生效；仅新循环名会创建循环并绑定默认处理函数
     yomk::payload::ResStatus start()
     {
-        return yomk::server().url(yomk::url::kLoopStart).msg(yomk::msgs::EventLoop::shared(yomk::payload::EventLoop{m_name, m_fn, m_msgName})).status();
+        return yomk::server().url(yomk::url::kLoopStart).msg(yomk::msgs::EventLoopOpts::shared(yomk::payload::EventLoopOpts{m_name, m_fn, m_msgName})).status();
     }
     /**
      * @brief Terminate the chain by stopping the event loop thread (pending events are kept)
@@ -276,7 +276,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kLoopEntryInfo).msg(yomk::msgs::EventLoopQuery::shared(yomk::payload::EventLoopQuery{m_name, m_tagCount})).request();
+        return yomk::server().url(yomk::url::kLoopEntryInfo).msg(yomk::msgs::EventLoopLocator::shared(yomk::payload::EventLoopLocator{m_name, m_tagCount})).request();
     }
     /**
      * @brief Query the full status of all loops

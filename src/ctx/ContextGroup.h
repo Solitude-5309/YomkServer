@@ -15,7 +15,7 @@
 class ContextGroup;
 typedef std::shared_ptr<ContextGroup> ContextGroupPtr;
 
-// Context 底层实例组:承载单组功能(键存储,checker/monitor 门控,自持异步监控池),
+// ContextOpts 底层实例组:承载单组功能(键存储,checker/monitor 门控,自持异步监控池),
 // 不继承 YomkService;YomkContext 按组名路由到 ContextGroup 实例(对齐 EventLoop 模块双层写法)
 class ContextGroup
 {
@@ -25,7 +25,7 @@ public:
         bool asyncMonitor = false;
         YomkContextMonitorFunc contextMonitorFunc;
     };
-    struct Context
+    struct ContextOpts
     {
         std::string key;
         YomkConstMsgPtr value;  // 不可变快照：入库后只整体替换，不原地修改
@@ -72,15 +72,15 @@ public:
     // 键名清单快照
     std::vector<std::string> keys();
     // 命中时填充 info 结构化快照;返回:0 命中 / 1 key 为空 / 2 key 不存在
-    int entryInfo(const std::string& key, yomk::payload::ContextKeyInfo& info);
+    int entryInfo(const std::string& key, yomk::payload::ContextEntryInfo& info);
     // 全量键元信息快照
-    std::vector<yomk::payload::ContextKeyInfo> listAll();
+    std::vector<yomk::payload::ContextEntryInfo> listAll();
 
 private:
     std::string m_name;
     std::atomic<bool> m_checkerEnabled;
     std::atomic<bool> m_monitorEnabled;
-    std::map<std::string, Context> m_contexts;
+    std::map<std::string, ContextOpts> m_contexts;
     std::shared_mutex m_contextsMutex;
     // 异步监控池:组自持,固定单线程 FIFO;post 在 set 写锁内完成 ⇒ 入队序=提交序 ⇒ 异步通知恒按 set 提交序送达(并发 set 亦然),drain-on-stop 不丢;
     // 锁序不变量 m_contextsMutex -> pool.m_mtx 单向:worker 弹出任务即释放池锁再锁外执行,deinit 不持 contexts 锁调 stop,stop 不持池锁 join,无反向同时持有故无 ABBA;

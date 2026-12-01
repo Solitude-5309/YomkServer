@@ -139,7 +139,7 @@ std::vector<std::string> YomkServer::serviceNames()
     return m_p->serviceNames();
 }
 
-std::map<std::string, yomk::payload::FuncInfo> YomkServer::serviceFuncInfos(const std::string& srvName)
+std::map<std::string, yomk::payload::FunctionEntryInfo> YomkServer::serviceFuncInfos(const std::string& srvName)
 {
     return m_p->serviceFuncInfos(srvName);
 }

@@ -113,8 +113,8 @@ static void testAliveCallbacks(YomkServer* server)
             respCount.fetch_add(1);
             return yomk::payload::Response{yomk::payload::ResStatus::Succeeded, "alive"};
         });
-    std::function<yomk::payload::CheckStatus(const yomk::payload::Context&)> cbCheck = srv->weakFunc(
-        [&checkCount](const yomk::payload::Context& ctx)
+    std::function<yomk::payload::CheckStatus(const yomk::payload::ContextOpts&)> cbCheck = srv->weakFunc(
+        [&checkCount](const yomk::payload::ContextOpts& ctx)
         {
             checkCount.fetch_add(1);
             return yomk::payload::CheckStatus::Reject;
@@ -128,7 +128,7 @@ static void testAliveCallbacks(YomkServer* server)
     std::function<yomk::payload::Response(YomkConstMsgPtr)> cbMember = srv->makeMemberCb();
 
     cbVoid();
-    yomk::payload::Context ctx{"key", nullptr};
+    yomk::payload::ContextOpts ctx{"key", nullptr};
     yomk::payload::Response resp = cbResp(nullptr);
     yomk::payload::CheckStatus status = cbCheck(ctx);
     int intRet = cbInt(nullptr);
@@ -155,7 +155,7 @@ static void testDestroyDiscard(YomkServer* server)
 
     std::function<void()> cbVoid;
     std::function<yomk::payload::Response(YomkConstMsgPtr)> cbResp;
-    std::function<yomk::payload::CheckStatus(const yomk::payload::Context&)> cbCheck;
+    std::function<yomk::payload::CheckStatus(const yomk::payload::ContextOpts&)> cbCheck;
     std::function<int(YomkConstMsgPtr)> cbInt;
     std::function<yomk::payload::Response(YomkConstMsgPtr)> cbMember;
     {
@@ -168,7 +168,7 @@ static void testDestroyDiscard(YomkServer* server)
                 return yomk::payload::Response{yomk::payload::ResStatus::Succeeded, "alive"};
             });
         cbCheck = srv->weakFunc(
-            [&checkCount](const yomk::payload::Context& ctx)
+            [&checkCount](const yomk::payload::ContextOpts& ctx)
             {
                 checkCount.fetch_add(1);
                 return yomk::payload::CheckStatus::Reject;
@@ -183,7 +183,7 @@ static void testDestroyDiscard(YomkServer* server)
     }  // srv 在此析构：引用计数归零，弱绑定全部失效
 
     cbVoid();
-    yomk::payload::Context ctx{"key", nullptr};
+    yomk::payload::ContextOpts ctx{"key", nullptr};
     yomk::payload::Response resp = cbResp(nullptr);
     yomk::payload::CheckStatus status = cbCheck(ctx);
     int intRet = cbInt(nullptr);

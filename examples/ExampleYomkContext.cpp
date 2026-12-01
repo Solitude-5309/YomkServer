@@ -174,9 +174,9 @@ static void logVerify(const std::string& text)
     yomk::log().tag("arm.demo").info("[验证] " + text);
 }
 
-// 自省结果展开：单键 ContextKeyInfo 的全部字段逐行展示（键名行 + 5 个字段行），
+// 自省结果展开：单键 ContextEntryInfo 的全部字段逐行展示（键名行 + 5 个字段行），
 // INFO_KEY 与 INFO_ALL 共用；紧随其结果行输出，键名行以 "-" 起头、字段行缩进对齐
-static void logKeyInfo(const std::string& api, const yomk::payload::ContextKeyInfo& info)
+static void logKeyInfo(const std::string& api, const yomk::payload::ContextEntryInfo& info)
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << info.key;
@@ -224,7 +224,7 @@ static void ensureKey(const std::string& op, const std::string& key, YomkConstMs
 // ---------------------------------------------------------------------------
 
 // 速度倍率安全门控：倍率是安全关键参数，超过 1.0（100%）有撞机风险，一律拒绝
-CheckStatus checkerSpeedRatio(const yomk::payload::Context& ctx)
+CheckStatus checkerSpeedRatio(const yomk::payload::ContextOpts& ctx)
 {
     auto ratio = yomk::msgs::unpack<yomk::msgs::Float64>(ctx.value);
     if (!ratio)
@@ -248,7 +248,7 @@ CheckStatus checkerSpeedRatio(const yomk::payload::Context& ctx)
 }
 
 // 安全 PLC 的上电告警：伺服电源指令属安全相关事件，收到快照即告警记录
-void monitorServoPowerAlarm(const yomk::payload::Context& ctx)
+void monitorServoPowerAlarm(const yomk::payload::ContextOpts& ctx)
 {
     auto power = yomk::msgs::unpack<yomk::msgs::Bool>(ctx.value);
     if (!power)
@@ -263,7 +263,7 @@ void monitorServoPowerAlarm(const yomk::payload::Context& ctx)
 
 // 操作黑匣子：记录每一次伺服电源指令的快照，供事后追溯；
 // 与告警回调同批执行，展示 SET_MONITOR 的追加式多播
-void monitorServoPowerLog(const yomk::payload::Context& ctx)
+void monitorServoPowerLog(const yomk::payload::ContextOpts& ctx)
 {
     auto power = yomk::msgs::unpack<yomk::msgs::Bool>(ctx.value);
     if (!power)
@@ -278,7 +278,7 @@ void monitorServoPowerLog(const yomk::payload::Context& ctx)
 
 // 数字孪生位姿上报：async=true 经单线程池送达（按 set 提交序保序），
 // 执行线程是池线程——上报动作不阻塞运动控制回路
-void monitorPoseTelemetry(const yomk::payload::Context& ctx)
+void monitorPoseTelemetry(const yomk::payload::ContextOpts& ctx)
 {
     auto pose = yomk::msgs::unpack<yomk::msgs::Float64Array>(ctx.value);
     if (!pose)
@@ -543,7 +543,7 @@ static void showArmDashboard()
         "产线运维面板",
         "yomk::ctx().group().keys() / INFO_KEY / INFO_ALL",
         "运维面板巡检：INFO_KEYS 拉取键名清单；INFO_KEY 抽查单键注册详情（结构化 "
-        "ContextKeyInfo）；INFO_ALL 全量导出——框架只回结构化数据，展示格式由用户定义。");
+        "ContextEntryInfo）；INFO_ALL 全量导出——框架只回结构化数据，展示格式由用户定义。");
 
     // 键名清单（StringArray 结构化包）
     yomk::payload::Response keysResp = logAction("巡检键名清单", "INFO_KEYS", [&] { return yomk::ctx().keys(); });
@@ -559,7 +559,7 @@ static void showArmDashboard()
     // 单键抽查：速度倍率——场景 4 挂的门控回调仍在键上
     yomk::payload::Response ratioResp = logAction(
         "抽查速度倍率注册详情", "INFO_KEY arm.speed_ratio", [&] { return yomk::ctx().key("arm.speed_ratio").info(); });
-    auto ratioInfo = yomk::msgs::unpack<yomk::msgs::ContextKeyInfo>(ratioResp.data);
+    auto ratioInfo = yomk::msgs::unpack<yomk::msgs::ContextEntryInfo>(ratioResp.data);
     if (ratioInfo)
     {
         logKeyInfo("INFO_KEY", ratioInfo->d);
@@ -569,7 +569,7 @@ static void showArmDashboard()
     // 单键抽查：末端位姿——异步上报 monitor 已追加
     yomk::payload::Response poseResp = logAction(
         "抽查末端位姿注册详情", "INFO_KEY arm.tcp_pose", [&] { return yomk::ctx().key("arm.tcp_pose").info(); });
-    auto poseInfo = yomk::msgs::unpack<yomk::msgs::ContextKeyInfo>(poseResp.data);
+    auto poseInfo = yomk::msgs::unpack<yomk::msgs::ContextEntryInfo>(poseResp.data);
     if (poseInfo)
     {
         logKeyInfo("INFO_KEY", poseInfo->d);

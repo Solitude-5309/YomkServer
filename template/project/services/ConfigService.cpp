@@ -39,7 +39,7 @@ int ConfigService::init()
 
 yomk::payload::Response ConfigService::loadConfig(YomkConstMsgPtr msg)
 {
-    // 从 Context 获取配置文件路径
+    // 从 ContextOpts 获取配置文件路径
     auto ctxVal = yomk::ctx().key(CTX_CONFIG_PATH).msg<yomk::msgs::String>().with_default(nullptr).get();
     if (!ctxVal)
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "config_path not found in context");

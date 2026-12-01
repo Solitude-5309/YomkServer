@@ -16,10 +16,10 @@
  * @par Introspection read terminators (all return Response; return Invalid if uninitialized)
  * @li yomk::srv_info().services(): list of all registered service names (StringArray, lexicographic order)
  * @li yomk::srv_info().srv_name(name).functions(): all functions of the given service
- *     (FuncInfoList structured list); when the service does not exist, msg is always "ok" and the list is empty
+ *     (FunctionEntryInfoList structured list); when the service does not exist, msg is always "ok" and the list is empty
  * @li yomk::srv_info().fn_url("/service name/entry_info name").info(): metadata of a single function
- *     (FuncInfo packet, msg is always "ok")
- * @li yomk::srv_info().all(): full topology of services and their functions (ServerServiceInfoList,
+ *     (FunctionEntryInfo packet, msg is always "ok")
+ * @li yomk::srv_info().all(): full topology of services and their functions (ServiceInfoList,
  *     hierarchy is service -> function metadata)
  *
  * @par Version
@@ -30,9 +30,9 @@
 // @zh: 服务拓扑内省链式 Builder：services / functions / info / all 读终结
 // @zh: par 内省读终结（均返回 Response；未初始化返回 Invalid）
 // @zh: li yomk::srv_info().services()：全部已注册服务名清单（StringArray，字典序）
-// @zh: li yomk::srv_info().srv_name(name).functions()：指定服务全部功能函数（FuncInfoList 结构化清单）；服务不存在时 msg 恒 "ok" 且清单为空
-// @zh: li yomk::srv_info().fn_url("/服务名/函数名").info()：单函数元信息（FuncInfo 包，msg 恒 "ok"）
-// @zh: li yomk::srv_info().all()：全量服务及功能函数拓扑（ServerServiceInfoList，层级为服务 → 函数元信息）
+// @zh: li yomk::srv_info().srv_name(name).functions()：指定服务全部功能函数（FunctionEntryInfoList 结构化清单）；服务不存在时 msg 恒 "ok" 且清单为空
+// @zh: li yomk::srv_info().fn_url("/服务名/函数名").info()：单函数元信息（FunctionEntryInfo 包，msg 恒 "ok"）
+// @zh: li yomk::srv_info().all()：全量服务及功能函数拓扑（ServiceInfoList，层级为服务 → 函数元信息）
 // @zh: par 版本
 // @zh: li yomk::srv_info().version()：srv_info 模块版本号（编译期常量，不经请求通道）
 // @zh: note 累积的名称/url 拷贝进内部 std::string 存储，参数无本次调用之外的生命周期约束
@@ -95,11 +95,11 @@ public:
     }
     /**
      * @brief Query all functions of the service given by srv_name() (introspection read terminator)
-     * @return Response carrying a FuncInfoList structured list (funcName/msgName/description);
+     * @return Response carrying a FunctionEntryInfoList structured list (funcName/msgName/description);
      *     returns Invalid if uninitialized; when the service does not exist, msg is always "ok" and the list is empty
      */
     // @zh: 查询 srv_name() 指定服务的全部功能函数（内省读终结）
-    // @zh: return Response 携带 FuncInfoList 结构化清单（funcName/msgName/description）；未初始化返回 Invalid；服务不存在时 msg 恒 "ok" 且清单为空
+    // @zh: return Response 携带 FunctionEntryInfoList 结构化清单（funcName/msgName/description）；未初始化返回 Invalid；服务不存在时 msg 恒 "ok" 且清单为空
     yomk::payload::Response functions()
     {
         if (!requireServer())
@@ -110,10 +110,10 @@ public:
     }
     /**
      * @brief Query the metadata of the function given by fn_url() (introspection read terminator)
-     * @return Response carrying a FuncInfo packet; returns Invalid if uninitialized
+     * @return Response carrying a FunctionEntryInfo packet; returns Invalid if uninitialized
      */
     // @zh: 查询 fn_url() 指定功能函数的元信息（内省读终结）
-    // @zh: return Response 携带 FuncInfo 包；未初始化返回 Invalid
+    // @zh: return Response 携带 FunctionEntryInfo 包；未初始化返回 Invalid
     yomk::payload::Response info()
     {
         if (!requireServer())
@@ -124,10 +124,10 @@ public:
     }
     /**
      * @brief Query the full topology of framework services and their functions (introspection read terminator)
-     * @return Response carrying a ServerServiceInfoList (hierarchy is service -> function metadata); returns Invalid if uninitialized
+     * @return Response carrying a ServiceInfoList (hierarchy is service -> function metadata); returns Invalid if uninitialized
      */
     // @zh: 查询框架全量服务及功能函数拓扑（内省读终结）
-    // @zh: return Response 携带 ServerServiceInfoList（层级为服务 → 函数元信息）；未初始化返回 Invalid
+    // @zh: return Response 携带 ServiceInfoList（层级为服务 → 函数元信息）；未初始化返回 Invalid
     yomk::payload::Response all()
     {
         if (!requireServer())

@@ -132,9 +132,9 @@ static void logAction(const std::string& op)
     yomk::log().tag("arm.demo").info("开始执行 " + op);
 }
 
-// 自省结果展开：单循环 EventLoopInfo 的全部字段逐行展示（循环名行 + 字段行），
+// 自省结果展开：单循环 EventLoopEntryInfo 的全部字段逐行展示（循环名行 + 字段行），
 // info() 与 all() 共用；紧随其结果行输出，循环名行以 "-" 起头、字段行缩进对齐
-static void logLoopInfo(const std::string& api, const yomk::payload::EventLoopInfo& info)
+static void logLoopInfo(const std::string& api, const yomk::payload::EventLoopEntryInfo& info)
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << info.loopName;
@@ -252,7 +252,7 @@ static void showArmLineStart()
     logAction("查看循环运行状态");
     yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").info();
     logResp("loop(motionLoop).info()", resp);
-    auto info = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
+    auto info = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(resp.data);
     if (info)
     {
         logLoopInfo("info()", info->d);
@@ -288,7 +288,7 @@ static void showArmMotionQueue()
     logAction("立即观察队列积压");
     yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").tag_count(5).info();
     logResp("loop(motionLoop).tag_count(5).info()", resp);
-    auto backlog = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
+    auto backlog = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(resp.data);
     if (backlog)
     {
         logLoopInfo("info()", backlog->d);
@@ -301,7 +301,7 @@ static void showArmMotionQueue()
     logAction("排空后复查");
     resp = yomk::event_loop().loop("motionLoop").tag_count(5).info();
     logResp("loop(motionLoop).tag_count(5).info()", resp);
-    auto drained = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
+    auto drained = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(resp.data);
     if (drained)
     {
         logLoopInfo("info()", drained->d);
@@ -446,7 +446,7 @@ static void showArmLinePause()
     logAction("查看暂停后状态");
     yomk::payload::Response resp = yomk::event_loop().loop("motionLoop").info();
     logResp("loop(motionLoop).info()", resp);
-    auto paused = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
+    auto paused = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(resp.data);
     if (paused)
     {
         logLoopInfo("info()", paused->d);
@@ -464,7 +464,7 @@ static void showArmLinePause()
     logAction("确认积压已消化");
     resp = yomk::event_loop().loop("motionLoop").info();
     logResp("loop(motionLoop).info()", resp);
-    auto resumed = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(resp.data);
+    auto resumed = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(resp.data);
     if (resumed)
     {
         logLoopInfo("info()", resumed->d);
@@ -499,18 +499,18 @@ static void showArmDashboard()
     logAction("抽查运动循环详情");
     yomk::payload::Response loopResp = yomk::event_loop().loop("motionLoop").tag_count(3).info();
     logResp("loop(motionLoop).tag_count(3).info()", loopResp);
-    auto loopInfo = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(loopResp.data);
+    auto loopInfo = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(loopResp.data);
     if (loopInfo)
     {
         logLoopInfo("info()", loopInfo->d);
     }
     logVerify("motionLoop：running=on、defaultFunc=on（场景 1 注册的默认处理函数仍在）");
 
-    // 全量导出（EventLoopInfoList 结构化包），逐循环展开全部字段
+    // 全量导出（EventLoopEntryInfoList 结构化包），逐循环展开全部字段
     logAction("全量导出循环状态");
     yomk::payload::Response allResp = yomk::event_loop().all();
     logResp("all()", allResp);
-    auto allArr = yomk::msgs::unpack<yomk::msgs::EventLoopInfoList>(allResp.data);
+    auto allArr = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfoList>(allResp.data);
     if (allArr)
     {
         for (const auto& info : allArr->d)

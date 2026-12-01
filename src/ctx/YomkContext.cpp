@@ -10,10 +10,10 @@ YomkContext::YomkContext(YomkServer* server) : YomkService(server), m_main("main
 
 int YomkContext::init()
 {
-    installFunc("/create", &YomkContext::create, yomk::msgs::Context::kTypeName, yomk::url::kCtxCreateDesc);
-    installFunc("/destroy", &YomkContext::destroy, yomk::msgs::ContextGroupKey::kTypeName, yomk::url::kCtxDestroyDesc);
-    installFunc("/get", &YomkContext::get, yomk::msgs::Context::kTypeName, yomk::url::kCtxGetDesc);
-    installFunc("/set", &YomkContext::set, yomk::msgs::Context::kTypeName, yomk::url::kCtxSetDesc);
+    installFunc("/create", &YomkContext::create, yomk::msgs::ContextOpts::kTypeName, yomk::url::kCtxCreateDesc);
+    installFunc("/destroy", &YomkContext::destroy, yomk::msgs::ContextLocator::kTypeName, yomk::url::kCtxDestroyDesc);
+    installFunc("/get", &YomkContext::get, yomk::msgs::ContextOpts::kTypeName, yomk::url::kCtxGetDesc);
+    installFunc("/set", &YomkContext::set, yomk::msgs::ContextOpts::kTypeName, yomk::url::kCtxSetDesc);
     installFunc("/enable_checker", &YomkContext::enableChecker, yomk::msgs::String::kTypeName, yomk::url::kCtxEnableCheckerDesc);
     installFunc("/disable_checker", &YomkContext::disableChecker, yomk::msgs::String::kTypeName, yomk::url::kCtxDisableCheckerDesc);
     installFunc("/enable_monitor", &YomkContext::enableMonitor, yomk::msgs::String::kTypeName, yomk::url::kCtxEnableMonitorDesc);
@@ -22,7 +22,7 @@ int YomkContext::init()
     installFunc("/set_monitor", &YomkContext::setMonitor, yomk::msgs::ContextMonitor::kTypeName, yomk::url::kCtxSetMonitorDesc);
     installFunc("/groups", &YomkContext::groups, "", yomk::url::kCtxGroupsDesc);
     installFunc("/keys", &YomkContext::keys, yomk::msgs::String::kTypeName, yomk::url::kCtxKeysDesc);
-    installFunc("/entry_info", &YomkContext::entryInfo, yomk::msgs::ContextGroupKey::kTypeName, yomk::url::kCtxEntryInfoDesc);
+    installFunc("/entry_info", &YomkContext::entryInfo, yomk::msgs::ContextLocator::kTypeName, yomk::url::kCtxEntryInfoDesc);
     installFunc("/all", &YomkContext::listAll, "", yomk::url::kCtxAllDesc);
     return 0;
 }
@@ -54,7 +54,7 @@ ContextGroup* YomkContext::findGroup(const std::string& groupName, yomk::payload
 {
     if (groupName.empty())
     {
-        YOMK_DIAG_WARN("group name is empty, please check Context.group");
+        YOMK_DIAG_WARN("group name is empty, please check ContextOpts.group");
         resp = yomk::payload::Response(yomk::payload::ResStatus::Invalid, "group name is empty");
         return nullptr;
     }
@@ -85,7 +85,7 @@ ContextGroup* YomkContext::findGroup(const std::string& groupName, yomk::payload
 
 yomk::payload::Response YomkContext::create(YomkConstMsgPtr msg)
 {
-    auto context = yomk::msgs::unpack<yomk::msgs::Context>(msg);
+    auto context = yomk::msgs::unpack<yomk::msgs::ContextOpts>(msg);
     if (!context)
     {
         return {yomk::payload::ResStatus::Failed, context.error()};
@@ -115,7 +115,7 @@ yomk::payload::Response YomkContext::create(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkContext::destroy(YomkConstMsgPtr msg)
 {
-    auto groupKey = yomk::msgs::unpack<yomk::msgs::ContextGroupKey>(msg);
+    auto groupKey = yomk::msgs::unpack<yomk::msgs::ContextLocator>(msg);
     if (!groupKey)
     {
         return {yomk::payload::ResStatus::Failed, groupKey.error()};
@@ -143,7 +143,7 @@ yomk::payload::Response YomkContext::destroy(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkContext::get(YomkConstMsgPtr msg)
 {
-    auto context = yomk::msgs::unpack<yomk::msgs::Context>(msg);
+    auto context = yomk::msgs::unpack<yomk::msgs::ContextOpts>(msg);
     if (!context)
     {
         return {yomk::payload::ResStatus::Failed, context.error()};
@@ -171,7 +171,7 @@ yomk::payload::Response YomkContext::get(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkContext::set(YomkConstMsgPtr msg)
 {
-    auto context = yomk::msgs::unpack<yomk::msgs::Context>(msg);
+    auto context = yomk::msgs::unpack<yomk::msgs::ContextOpts>(msg);
     if (!context)
     {
         return {yomk::payload::ResStatus::Failed, context.error()};
@@ -365,7 +365,7 @@ yomk::payload::Response YomkContext::keys(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkContext::entryInfo(YomkConstMsgPtr msg)
 {
-    auto groupKey = yomk::msgs::unpack<yomk::msgs::ContextGroupKey>(msg);
+    auto groupKey = yomk::msgs::unpack<yomk::msgs::ContextLocator>(msg);
     if (!groupKey)
     {
         return {yomk::payload::ResStatus::Failed, groupKey.error()};
@@ -377,7 +377,7 @@ yomk::payload::Response YomkContext::entryInfo(YomkConstMsgPtr msg)
         return fail;
     }
 
-    yomk::payload::ContextKeyInfo info;
+    yomk::payload::ContextEntryInfo info;
     // 返回码映射(约定见 ContextGroup::entryInfo):0 命中 / 1 key 为空 / 2 key 不存在
     int rc = group->entryInfo(groupKey->d.key, info);
     if (rc == 1)
@@ -388,12 +388,12 @@ yomk::payload::Response YomkContext::entryInfo(YomkConstMsgPtr msg)
     {
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "context key '" + groupKey->d.key + "' does not exist");
     }
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::ContextKeyInfo::shared(info)};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::ContextEntryInfo::shared(info)};
 }
 
 yomk::payload::Response YomkContext::listAll(YomkConstMsgPtr msg)
 {
-    // 跨组聚合:组 → 键元信息两层结构(对齐 srv_info().all() 的 ServerServiceInfo 范式);
+    // 跨组聚合:组 → 键元信息两层结构(对齐 srv_info().all() 的 ServiceInfo 范式);
     // main 组条目恒在首位,自定义组按 map 字典序追加(锁内拷指针,锁外取快照)
     std::vector<yomk::payload::ContextGroupInfo> groups;
     yomk::payload::ContextGroupInfo mainInfo;

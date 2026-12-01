@@ -39,32 +39,32 @@ int YomkLogger::init()
 {
     installFunc("/set_console_log_proxy", &YomkLogger::setConsoleLogProxy, yomk::msgs::ConsoleLogProxy::kTypeName, yomk::url::kLoggerSetConsoleProxyDesc);
     installFunc("/set_file_log_proxy", &YomkLogger::setFileLogProxy, yomk::msgs::FileLogProxy::kTypeName, yomk::url::kLoggerSetFileLogProxyDesc);
-    installFunc("/console_log", &YomkLogger::consoleLog, yomk::msgs::Log::kTypeName, yomk::url::kLoggerConsoleLogDesc);
-    installFunc("/create_file_logger", &YomkLogger::createFileLogger, yomk::msgs::LogFile::kTypeName, yomk::url::kLoggerCreateFileLoggerDesc);
-    installFunc("/file_log", &YomkLogger::fileLog, yomk::msgs::Log::kTypeName, yomk::url::kLoggerFileLogDesc);
+    installFunc("/console_log", &YomkLogger::consoleLog, yomk::msgs::LogOpts::kTypeName, yomk::url::kLoggerConsoleLogDesc);
+    installFunc("/create_file_logger", &YomkLogger::createFileLogger, yomk::msgs::LogFileOpts::kTypeName, yomk::url::kLoggerCreateFileLoggerDesc);
+    installFunc("/file_log", &YomkLogger::fileLog, yomk::msgs::LogOpts::kTypeName, yomk::url::kLoggerFileLogDesc);
     installFunc("/flush_file_logger", &YomkLogger::flushFileLogger, yomk::msgs::String::kTypeName, yomk::url::kLoggerFlushFileLoggerDesc);
     installFunc("/remove_file_logger", &YomkLogger::removeFileLogger, yomk::msgs::String::kTypeName, yomk::url::kLoggerRemoveFileLoggerDesc);
-    installFunc("/disable_console_log_by_level", &YomkLogger::disableConsoleLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerDisableConsoleLogByLevelDesc);
-    installFunc("/enable_console_log_by_level", &YomkLogger::enableConsoleLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerEnableConsoleLogByLevelDesc);
+    installFunc("/disable_console_log_by_level", &YomkLogger::disableConsoleLogByLevel, yomk::msgs::LogOpts::kTypeName, yomk::url::kLoggerDisableConsoleLogByLevelDesc);
+    installFunc("/enable_console_log_by_level", &YomkLogger::enableConsoleLogByLevel, yomk::msgs::LogOpts::kTypeName, yomk::url::kLoggerEnableConsoleLogByLevelDesc);
     installFunc("/loggers", &YomkLogger::loggers, yomk::msgs::String::kTypeName, yomk::url::kLoggerLoggersDesc);
-    installFunc("/entry_info", &YomkLogger::entryInfo, yomk::msgs::LoggerQuery::kTypeName, yomk::url::kLoggerEntryInfoDesc);
+    installFunc("/entry_info", &YomkLogger::entryInfo, yomk::msgs::LoggerLocator::kTypeName, yomk::url::kLoggerEntryInfoDesc);
     installFunc("/all", &YomkLogger::listAll, "", yomk::url::kLoggerAllDesc);
     installFunc("/console_global_state", &YomkLogger::consoleGlobalState, "", yomk::url::kLoggerConsoleGlobalStateDesc);
-    installFunc("/disable_file_log_by_level", &YomkLogger::disableFileLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerDisableFileLogByLevelDesc);
-    installFunc("/enable_file_log_by_level", &YomkLogger::enableFileLogByLevel, yomk::msgs::Log::kTypeName, yomk::url::kLoggerEnableFileLogByLevelDesc);
+    installFunc("/disable_file_log_by_level", &YomkLogger::disableFileLogByLevel, yomk::msgs::LogOpts::kTypeName, yomk::url::kLoggerDisableFileLogByLevelDesc);
+    installFunc("/enable_file_log_by_level", &YomkLogger::enableFileLogByLevel, yomk::msgs::LogOpts::kTypeName, yomk::url::kLoggerEnableFileLogByLevelDesc);
     installFunc("/file_global_state", &YomkLogger::fileGlobalState, "", yomk::url::kLoggerFileGlobalStateDesc);
     return 0;
 }
 
 yomk::payload::Response YomkLogger::consoleLog(YomkConstMsgPtr msg)
 {
-    auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
+    auto logMsg = yomk::msgs::unpack<yomk::msgs::LogOpts>(msg);
     if (!logMsg)
     {
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
     }
     // 请求消息只读：需要补默认值时先拷出值副本，再在副本上改写
-    yomk::payload::Log logData = logMsg->d;
+    yomk::payload::LogOpts logData = logMsg->d;
     if (logData.logger.empty())
     {
         YOMK_DIAG_WARN("console logger name is empty, use main");
@@ -175,7 +175,7 @@ yomk::payload::Response YomkLogger::setFileLogProxy(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkLogger::createFileLogger(YomkConstMsgPtr msg)
 {
-    auto logFile = yomk::msgs::unpack<yomk::msgs::LogFile>(msg);
+    auto logFile = yomk::msgs::unpack<yomk::msgs::LogFileOpts>(msg);
     if (!logFile)
     {
         return {yomk::payload::ResStatus::Failed, logFile.error()};
@@ -212,7 +212,7 @@ yomk::payload::Response YomkLogger::createFileLogger(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkLogger::fileLog(YomkConstMsgPtr msg)
 {
-    auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
+    auto logMsg = yomk::msgs::unpack<yomk::msgs::LogOpts>(msg);
     if (!logMsg)
     {
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
@@ -347,7 +347,7 @@ yomk::payload::Response YomkLogger::removeFileLogger(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkLogger::disableConsoleLogByLevel(YomkConstMsgPtr msg)
 {
-    auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
+    auto logMsg = yomk::msgs::unpack<yomk::msgs::LogOpts>(msg);
     if (!logMsg)
     {
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
@@ -390,7 +390,7 @@ yomk::payload::Response YomkLogger::disableConsoleLogByLevel(YomkConstMsgPtr msg
 
 yomk::payload::Response YomkLogger::enableConsoleLogByLevel(YomkConstMsgPtr msg)
 {
-    auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
+    auto logMsg = yomk::msgs::unpack<yomk::msgs::LogOpts>(msg);
     if (!logMsg)
     {
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
@@ -473,7 +473,7 @@ yomk::payload::Response YomkLogger::setNamedConsoleLevel(const std::string& logg
 
 yomk::payload::Response YomkLogger::disableFileLogByLevel(YomkConstMsgPtr msg)
 {
-    auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
+    auto logMsg = yomk::msgs::unpack<yomk::msgs::LogOpts>(msg);
     if (!logMsg)
     {
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
@@ -516,7 +516,7 @@ yomk::payload::Response YomkLogger::disableFileLogByLevel(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkLogger::enableFileLogByLevel(YomkConstMsgPtr msg)
 {
-    auto logMsg = yomk::msgs::unpack<yomk::msgs::Log>(msg);
+    auto logMsg = yomk::msgs::unpack<yomk::msgs::LogOpts>(msg);
     if (!logMsg)
     {
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
@@ -629,13 +629,13 @@ yomk::payload::Response YomkLogger::loggers(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkLogger::entryInfo(YomkConstMsgPtr msg)
 {
-    auto query = yomk::msgs::unpack<yomk::msgs::LoggerQuery>(msg);
+    auto query = yomk::msgs::unpack<yomk::msgs::LoggerLocator>(msg);
     if (!query)
     {
         return {yomk::payload::ResStatus::Failed, query.error()};
     }
     // 按类型单表精确查找:两表允许同名,同名歧义由 type 消除;命中锁内构造结构化快照
-    yomk::payload::LoggerInfo info;
+    yomk::payload::LoggerEntryInfo info;
     info.loggerName = query->d.loggerName;
     if (query->d.type == "console")
     {
@@ -658,7 +658,7 @@ yomk::payload::Response YomkLogger::entryInfo(YomkConstMsgPtr msg)
         }
         info.type = "console";
         info.loggerState = namedConsoleState(consoleLogger, proxyOn);
-        return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerInfo::shared(std::move(info))};
+        return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerEntryInfo::shared(std::move(info))};
     }
     if (query->d.type == "file")
     {
@@ -682,16 +682,16 @@ yomk::payload::Response YomkLogger::entryInfo(YomkConstMsgPtr msg)
         info.type = "file";
         info.dir = fileLogger->getDir();
         info.loggerState = namedFileState(fileLogger, proxyOn);
-        return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerInfo::shared(std::move(info))};
+        return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerEntryInfo::shared(std::move(info))};
     }
     return yomk::payload::Response(yomk::payload::ResStatus::Failed, "unknown logger type '" + query->d.type + "'");
 }
 
 // 取控制台全局主闸态(/console_global_state 返回体):六级别开关为独立 atomic(组合本无原子快照保证),
 // proxy 叶子锁独立作用域
-LoggerState YomkLogger::currentConsoleState()
+LoggerStatus YomkLogger::currentConsoleState()
 {
-    yomk::payload::LoggerState state;
+    yomk::payload::LoggerStatus state;
     state.traceOn = m_showConsoleTraceLog.load();
     state.debugOn = m_showConsoleDebugLog.load();
     state.infoOn = m_showConsoleInfoLog.load();
@@ -707,9 +707,9 @@ LoggerState YomkLogger::currentConsoleState()
 }
 
 // 取单条 console 条目状态:六级别为逐器门控层真值(logger.isLevelOn),proxyOn 由调用点传入
-LoggerState YomkLogger::namedConsoleState(const ConsoleLoggerPtr& consoleLogger, bool proxyOn)
+LoggerStatus YomkLogger::namedConsoleState(const ConsoleLoggerPtr& consoleLogger, bool proxyOn)
 {
-    yomk::payload::LoggerState state;
+    yomk::payload::LoggerStatus state;
     state.traceOn = consoleLogger->isLevelOn(ConsoleLogger::LogLevel::Trace);
     state.debugOn = consoleLogger->isLevelOn(ConsoleLogger::LogLevel::Debug);
     state.infoOn = consoleLogger->isLevelOn(ConsoleLogger::LogLevel::Info);
@@ -722,9 +722,9 @@ LoggerState YomkLogger::namedConsoleState(const ConsoleLoggerPtr& consoleLogger,
 
 // 取文件全局主闸态(/file_global_state 返回体):六级别开关独立 atomic(与控制台主闸相互独立);
 // 文件代理态读侧与写侧互斥(叶子锁独立作用域,与控制台 proxyOn 各自独立)
-LoggerState YomkLogger::currentFileState()
+LoggerStatus YomkLogger::currentFileState()
 {
-    yomk::payload::LoggerState state;
+    yomk::payload::LoggerStatus state;
     state.traceOn = m_showFileTraceLog.load();
     state.debugOn = m_showFileDebugLog.load();
     state.infoOn = m_showFileInfoLog.load();
@@ -740,9 +740,9 @@ LoggerState YomkLogger::currentFileState()
 }
 
 // 取单条 file 条目状态:六级别为逐器门控层真值(logger.isLevelOn),proxyOn 由调用点传入
-LoggerState YomkLogger::namedFileState(const FileLoggerPtr& fileLogger, bool proxyOn)
+LoggerStatus YomkLogger::namedFileState(const FileLoggerPtr& fileLogger, bool proxyOn)
 {
-    yomk::payload::LoggerState state;
+    yomk::payload::LoggerStatus state;
     state.traceOn = fileLogger->isLevelOn(FileLogger::LogLevel::Trace);
     state.debugOn = fileLogger->isLevelOn(FileLogger::LogLevel::Debug);
     state.infoOn = fileLogger->isLevelOn(FileLogger::LogLevel::Info);
@@ -767,7 +767,7 @@ yomk::payload::Response YomkLogger::listAll(YomkConstMsgPtr msg)
         std::lock_guard<std::mutex> proxyLock(m_fileLogProxyMutex);
         fileProxyOn = m_fileLogProxy;
     }
-    std::vector<yomk::payload::LoggerInfo> loggers;
+    std::vector<yomk::payload::LoggerEntryInfo> loggers;
     {
         // 按锁序嵌套双读锁取跨段快照(与 entryInfo 命中分支同构)
         std::shared_lock<std::shared_mutex> consoleLock(m_consoleLoggersMutex);
@@ -775,7 +775,7 @@ yomk::payload::Response YomkLogger::listAll(YomkConstMsgPtr msg)
         loggers.reserve(m_consoleLoggers.size() + m_fileLoggers.size());
         for (auto& iter : m_consoleLoggers)
         {
-            yomk::payload::LoggerInfo info;
+            yomk::payload::LoggerEntryInfo info;
             info.loggerName = iter.first;
             info.type = "console";
             info.loggerState = namedConsoleState(iter.second, proxyOn);
@@ -783,7 +783,7 @@ yomk::payload::Response YomkLogger::listAll(YomkConstMsgPtr msg)
         }
         for (auto& iter : m_fileLoggers)
         {
-            yomk::payload::LoggerInfo info;
+            yomk::payload::LoggerEntryInfo info;
             info.loggerName = iter.first;
             info.type = "file";
             info.dir = iter.second->getDir();
@@ -792,19 +792,19 @@ yomk::payload::Response YomkLogger::listAll(YomkConstMsgPtr msg)
         }
     }
     // std::map 天然字典序(console 段在前,file 段在后)
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerInfoList::shared(std::move(loggers))};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerEntryInfoList::shared(std::move(loggers))};
 }
 
-// 控制台全局主闸态内省(无参形态同 /all,LoggerState 包走 data)
+// 控制台全局主闸态内省(无参形态同 /all,LoggerStatus 包走 data)
 yomk::payload::Response YomkLogger::consoleGlobalState(YomkConstMsgPtr msg)
 {
     (void)msg;
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerState::shared(currentConsoleState())};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerStatus::shared(currentConsoleState())};
 }
 
-// 文件全局主闸态内省(无参形态同 /all,LoggerState 包走 data)
+// 文件全局主闸态内省(无参形态同 /all,LoggerStatus 包走 data)
 yomk::payload::Response YomkLogger::fileGlobalState(YomkConstMsgPtr msg)
 {
     (void)msg;
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerState::shared(currentFileState())};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerStatus::shared(currentFileState())};
 }

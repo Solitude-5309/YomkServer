@@ -180,8 +180,8 @@ int main()
         auto resp = yomk::ctx().key("str_key").info();
         YOMK_TEST_CHECK(resp.status == yomk::payload::ResStatus::Succeeded, "keyInfo 正常 key 返回 ResStatus::Succeeded");
         YOMK_TEST_CHECK(resp.msg == "ok", "keyInfo 命中 msg 恒为 ok");
-        auto info = yomk::msgs::unpack<yomk::msgs::ContextKeyInfo>(resp.data);
-        YOMK_TEST_CHECK(info, "keyInfo 数据为 ContextKeyInfo 包");
+        auto info = yomk::msgs::unpack<yomk::msgs::ContextEntryInfo>(resp.data);
+        YOMK_TEST_CHECK(info, "keyInfo 数据为 ContextEntryInfo 包");
         YOMK_TEST_CHECK(info && info->d.key == "str_key", "keyInfo 字段 key 一致");
         YOMK_TEST_CHECK(info && info->d.typeName == yomk::msgs::String::kTypeName, "keyInfo 字段 typeName 一致");
         YOMK_TEST_CHECK(info && !info->d.checkerOn, "keyInfo 字段 checkerOn 为 false");

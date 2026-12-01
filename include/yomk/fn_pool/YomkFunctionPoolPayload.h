@@ -8,7 +8,7 @@ namespace yomk::payload
 
 /** @brief Function registration payload (function name + implementation + metadata) */
 // @zh: 功能函数注册载荷（函数名 + 实现 + 元数据）
-struct Function
+struct FunctionOpts
 {
     std::string funcName;
     YomkServiceFunc func;
@@ -18,7 +18,7 @@ struct Function
 
 /** @brief Function call payload (function name + read-only message) */
 // @zh: 功能函数调用载荷（函数名 + 只读消息包）
-struct CallFunction
+struct FunctionCaller
 {
     std::string funcName;
     YomkConstMsgPtr msg;

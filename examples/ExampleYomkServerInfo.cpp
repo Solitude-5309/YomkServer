@@ -23,15 +23,15 @@
 // 清单立即多一项；REQUEST 试运行 /report 与 /quality_check 证明注册
 // 即可调用（工位函数体 arm.station 日志夹在开始行与结果行之间）。
 // 场景 2 showArmStationFunctions [INFO_FUNCTIONS]
-// 工位职能清单：FuncInfoList 结构化清单（4 参注册的 /quality_check
+// 工位职能清单：FunctionEntryInfoList 结构化清单（4 参注册的 /quality_check
 // 带 QualityCheckReq 元数据与函数说明，2 参注册的 /report 双空）；
 // 不存在的工位返回空清单 ResStatus::Succeeded，空服务名返回 ResStatus::Invalid。
 // 场景 3 showArmFuncLookup      [INFO_FUNCTION]
-// 函数名片单查：命中返回结构化 FuncInfo 包（msg 恒 "ok"，
+// 函数名片单查：命中返回结构化 FunctionEntryInfo 包（msg 恒 "ok"，
 // msgName=期望消息类型名、description=函数说明）；4 种坏 URL 均
 // 返回 ResStatus::Failed（url 解析失败 / 目标不存在），是普通返回值不崩溃。
 // 场景 4 showArmPlantTopology   [all()]
-// 全厂拓扑总览：ServerServiceInfoList 层级包逐服务逐函数导出——
+// 全厂拓扑总览：ServiceInfoList 层级包逐服务逐函数导出——
 // 排障时一次看清"哪些工位在册、各自能干什么"。
 // 场景 5 showArmLiveView        [services() / all() / remove()]
 // 工位下线实时视图：remove() 后清单与拓扑立即少一项（无需重启），
@@ -75,8 +75,8 @@ static void logScene(int n, const std::string& title, const std::string& apis, c
 }
 
 // API 结果行：打印 yomk::payload::Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
-// 清单类返回挂 String data 时随行展示；结构化包（StringArray/FuncInfo/FuncInfoList/
-// ServerServiceInfoList）形态各异，解包类型不匹配时静默不展示
+// 清单类返回挂 String data 时随行展示；结构化包（StringArray/FunctionEntryInfo/FunctionEntryInfoList/
+// ServiceInfoList）形态各异，解包类型不匹配时静默不展示
 // status 三态：0=ResStatus::Succeeded 成功；1=ResStatus::Failed 名字不存在或被拒绝；-1=ResStatus::Invalid 参数无效或未初始化
 static void logResp(const std::string& api, const yomk::payload::Response& resp)
 {
@@ -142,10 +142,10 @@ static void logStringLine(const std::string& api, const std::string& line)
     yomk::log().tag("arm.demo").info("[" + api + "] - " + line);
 }
 
-// 自省结果展开：单个函数 FuncInfo 的全部字段逐行展示（函数名行 + 字段行），
+// 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
 // functions() 清单与 info() 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
 // 字段行缩进对齐，元数据为空时兜底"(未指定)"
-static void logFuncInfo(const std::string& api, const yomk::payload::FuncInfo& info)
+static void logFuncInfo(const std::string& api, const yomk::payload::FunctionEntryInfo& info)
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << info.funcName;
@@ -167,7 +167,7 @@ static void logSrvLine(const std::string& api, const std::string& srvName)
     yomk::log().tag("arm.demo").info("[" + api + "] - " + srvName);
 }
 
-static void logTopologyFunc(const std::string& api, const yomk::payload::FuncInfo& info)
+static void logTopologyFunc(const std::string& api, const yomk::payload::FunctionEntryInfo& info)
 {
     // 二级函数行退两级空格：相对服务名行（"- " 前缀，内容起始差 2 字符）再深一层，
     // 层级差 4 字符在长日志前缀下依然分明
@@ -181,7 +181,7 @@ static void logTopologyFunc(const std::string& api, const yomk::payload::FuncInf
 
 static void logTopology(const std::string& api, const yomk::payload::Response& resp)
 {
-    auto list = yomk::msgs::unpack<yomk::msgs::ServerServiceInfoList>(resp.data);
+    auto list = yomk::msgs::unpack<yomk::msgs::ServiceInfoList>(resp.data);
     if (!list)
     {
         return;
@@ -338,14 +338,14 @@ static void showArmStationFunctions()
         2,
         "工位职能清单",
         "INFO_FUNCTIONS",
-        "查阅装配工位能干什么：INFO_FUNCTIONS 返回 FuncInfoList 结构化清单"
+        "查阅装配工位能干什么：INFO_FUNCTIONS 返回 FunctionEntryInfoList 结构化清单"
         "（funcName/msgName/description）——4 参注册的 /quality_check 带"
         "元数据，2 参注册的 /report 双空，差异一目了然。");
 
     logAction("查阅装配工位职能清单");
     yomk::payload::Response funcsResp = yomk::srv_info().srv_name("/ArmStation").functions();
     logResp("INFO_FUNCTIONS /ArmStation", funcsResp);
-    auto listMsg = yomk::msgs::unpack<yomk::msgs::FuncInfoList>(funcsResp.data);
+    auto listMsg = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfoList>(funcsResp.data);
     if (listMsg)
     {
         for (const auto& func : listMsg->d)
@@ -373,14 +373,14 @@ static void showArmFuncLookup()
         3,
         "功能函数名片单查",
         "INFO_FUNCTION",
-        "按 URL 调阅单个函数的名片：命中返回结构化 FuncInfo 包（msg 恒 ok），"
+        "按 URL 调阅单个函数的名片：命中返回结构化 FunctionEntryInfo 包（msg 恒 ok），"
         "msgName 与 description 承载注册时声明的元数据；url 解析失败与目标"
         "不存在均为 ResStatus::Failed。");
 
     logAction("调阅质量抽检函数名片");
     yomk::payload::Response resp = yomk::srv_info().fn_url("/ArmStation/quality_check").info();
     logResp("INFO_FUNCTION /ArmStation/quality_check", resp);
-    auto info = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
+    auto info = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfo>(resp.data);
     if (info)
     {
         logFuncInfo("INFO_FUNCTION", info->d);
@@ -390,7 +390,7 @@ static void showArmFuncLookup()
     logAction("调阅状态上报函数名片");
     resp = yomk::srv_info().fn_url("/ArmStation/report").info();
     logResp("INFO_FUNCTION /ArmStation/report", resp);
-    auto reportInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
+    auto reportInfo = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfo>(resp.data);
     if (reportInfo)
     {
         logFuncInfo("INFO_FUNCTION", reportInfo->d);
@@ -418,7 +418,7 @@ static void showArmPlantTopology()
         4,
         "全厂拓扑总览",
         "all()",
-        "一次拉取全厂服务拓扑：all() 返回 ServerServiceInfoList 层级包"
+        "一次拉取全厂服务拓扑：all() 返回 ServiceInfoList 层级包"
         "（serviceName 服务名 + funcs 函数元信息列表），排障时一眼看清"
         "调用拓扑。");
 
@@ -458,7 +458,7 @@ static void showArmLiveView()
     logAction("复查全厂拓扑终态");
     yomk::payload::Response allResp = yomk::srv_info().all();
     logResp("all()", allResp);
-    auto list = yomk::msgs::unpack<yomk::msgs::ServerServiceInfoList>(allResp.data);
+    auto list = yomk::msgs::unpack<yomk::msgs::ServiceInfoList>(allResp.data);
     if (list)
     {
         for (const auto& srv : list->d)

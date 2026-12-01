@@ -14,9 +14,9 @@ YomkFunctionPool::YomkFunctionPool(YomkServer* server) : YomkService(server)
 
 int YomkFunctionPool::init()
 {
-    installFunc("/install", &YomkFunctionPool::installFunction, yomk::msgs::Function::kTypeName, yomk::url::kFpRegisterDesc);
+    installFunc("/install", &YomkFunctionPool::installFunction, yomk::msgs::FunctionOpts::kTypeName, yomk::url::kFpRegisterDesc);
     installFunc("/uninstall", &YomkFunctionPool::uninstallFunction, yomk::msgs::String::kTypeName, yomk::url::kFpUnregisterDesc);
-    installFunc("/call", &YomkFunctionPool::callFunction, yomk::msgs::CallFunction::kTypeName, yomk::url::kFpCallDesc);
+    installFunc("/call", &YomkFunctionPool::callFunction, yomk::msgs::FunctionCaller::kTypeName, yomk::url::kFpCallDesc);
     // 调试内省接口,端点挂在本服务 funcMap
     installFunc("/names", &YomkFunctionPool::funcNames, "", yomk::url::kFpNamesDesc);
     installFunc("/entry_info", &YomkFunctionPool::entryInfo, yomk::msgs::String::kTypeName, yomk::url::kFpEntryInfoDesc);
@@ -26,7 +26,7 @@ int YomkFunctionPool::init()
 
 yomk::payload::Response YomkFunctionPool::installFunction(YomkConstMsgPtr msg)
 {
-    auto yFunc = yomk::msgs::unpack<yomk::msgs::Function>(msg);
+    auto yFunc = yomk::msgs::unpack<yomk::msgs::FunctionOpts>(msg);
     if (!yFunc)
     {
         return {yomk::payload::ResStatus::Failed, yFunc.error()};
@@ -69,7 +69,7 @@ yomk::payload::Response YomkFunctionPool::uninstallFunction(YomkConstMsgPtr msg)
     auto itFunc = m_functions.find(yFuncName->d);
     if (itFunc == m_functions.end())
     {
-        // 名字有效但未注册:ResStatus::Failed(与 entryInfo/Context/EventLoop 的 not-found 惯例一致;ResStatus::Invalid 仅用于参数无效)
+        // 名字有效但未注册:ResStatus::Failed(与 entryInfo/ContextLocator/EventLoopLocator 的 not-found 惯例一致;ResStatus::Invalid 仅用于参数无效)
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "function '" + yFuncName->d + "' is not registered");
     }
     m_functions.erase(itFunc);
@@ -78,7 +78,7 @@ yomk::payload::Response YomkFunctionPool::uninstallFunction(YomkConstMsgPtr msg)
 
 yomk::payload::Response YomkFunctionPool::callFunction(YomkConstMsgPtr msg)
 {
-    auto yCallFunc = yomk::msgs::unpack<yomk::msgs::CallFunction>(msg);
+    auto yCallFunc = yomk::msgs::unpack<yomk::msgs::FunctionCaller>(msg);
     if (!yCallFunc)
     {
         return {yomk::payload::ResStatus::Failed, yCallFunc.error()};
@@ -117,7 +117,7 @@ yomk::payload::Response YomkFunctionPool::funcNames(YomkConstMsgPtr msg)
     return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::StringArray::shared(funcNames)};
 }
 
-// 内省:单个函数元信息查询,命中返回结构化 FuncInfo 包
+// 内省:单个函数元信息查询,命中返回结构化 FunctionEntryInfo 包
 yomk::payload::Response YomkFunctionPool::entryInfo(YomkConstMsgPtr msg)
 {
     auto yFuncName = yomk::msgs::unpack<yomk::msgs::String>(msg);
@@ -137,28 +137,28 @@ yomk::payload::Response YomkFunctionPool::entryInfo(YomkConstMsgPtr msg)
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "function '" + yFuncName->d + "' is not registered");
     }
     // 命中:结构化包恒挂
-    yomk::payload::FuncInfo info;
+    yomk::payload::FunctionEntryInfo info;
     info.funcName = yFuncName->d;
     info.msgName = itFunc->second.m_msgName;
     info.description = itFunc->second.m_description;
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::FuncInfo::shared(info)};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::FunctionEntryInfo::shared(info)};
 }
 
 // 内省:全量函数元信息,锁内构造结构化快照(总数由 d.size() 承载)
 yomk::payload::Response YomkFunctionPool::listAll(YomkConstMsgPtr msg)
 {
-    std::vector<yomk::payload::FuncInfo> infos;
+    std::vector<yomk::payload::FunctionEntryInfo> infos;
     {
         std::shared_lock<std::shared_mutex> lock(m_functionsMutex);
         infos.reserve(m_functions.size());
         for (auto& iter : m_functions)
         {
-            yomk::payload::FuncInfo info;
+            yomk::payload::FunctionEntryInfo info;
             info.funcName = iter.first;
             info.msgName = iter.second.m_msgName;
             info.description = iter.second.m_description;
             infos.push_back(std::move(info));
         }
     }
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::FuncInfoList::shared(infos)};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::FunctionEntryInfoList::shared(infos)};
 }

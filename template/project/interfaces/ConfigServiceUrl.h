@@ -16,10 +16,10 @@ inline constexpr std::string_view kCfgVersion = "/ConfigService/version";
 // 语义描述常量：与上方 URL 常量按序一一对应（installFunc 第四参引用；格式惯例见 docs/YomkServer.md「内省描述惯例」）
 inline constexpr const char* kCfgLoadDesc = R"(
 # Overview
-从 Context 指定路径加载配置文件（key: value 文本），填充内存配置表。
+从 ContextOpts 指定路径加载配置文件（key: value 文本），填充内存配置表。
 
 # Inputs
-无（不带请求包）；配置文件路径取自 Context 键 CTX_CONFIG_PATH。
+无（不带请求包）；配置文件路径取自 ContextOpts 键 CTX_CONFIG_PATH。
 
 # Outputs
 data 无负载，msg "ok"。
@@ -28,7 +28,7 @@ data 无负载，msg "ok"。
 同步执行：读取文件并逐行解析后覆写内存表；空行与无冒号行跳过。
 
 # Notes
-Context 无路径键或文件打不开 → Failed；同名键以文件中靠后的值为准。
+ContextOpts 无路径键或文件打不开 → Failed；同名键以文件中靠后的值为准。
 )";
 inline constexpr const char* kCfgGetDesc = R"(
 # Overview
@@ -67,7 +67,7 @@ inline constexpr const char* kCfgReloadDesc = R"(
 清空内存配置表并重新加载配置文件。
 
 # Inputs
-无（不带请求包）；路径取自 Context 键 CTX_CONFIG_PATH。
+无（不带请求包）；路径取自 ContextOpts 键 CTX_CONFIG_PATH。
 
 # Outputs
 data 无负载，msg "ok"。

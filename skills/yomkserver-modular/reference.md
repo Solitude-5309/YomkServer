@@ -70,12 +70,12 @@ namespace yomk {
         YomkResponseFunc onDone;        // 异步完成回调，可空；仅 post 生效，与 post_wait 互斥
     };
     // logger=日志器名（服务端按其选择/惰性创建）；tag=记录标签（随记录显示 [tag]）
-    // LogLevel 为命名空间级 enum class（见 YomkLoggerPayload.h），非 Log 内嵌枚举
-    struct Log { payload::LogLevel level; std::string log; std::string logger; std::string tag; };
-    struct Context { std::string key; YomkConstMsgPtr value; std::string group = "main"; };  // group=key 所属组名（缺省 main）
+    // LogLevel 为命名空间级 enum class（见 YomkLoggerPayload.h），非 LogOpts 内嵌枚举
+    struct LogOpts { payload::LogLevel level; std::string log; std::string logger; std::string tag; };
+    struct ContextOpts { std::string key; YomkConstMsgPtr value; std::string group = "main"; };  // group=key 所属组名（缺省 main）
     enum class CheckStatus{Accept, Reject};   // checker 门控结论（定义见 YomkContextPayload.h）
 }
-namespace yomk { struct FuncInfo {           // 功能函数元信息（内省用，定义见 YomkServerInfoPayload.h）
+namespace yomk { struct FunctionEntryInfo {           // 功能函数元信息（内省用，定义见 YomkServerInfoPayload.h）
     std::string funcName;      // 路由名（/ 开头）
     std::string msgName;       // 期望消息类型名（声明处第三参 / msg_name()，可为空）
     std::string description;   // 函数说明（第四参 / description()，自由字符串，可为空）
@@ -85,9 +85,9 @@ namespace yomk { struct FuncInfo {           // 功能函数元信息（内省�
 **回调签名（Context / Logger）**：
 
 ```cpp
-using YomkContextMonitorFunc  = std::function<void(const yomk::payload::Context& ctx)>;
-using YomkContextCheckerFunc  = std::function<yomk::payload::CheckStatus(const yomk::payload::Context& ctx)>;
-using YomkConsoleLogProxyFunc = std::function<bool(const yomk::payload::Log& log)>;
+using YomkContextMonitorFunc  = std::function<void(const yomk::payload::ContextOpts& ctx)>;
+using YomkContextCheckerFunc  = std::function<yomk::payload::CheckStatus(const yomk::payload::ContextOpts& ctx)>;
+using YomkConsoleLogProxyFunc = std::function<bool(const yomk::payload::LogOpts& log)>;
 ```
 
 ## YOMK_DEFINE_MSG 与解包
@@ -100,7 +100,7 @@ YOMK_DEFINE_MSG(MyData, MyData, d);   // 生成 yomk::msgs::MyData / MyDataPtr�
 - `yomk::msgs::MyData::shared(args...)` — 类内静态工厂，转发构造参数 → `shared_ptr` 消息包。
   **注意**：模板形参 `A&&...` 无法从花括号初始化列表推导，传聚合对象须带类型：`MyData::shared(MyData{"a", 1})`、`Int32Array::shared(std::vector<std::int32_t>{1,2,3})`。
 - `yomk::msgs::MyData::shared(std::move(data))` — 右值重载移动入包，大对象免拷贝。
-- `msg->clone()` — `make_shared<MsgName>(*this)` 按拷贝构造整条重建（返回只读 `YomkConstMsgPtr`），**不调用载荷上任何名为 clone() 的成员函数**；隔离深度跟随载荷拷贝构造：值成员（标量/string/vector）天然隔离，裸指针/句柄成员浅拷贝共享底层。指针成员需深拷贝时在载荷上写拷贝构造/拷贝赋值（Rule of Three，保留默认构造——宏里 `DataType VarName{};` 是值初始化），clone/Context 入库/get_copy 随之自动加深；明确不许拷贝就 `= delete` 载荷拷贝构造，宏内 `static_assert(is_copy_constructible)` 即时报错。`void*` 无法深拷贝（无类型/长度信息），需深拷贝用类型化指针+长度或值类型成员。
+- `msg->clone()` — `make_shared<MsgName>(*this)` 按拷贝构造整条重建（返回只读 `YomkConstMsgPtr`），**不调用载荷上任何名为 clone() 的成员函数**；隔离深度跟随载荷拷贝构造：值成员（标量/string/vector）天然隔离，裸指针/句柄成员浅拷贝共享底层。指针成员需深拷贝时在载荷上写拷贝构造/拷贝赋值（Rule of Three，保留默认构造——宏里 `DataType VarName{};` 是值初始化），clone/ContextOpts 入库/get_copy 随之自动加深；明确不许拷贝就 `= delete` 载荷拷贝构造，宏内 `static_assert(is_copy_constructible)` 即时报错。`void*` 无法深拷贝（无类型/长度信息），需深拷贝用类型化指针+长度或值类型成员。
 - `yomk::msgs::unpack<yomk::msgs::MyData>(msg)` — 按运行期类型名解包，返回 `UnpackResult<MyData>`；msg 为空或类型不匹配时结果判假、`error()` 给出标准文案 `"msg is not <期望>, got '<实际>'"`（内部判空取实际类型，空包报 `"null"`），不抛异常。
 - 结果对象用法：`if (!x)` 语境化判假（`explicit operator bool`，不与 `nullptr` 比较）、`x->字段` / `*x` / `x.msg()` 取成功解出的消息；失败分支统一写 `return {yomk::payload::ResStatus::Failed, x.error()};`，不手拼字符串。
 - 运行期类型名 `kTypeName` 为全限定名（根级 `"yomk::msgs::MsgName"`、NS 形式 `"yomk::msgs::NS::MsgName"`），恒等于 C++ 全限定名；是类型身份唯一权威常量（基类纯虚 `typeName()` 直接返回它、`std::string_view` 零分配且不可伪造，是运行期反查实际类型的唯一入口；判空与自有 `std::string` 拼接由调用方负责）。各处声明的"期望消息类型名"（`installFunc` 第三参、`fn_pool().msg_name()`、`event_loop().msg_name()`）一律引用 `T::kTypeName`、禁止手写字符串；仅作内省元数据、不拦截调用。
@@ -118,7 +118,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 
 **第四参语义描述惯例**（非强制约束，语义澄清，越清晰越好）：描述常量与 URL 常量同置各域 `XxxUrl.h`（URL 常量集中在前、语义描述常量集中在后按序一一对应，命名对称 `<常量名>` 与 `<常量名>Desc`，如 `kCtxCreate` / `kCtxCreateDesc`；URL 常量为 `k` + 域 + 端点，描述常量 `inline constexpr const char*`），installFunc 第四参仅引用常量，安装表一行一端点。一律多行 `R"(...)"` 块，固定五章节且顺序不变：`# Overview`（做什么、语义边界）、`# Inputs`（载荷字段与前置参数）、`# Outputs`（status/msg/data 与回调载荷）、`# Behavior`（同步/异步、阻塞语义、副作用、线程上下文）、`# Notes`（约束、前置条件、线程安全、生命周期陷阱、失败归因）；某章节无内容时保留标题、正文留空。文案必须与实现相符（依据处理函数真实分支写，不确定的分支不写）；失败按三态归因写在 Notes（Invalid=入参非法，Failed=业务未命中/冲突）。框架全部内置端点已按此填写，见 `src/` 各文件描述常量块与 `docs/YomkServer.md`「内省描述惯例」。
 
-弱绑定判活：回调触发时先 `weak_ptr.lock()`，服务已删除则安全丢弃，不会悬垂 `this`。同一 `weakFunc` 是泛型模板，按调用处目标 `std::function` 类型自动适配全部回调签名，丢弃行为按返回类型（所有丢弃分支统一前置记录错误日志 "service has been deleted or unregistered, callback ignored"）：功能函数/FunctionPool/EventLoop（`Response(YomkConstMsgPtr)` → `Failed`）、异步响应（`void(Response)` → 丢弃）、checker（`CheckStatus(const Context&)` → 放行 `Accept`）、void monitor（→ 丢弃）。其他返回类型 → `Ret{}` 默认值。构造期绑定（init 之前）永久无效。
+弱绑定判活：回调触发时先 `weak_ptr.lock()`，服务已删除则安全丢弃，不会悬垂 `this`。同一 `weakFunc` 是泛型模板，按调用处目标 `std::function` 类型自动适配全部回调签名，丢弃行为按返回类型（所有丢弃分支统一前置记录错误日志 "service has been deleted or unregistered, callback ignored"）：功能函数/FunctionPool/EventLoop（`Response(YomkConstMsgPtr)` → `Failed`）、异步响应（`void(Response)` → 丢弃）、checker（`CheckStatus(const ContextOpts&)` → 放行 `Accept`）、void monitor（→ 丢弃）。其他返回类型 → `Ret{}` 默认值。构造期绑定（init 之前）永久无效。
 
 `YomkService` 还提供便捷成员：`invoke(funcName, msg)`（不经 URL 路由直调本服务函数）、`request(url, msg)` / `asyncRequest(url, msg, cb)`（转调 server 域链），以及 `funcInfos()` 本服务元信息。
 
@@ -148,7 +148,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 
 ### 拓扑内省（读终结，返回 `Response`）
 
-`.services()` 服务名清单（StringArray）/ `.srv_name(n).functions()` 指定服务函数清单（FuncInfoList）/ `.fn_url(u).info()` 单函数元信息（FuncInfo）/ `.all()` 全量拓扑（ServerServiceInfoList：`serviceName` + `funcs`）。服务不存在时 `functions()` 为空清单。
+`.services()` 服务名清单（StringArray）/ `.srv_name(n).functions()` 指定服务函数清单（FunctionEntryInfoList）/ `.fn_url(u).info()` 单函数元信息（FunctionEntryInfo）/ `.all()` 全量拓扑（ServiceInfoList：`serviceName` + `funcs`）。服务不存在时 `functions()` 为空清单。
 
 ## Context 域（yomk::ctx()）
 
@@ -187,7 +187,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 - 投递事件未带 `handle_fn` 时回落循环默认处理函数；两者皆空则以 `Failed` "event has no handler bound" 终结（`.on_done()` / `post_wait()` 都能收到）。
 - 失败契约：循环不存在 `Failed` "event loop '{n}' does not exist"；已停止未销毁时投递 `Failed` "event loop '{n}' not running, post rejected"（post_wait 同款 "...post wait rejected"）；`destroy()` 丢弃在队事件时等待者 / 回调收到 `Failed` "event loop destroyed, pending event discarded"。
 - 处理函数抛出的异常由框架收敛为 `Failed` "event handler threw: <what>"（记错误日志），循环继续存活、后续事件照常执行。
-- `EventLoopInfo`：`loopName/running/pending/hasDefaultFunc/msgName/nextTags`。
+- `EventLoopEntryInfo`：`loopName/running/pending/hasDefaultFunc/msgName/nextTags`。
 
 **`.on_done(cb)` 四条硬约束（必须遵守）**：
 
@@ -224,10 +224,10 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 | 场景 | 链 |
 |---|---|
 | 级别门控 | `.console(name).level(lv).enable()/.disable()`、`.file(name).level(lv).enable()/.disable()`——`name` 省略 = 全局主闸，具名 = 仅该日志器（未命中 `Failed` 不惰性创建）；`.level()` 缺省 `Info`；控制台/文件两套完全独立，两级 AND |
-| 代理拦截 | `.console().proxy(fn).apply()` / `.file().proxy(fn).apply()`——回调收 `const Log&`，`false` 消费该条（不输出/不落盘）、`true` 穿透默认；`nullptr` 卸载；两侧独立 |
+| 代理拦截 | `.console().proxy(fn).apply()` / `.file().proxy(fn).apply()`——回调收 `const LogOpts&`，`false` 消费该条（不输出/不落盘）、`true` 穿透默认；`nullptr` 卸载；两侧独立 |
 | 位置前缀 | `.location().show_file(on).show_line(on).show_func(on).apply()`——进程级、控制台与文件同时生效；前缀按 `[file:line:func]` 以 `:` 拼接、关断段整体省略（默认 `[N]`；三项全关无前缀） |
 | 文件日志器生命周期 | `.dir(d).file(name).create()`（`.dir()` 先于 `.file()`；空名/空目录 `Invalid`，同名重复 `Failed`）；`.file(name).flush()`；`.file(name).remove()`（同名 console+file 两表一并清除、两表皆未命中 `Failed`；**不删磁盘 `.log` 文件**，释放时自动落盘） |
-| 内省 | `.console().loggers()/.file().loggers()` 名清单（字典序）；`.console(name).info()/.file(name).info()` 单器 `LoggerInfo`（两表允许同名须按类型精确查）；`.console().status()/.file().status()` 全局主闸 `LoggerState`；`.all()` 全量 LoggerInfoList（每条内嵌逐器门控层真值状态段） |
+| 内省 | `.console().loggers()/.file().loggers()` 名清单（字典序）；`.console(name).info()/.file(name).info()` 单器 `LoggerEntryInfo`（两表允许同名须按类型精确查）；`.console().status()/.file().status()` 全局主闸 `LoggerStatus`；`.all()` 全量 LoggerEntryInfoList（每条内嵌逐器门控层真值状态段） |
 
 内省归因：`info`/`all()` 条目报**逐器门控层**；条目 on 但无输出时查 `.status()` 确认**全局主闸**——两层各自独立。
 

@@ -76,7 +76,7 @@ ProjectName/
 
 ### 关键约定
 
-1. `MyBoot.before()`：通过 `/proc/self/exe` 推导配置路径，存入 Context（`yomk::ctx().key(CTX_CONFIG_PATH).value(...).create()`）
+1. `MyBoot.before()`：通过 `/proc/self/exe` 推导配置路径，存入 ContextOpts（`yomk::ctx().key(CTX_CONFIG_PATH).value(...).create()`）
 2. `MyBoot.start()`：服务创建器映射表 + `m_startSrvNames` 按需启动（`yomk::server().srv_name(srvName).srv_ptr(...).add()`）
 3. `MyBoot.after()`：引用 URL 常量（`yomk::url::kCfgLoad` 等，不裸写字符串字面量）调用 `/ConfigService/load` 加载配置、`/get` `/version` 往返、`/YomkServerInfo` 内省消费；末尾各用几行演示异步请求、EventLoop（建循环投一条事件）、FunctionPool（安装一个函数调一次）三项框架要素
 4. 安装固定到源码下 `install/`（`bin/ + config/ + setup.bash`）
@@ -228,7 +228,7 @@ yomk::server().shutdown();
 
 - `deinit()` 的四个触发时机：`.srv_name(n).remove()` 删除单个服务、`.shutdown()` 关闭全部服务、忘记关闭时服务器析构兜底（避免服务持有的 joinable 线程随析构触发 `std::terminate`）、同名服务被 `.srv_name(n).srv_ptr(s).add()` 替换（旧服务先被锁外 `deinit`，再安装新服务）
 - 关闭顺序：先停请求池（拒新 → 排空 → join 工作线程）再逐服务 `deinit`；`shutdown` 返回后无任何异步任务在执行，之后再提交的异步请求被拒绝
-- 异步任务应保持轻量，重活经 EventLoop 或业务自建线程处理；请求池大小经 `yomk::server().async_thread(n).init()` 配置（仅首次初始化生效）
+- 异步任务应保持轻量，重活经 EventLoopOpts 或业务自建线程处理；请求池大小经 `yomk::server().async_thread(n).init()` 配置（仅首次初始化生效）
 - 未显式关闭时退出经 atexit 兜底——排空语义、双池分离与单例清理细节见 [reference.md](reference.md) server 域生命周期表
 - 覆写了 `deinit()` 的服务需保证幂等语义友好（重复触发只来自异常使用，但停止线程/释放资源应可重复执行不崩溃）
 
@@ -245,15 +245,15 @@ int XxxService::init() {
 
 // 服务列表（返回 StringArray）
 yomk::payload::Response resp = yomk::srv_info().services();
-// 指定服务的函数列表（FuncInfoList 结构化清单：funcName/msgName/description，msg 恒 "ok"）
+// 指定服务的函数列表（FunctionEntryInfoList 结构化清单：funcName/msgName/description，msg 恒 "ok"）
 resp = yomk::srv_info().srv_name("/XxxService").functions();
-// 单函数元信息查询（命中返回结构化 FuncInfo 包：msgName=类型名、description=四参说明，msg 恒 "ok"）
+// 单函数元信息查询（命中返回结构化 FunctionEntryInfo 包：msgName=类型名、description=四参说明，msg 恒 "ok"）
 resp = yomk::srv_info().fn_url("/XxxService/my_func").info();
-// 全量拓扑（ServerServiceInfoList 层级包：serviceName 服务名 + funcs 函数元信息列表）
+// 全量拓扑（ServiceInfoList 层级包：serviceName 服务名 + funcs 函数元信息列表）
 resp = yomk::srv_info().all();
 ```
 
-服务器层内省之外，四个内置模块（Context/EventLoop/FunctionPool/Logger）均在各域入口上提供模块内层内省（列表/单条元信息/全量——均返回结构化包），返回数据形态与示例见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
+服务器层内省之外，四个内置模块（ContextOpts/EventLoopOpts/FunctionPool/Logger）均在各域入口上提供模块内层内省（列表/单条元信息/全量——均返回结构化包），返回数据形态与示例见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
 
 ## 任务三：创建扩展库
 
@@ -345,10 +345,10 @@ YOMK_DEFINE_MSG(数据类, 消息名称, 成员名);  // 在命名空间外定�
 
 1. 每个 Service 只负责单一业务域
 2. 服务间通过 `yomk::server().url(...).request()` 通信，不直接引用
-3. 共享状态用 Context，耗时操作用 EventLoop（异步结果用 `.on_done(cb)`、同步结果用 `.post_wait()` 返回值，二者互斥；回调四条硬约束见 [reference.md](reference.md) EventLoop 域），公共函数用 FunctionPool
+3. 共享状态用 ContextOpts，耗时操作用 EventLoopOpts（异步结果用 `.on_done(cb)`、同步结果用 `.post_wait()` 返回值，二者互斥；回调四条硬约束见 [reference.md](reference.md) EventLoopOpts 域），公共函数用 FunctionPool
 4. 服务成员函数注册到外部子系统（FunctionPool/EventLoop/Context checker·monitor/异步响应）**必须**用 `weakFunc(&Class::Method)` 弱绑定，服务删除后回调自动失效；本服务 funcMap（`installFunc`）已自动弱绑定——判活机制与各回调签名适配见任务二「服务删除与弱绑定回调」与 [reference.md](reference.md) "installFunc / weakFunc"，此处不重复
 5. 载荷/消息包/URL 常量集中 `interfaces/`（ProjectPayload.h + ProjectMsg.h + 按服务分子文件的 XxxUrl.h，installFunc 第三/四参引用），服务实现放 `services/`（按业务分子目录）
-6. 配置路径通过 Context 传递，不用构造参数
+6. 配置路径通过 ContextOpts 传递，不用构造参数
 7. 扩展库只负责处理逻辑，不关心数据来源，所有外部数据必须通过请求参数传入
 8. 返回值语义遵循框架状态码约定：not-found/拒绝用 ResStatus::Failed，参数非法用 ResStatus::Invalid（详见 [reference.md](reference.md) "状态码约定"）
 
@@ -364,4 +364,4 @@ YOMK_DEFINE_MSG(数据类, 消息名称, 成员名);  // 在命名空间外定�
 
 - 完整工程代码与场景示例：[examples.md](examples.md)
 - 六域链式 API 速查（签名/返回值/失败契约）：[reference.md](reference.md)
-- 可运行示例程序：`examples/ExampleYomk{Service,Context,EventLoop,FunctionPool,Logger,ServerInfo}.cpp`（分步覆盖各模块全部 API，读运行输出即可理解每个调用）
+- 可运行示例程序：`examples/ExampleYomk{Service,ContextOpts,EventLoopOpts,FunctionPool,Logger,ServerInfo}.cpp`（分步覆盖各模块全部 API，读运行输出即可理解每个调用）

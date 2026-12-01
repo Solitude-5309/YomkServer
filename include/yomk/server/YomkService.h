@@ -67,7 +67,7 @@ protected:
      * @param funcName Routing name ("/" prefix, url = service name + funcName)
      * @param func Member function pointer, of the form Response f(YomkConstMsgPtr)
      * @param msgName Expected message type name (for introspection display only, may be empty)
-     * @param description Function description (for introspection display only, may be empty)
+     * @param description FunctionOpts description (for introspection display only, may be empty)
      */
     // @zh: 注册成员函数为服务功能函数（自动 weakFunc 包装）
     // @zh: funcName 路由名（"/" 前缀，url = 服务名 + funcName）
@@ -82,7 +82,7 @@ protected:
     }
     /** @brief Metadata of the functions already registered by this service */
     // @zh: 本服务已注册的功能函数元信息
-    std::map<std::string, yomk::payload::FuncInfo> funcInfos();
+    std::map<std::string, yomk::payload::FunctionEntryInfo> funcInfos();
     /** @brief Direct call within the service: bypasses URL routing, semantics identical to request() */
     // @zh: 服务内直调：不经 URL 路由，语义同 request()
     yomk::payload::Response invoke(std::string_view funcName, YomkConstMsgPtr msg = nullptr);

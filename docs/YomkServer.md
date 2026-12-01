@@ -119,7 +119,7 @@ inline constexpr const char* kCtxCreateDesc = R"(
 在指定组（缺省 main）创建上下文键并写入值包；create 是键的唯一创建入口，set 只能更新已存在的键。
 
 # Inputs
-Context 包：key 键名；value 值包（非空）；group 组名（缺省 "main"）。
+ContextOpts 包：key 键名；value 值包（非空）；group 组名（缺省 "main"）。
 
 # Outputs
 data 无负载，成功 msg "create context success"。
@@ -128,7 +128,7 @@ data 无负载，成功 msg "create context success"。
 同步执行，在组存储写入键值对；非幂等——键已存在时重调必 Failed。
 
 # Notes
-key/value 为空 → Invalid；group 名为空 → Invalid；自定义组不存在时按名惰性创建；请求消息非 Context → Failed。
+key/value 为空 → Invalid；group 名为空 → Invalid；自定义组不存在时按名惰性创建；请求消息非 ContextOpts → Failed。
 )";
 inline constexpr const char* kCtxGroupsDesc = R"(
 # Overview
@@ -150,7 +150,7 @@ data 为 StringArray 包，msg "ok"。
 
 ```cpp
 // src/ctx/YomkContext.cpp —— 安装表仅引用常量
-installFunc("/create", &YomkContext::create, yomk::msgs::Context::kTypeName, yomk::url::kCtxCreateDesc);
+installFunc("/create", &YomkContext::create, yomk::msgs::ContextOpts::kTypeName, yomk::url::kCtxCreateDesc);
 installFunc("/groups", &YomkContext::groups, "", yomk::url::kCtxGroupsDesc);
 ```
 

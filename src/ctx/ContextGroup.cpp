@@ -38,7 +38,7 @@ int ContextGroup::create(const std::string& key, const YomkConstMsgPtr& value)
 {
     if (key.empty())
     {
-        YOMK_DIAG_WARN("key is empty, please check Context.key");
+        YOMK_DIAG_WARN("key is empty, please check ContextOpts.key");
         return 1;
     }
     if (value == nullptr)
@@ -57,7 +57,7 @@ int ContextGroup::create(const std::string& key, const YomkConstMsgPtr& value)
             return 3;
         }
 
-        Context ctx;
+        ContextOpts ctx;
         ctx.key = key;
         ctx.value = staged;
         ctx.checker = nullptr;
@@ -95,7 +95,7 @@ int ContextGroup::get(const std::string& key, const YomkConstMsgPtr& defaultValu
     if (key.empty())
     {
         value = defaultValue;
-        YOMK_DIAG_WARN("key is empty, please check Context.key");
+        YOMK_DIAG_WARN("key is empty, please check ContextOpts.key");
         return 1;
     }
 
@@ -105,7 +105,7 @@ int ContextGroup::get(const std::string& key, const YomkConstMsgPtr& defaultValu
     if (itContext == m_contexts.end())
     {
         value = defaultValue;
-        YOMK_DIAG_WARN("YomkContext key: " + key + " does not exist, please check Context.key");
+        YOMK_DIAG_WARN("YomkContext key: " + key + " does not exist, please check ContextOpts.key");
         return 2;
     }
 
@@ -118,7 +118,7 @@ int ContextGroup::set(const std::string& key, const YomkConstMsgPtr& value, std:
     detail = "ok";
     if (key.empty())
     {
-        YOMK_DIAG_WARN("key is empty, please check Context.key");
+        YOMK_DIAG_WARN("key is empty, please check ContextOpts.key");
         detail = "set context key is empty";
         return kSetEmptyKey;
     }
@@ -134,7 +134,7 @@ int ContextGroup::set(const std::string& key, const YomkConstMsgPtr& value, std:
     const YomkConstMsgPtr staged = value->clone();
 
     // 本次提交的键值快照:checker 校验与 monitor 通知统一回传该临时对象
-    yomk::payload::Context data;
+    yomk::payload::ContextOpts data;
     data.key = key;
     data.value = staged;
 
@@ -316,7 +316,7 @@ std::vector<std::string> ContextGroup::keys()
     return keyList;
 }
 
-int ContextGroup::entryInfo(const std::string& key, yomk::payload::ContextKeyInfo& info)
+int ContextGroup::entryInfo(const std::string& key, yomk::payload::ContextEntryInfo& info)
 {
     if (key.empty())
     {
@@ -333,7 +333,7 @@ int ContextGroup::entryInfo(const std::string& key, yomk::payload::ContextKeyInf
     }
     // 命中:info 为整体重置语义,锁内逐字段填充
     const auto& ctx = itContext->second;
-    info = yomk::payload::ContextKeyInfo();
+    info = yomk::payload::ContextEntryInfo();
     info.key = ctx.key;
     info.typeName = ctx.value ? std::string(ctx.value->typeName()) : std::string();
     info.checkerOn = static_cast<bool>(ctx.checker);
@@ -350,16 +350,16 @@ int ContextGroup::entryInfo(const std::string& key, yomk::payload::ContextKeyInf
 }
 
 // 内省:全量键元信息快照,锁内构造,值返回(快照携带所属组名)
-std::vector<yomk::payload::ContextKeyInfo> ContextGroup::listAll()
+std::vector<yomk::payload::ContextEntryInfo> ContextGroup::listAll()
 {
-    std::vector<yomk::payload::ContextKeyInfo> infos;
+    std::vector<yomk::payload::ContextEntryInfo> infos;
     {
         std::shared_lock<std::shared_mutex> lockContexts(m_contextsMutex);
         infos.reserve(m_contexts.size());
         for (auto& iter : m_contexts)
         {
             const auto& ctx = iter.second;
-            yomk::payload::ContextKeyInfo info;
+            yomk::payload::ContextEntryInfo info;
             info.key = ctx.key;
             info.typeName = ctx.value ? std::string(ctx.value->typeName()) : std::string();
             info.checkerOn = static_cast<bool>(ctx.checker);

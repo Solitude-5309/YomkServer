@@ -38,7 +38,7 @@ inline constexpr const char* kSrvFunctionsDesc = R"(
 String 包，d 为服务名（须与安装时的 name() 一致，含前导 "/"）。
 
 # Outputs
-data 为 FuncInfoList 包（funcName 为带 "/" 前缀的函数 url 段），msg "ok"。
+data 为 FunctionEntryInfoList 包（funcName 为带 "/" 前缀的函数 url 段），msg "ok"。
 
 # Behavior
 同步快照读取，先定位服务再取该服务函数表；幂等。
@@ -54,7 +54,7 @@ inline constexpr const char* kSrvEntryInfoDesc = R"(
 String 包，d 为 "/服务名/函数名" 形式的完整 url（须以 / 开头且含第二段）。
 
 # Outputs
-data 为 FuncInfo 包（msgName 恒等于安装时声明的期望消息类型名），msg "ok"。
+data 为 FunctionEntryInfo 包（msgName 恒等于安装时声明的期望消息类型名），msg "ok"。
 
 # Behavior
 同步执行：按第一个 / 切出服务名与函数名后精确查找；幂等。
@@ -70,7 +70,7 @@ inline constexpr const char* kSrvAllDesc = R"(
 无（不带请求包）。
 
 # Outputs
-data 为 ServerServiceInfoList 包（每项 serviceName + funcs），msg "ok"。
+data 为 ServiceInfoList 包（每项 serviceName + funcs），msg "ok"。
 
 # Behavior
 同步执行：先取服务名表，再逐服务取函数元信息；幂等。

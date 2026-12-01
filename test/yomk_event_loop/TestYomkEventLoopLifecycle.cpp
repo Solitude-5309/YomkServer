@@ -156,9 +156,9 @@ static void resetIds()
 
 // 轮询等待谓词成立，超时返回是否达标
 // 类型化观测快照（替代 infoLine 人读状态行解析通道）：与内省终结同一锁域取数
-static yomk::payload::EventLoopInfo loopSnap(EventLoop& loop, std::size_t tagCount = 3)
+static yomk::payload::EventLoopEntryInfo loopSnap(EventLoop& loop, std::size_t tagCount = 3)
 {
-    yomk::payload::EventLoopInfo info;
+    yomk::payload::EventLoopEntryInfo info;
     loop.infoSnapshot(info, tagCount);
     return info;
 }
@@ -473,7 +473,7 @@ int main()
         auto infoOf = []()
         {
             auto r = yomk::event_loop().loop("api_loop").info();
-            auto info = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(r.data);
+            auto info = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(r.data);
             return info;
         };
         YOMK_TEST_CHECK(
@@ -505,8 +505,8 @@ int main()
         auto oob = yomk::event_loop().loop("api_loop").tag_count(1000000000000000000ULL).info();
         YOMK_TEST_CHECK(oob.status == yomk::payload::ResStatus::Succeeded, "越界数字 tagCount 返回 ResStatus::Succeeded（不崩溃）");
         YOMK_TEST_CHECK(oob.msg == "ok", "越界数字 tagCount 命中 msg 恒为 ok");
-        auto oobInfo = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(oob.data);
-        YOMK_TEST_CHECK(oobInfo, "越界数字 tagCount 解包 EventLoopInfo 成功");
+        auto oobInfo = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(oob.data);
+        YOMK_TEST_CHECK(oobInfo, "越界数字 tagCount 解包 EventLoopEntryInfo 成功");
         YOMK_TEST_CHECK(oobInfo && oobInfo->d.pending == 2, "越界数字串不影响循环状态（pending 仍为 2）");
         YOMK_TEST_CHECK(oobInfo && oobInfo->d.nextTags.size() == 2, "越界数字 tagCount 回退默认 3（队列 2 条全部列出）");
         YOMK_TEST_CHECK(oobInfo && oobInfo->d.nextTags[0] == "c1" && oobInfo->d.nextTags[1] == "c2",
@@ -514,7 +514,7 @@ int main()
 
         // tagCount 截断语义：N < 队列条数时截断队列头 N 条（冻结窗口队列 2 条）
         auto trunc = yomk::event_loop().loop("api_loop").tag_count(1).info();
-        auto truncInfo = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(trunc.data);
+        auto truncInfo = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(trunc.data);
         YOMK_TEST_CHECK(truncInfo && truncInfo->d.nextTags.size() == 1 && truncInfo->d.nextTags[0] == "c1",
               "tagCount=1 截断队列头 1 条 tag");
 
@@ -571,7 +571,7 @@ int main()
         YOMK_TEST_CHECK(yomk::event_loop().loop("no_such").destroy() == yomk::payload::ResStatus::Failed, "destroy() 不存在循环返回 ResStatus::Failed");
         YOMK_TEST_CHECK(yomk::event_loop().loop("no_such").info().status == yomk::payload::ResStatus::Failed, "info() 不存在循环返回 ResStatus::Failed");
 
-        // info() 类型化查询：载荷为 EventLoopQuery
+        // info() 类型化查询：载荷为 EventLoopLocator
         YOMK_TEST_CHECK(yomk::event_loop().loop("api_loop").tag_count(7).info().msg == "ok", "类型化重载 tagCount=7");
         YOMK_TEST_CHECK(
             yomk::event_loop().loop("api_loop 5").info().status == yomk::payload::ResStatus::Failed,
@@ -594,11 +594,11 @@ int main()
         }
         YOMK_TEST_CHECK(loopsAliveArr && loopsFound, "list() 列表包含 api_loop");
 
-        // all()：结构化 EventLoopInfoList，包含 api_loop 条目
+        // all()：结构化 EventLoopEntryInfoList，包含 api_loop 条目
         auto allResp = yomk::event_loop().all();
         YOMK_TEST_CHECK(allResp.status == yomk::payload::ResStatus::Succeeded, "all() 返回 ResStatus::Succeeded");
         YOMK_TEST_CHECK(allResp.msg == "ok", "all() 成功消息恒为 ok");
-        auto allArr = yomk::msgs::unpack<yomk::msgs::EventLoopInfoList>(allResp.data);
+        auto allArr = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfoList>(allResp.data);
         bool allFound = false;
         if (allArr)
         {
@@ -629,7 +629,7 @@ int main()
         YOMK_TEST_CHECK(yomk::event_loop().loop(longName).handle_fn(nullptr).start() == yomk::payload::ResStatus::Succeeded, "START 超长循环名返回 ResStatus::Succeeded");
         auto longInfo = yomk::event_loop().loop(longName).info();
         YOMK_TEST_CHECK(longInfo.status == yomk::payload::ResStatus::Succeeded, "info() 超长循环名返回 ResStatus::Succeeded");
-        auto longLoopInfo = yomk::msgs::unpack<yomk::msgs::EventLoopInfo>(longInfo.data);
+        auto longLoopInfo = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(longInfo.data);
         YOMK_TEST_CHECK(longLoopInfo && longLoopInfo->d.loopName == longName, "info() 完整回显超长循环名");
         YOMK_TEST_CHECK(yomk::event_loop().loop(longName).destroy() == yomk::payload::ResStatus::Succeeded, "destroy() 超长循环名返回 ResStatus::Succeeded");
 

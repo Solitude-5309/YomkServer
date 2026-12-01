@@ -97,7 +97,7 @@ int main()
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "创建 life_base 成功");
 
         g_asyncCalls.store(0);
-        yomk::ctx().key("life_base").monitor_fn([](const yomk::payload::Context&) { ++g_asyncCalls; }).async(/*async=*/true).apply();
+        yomk::ctx().key("life_base").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_asyncCalls; }).async(/*async=*/true).apply();
 
         yomk::ctx().key("life_base").value(yomk::msgs::String::shared(std::string("b1"))).set();
         yomk::ctx().key("life_base").value(yomk::msgs::String::shared(std::string("b2"))).set();
@@ -114,7 +114,7 @@ int main()
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "创建 life_drain 成功");
 
         g_asyncCalls.store(0);
-        yomk::ctx().key("life_drain").monitor_fn([](const yomk::payload::Context&) { ++g_asyncCalls; }).async(/*async=*/true).apply();
+        yomk::ctx().key("life_drain").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_asyncCalls; }).async(/*async=*/true).apply();
 
         const int N = 50;
         for (int i = 0; i < N; ++i)
@@ -156,7 +156,7 @@ int main()
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "重新注册后创建 life_rebuild 成功");
 
         g_asyncCalls.store(0);
-        yomk::ctx().key("life_rebuild").monitor_fn([](const yomk::payload::Context&) { ++g_asyncCalls; }).async(/*async=*/true).apply();
+        yomk::ctx().key("life_rebuild").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_asyncCalls; }).async(/*async=*/true).apply();
 
         yomk::ctx().key("life_rebuild").value(yomk::msgs::String::shared(std::string("r1"))).set();
         yomk::ctx().key("life_rebuild").value(yomk::msgs::String::shared(std::string("r2"))).set();
