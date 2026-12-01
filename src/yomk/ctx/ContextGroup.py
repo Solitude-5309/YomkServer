@@ -4,7 +4,7 @@ from readerwriterlock import rwlock
 
 from yomk._diag import error as diag_error
 from yomk._diag import warn as diag_warn
-from yomk.msgs.ctx import CheckStatus, Context, ContextKeyInfo
+from yomk.msgs.ctx import CheckStatus, ContextOpts, ContextEntryInfo
 from yomk.msgs.YomkMsg import _type_name_of, unpack
 
 
@@ -16,8 +16,8 @@ class Monitor:
 
 
 class ContextEntry:
-    # Context 单条目内部结构（ContextGroup 持有），
-    # 与消息包 Context 区分，仅服务内部使用
+    # ContextOpts 单条目内部结构（ContextGroup 持有），
+    # 与消息包 ContextOpts 区分，仅服务内部使用
     def __init__(self, value):
         self.value = value
         self.checker = None    # check_func 或 None（可空）
@@ -25,7 +25,7 @@ class ContextEntry:
 
 
 class ContextGroup:
-    # Context 底层实例组：完整承载单组功能（键存储、checker/monitor 门控开关、
+    # ContextOpts 底层实例组：完整承载单组功能（键存储、checker/monitor 门控开关、
     # 自持单线程异步监控池），不继承 YomkService；YomkContext 按组名路由到本实例。
     # 诊断契约：用户误用自愈路径一律 WARN 并携带具体值，同步 monitor 回调异常记
     # ERROR，unpack 失败不在此层记诊断（由服务层负责）。
@@ -118,7 +118,7 @@ class ContextGroup:
         # 绕过 checker/monitor；整体替换值对象（非原地改），先前 get/monitor
         # 持有者冻结为快照。data 携带本组真实组名（自定义组下不再误报 main）
         staged = value.clone()
-        data = Context(key, staged, self._name)
+        data = ContextOpts(key, staged, self._name)
 
         with self._contexts_mutex.gen_wlock():
             entry = self._contexts.get(key)
@@ -244,7 +244,7 @@ class ContextGroup:
             # 排序输出:map 迭代序（字典序）
             return sorted(self._contexts.keys())
 
-    # 命中时返回 (0, ContextKeyInfo)；返回：0 命中 / 1 key 为空 / 2 key 不存在
+    # 命中时返回 (0, ContextEntryInfo)；返回：0 命中 / 1 key 为空 / 2 key 不存在
     def entry_info(self, key):
         if not key:
             diag_warn("key is empty, please check String.d")
@@ -261,7 +261,7 @@ class ContextGroup:
             for monitor in entry.monitors:
                 if monitor.async_monitor:
                     async_count += 1
-            info = ContextKeyInfo(
+            info = ContextEntryInfo(
                 key,
                 _type_name_of(entry.value),
                 bool(entry.checker),
@@ -282,7 +282,7 @@ class ContextGroup:
                 for monitor in entry.monitors:
                     if monitor.async_monitor:
                         async_count += 1
-                infos.append(ContextKeyInfo(
+                infos.append(ContextEntryInfo(
                     key,
                     _type_name_of(entry.value),
                     bool(entry.checker),

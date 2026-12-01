@@ -25,11 +25,11 @@ xxx"——操作是用户视角的业务动作，随后结果行标注本次接�
        清单立即多一项；server().url().request() 试运行 /report 与 /quality_check 证明注册
        即可调用（工位函数体 arm.station 日志夹在开始行与结果行之间）。
 场景 2 show_arm_station_functions [srv_info().functions()]
-       工位职能清单：FuncInfo 结构化清单（4 参注册的 /quality_check
+       工位职能清单：FunctionEntryInfo 结构化清单（4 参注册的 /quality_check
        带 QualityCheckReq 元数据与函数说明，2 参注册的 /report 双空）；
        不存在的工位返回空清单 Succeeded，空服务名返回 Invalid。
 场景 3 show_arm_func_lookup      [srv_info().fn_url().info()]
-       函数名片单查：命中返回结构化 FuncInfo 包（msg 恒 "ok"，
+       函数名片单查：命中返回结构化 FunctionEntryInfo 包（msg 恒 "ok"，
        msg_name=期望消息类型名、description=函数说明）；4 种坏 URL 均
        返回 Failed（url 解析失败 / 目标不存在），是普通返回值不崩溃。
 场景 4 show_arm_plant_topology   [srv_info().all()]
@@ -118,7 +118,7 @@ def log_action_int(op, api, call):
 def log_string_line(api, line):
     log().tag("arm.demo").info(f"[{api}] - {line}")
 
-# 自省结果展开：单个函数 FuncInfo 的全部字段逐行展示（函数名行 + 字段行），
+# 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
 # FUNCTIONS 清单与 FUNCTION 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
 # 字段行缩进对齐，元数据为空时兜底"(未指定)"
 def log_func_info(api, info):
@@ -250,7 +250,7 @@ def show_arm_station_functions():
         2,
         "工位职能清单",
         "srv_info().functions()",
-        "查阅装配工位能干什么：srv_info().functions() 返回 FuncInfo 结构化清单"
+        "查阅装配工位能干什么：srv_info().functions() 返回 FunctionEntryInfo 结构化清单"
         "（func_name/msg_name/description）——4 参注册的 /quality_check 带"
         "元数据，2 参注册的 /report 双空，差异一目了然。")
 
@@ -278,7 +278,7 @@ def show_arm_func_lookup():
         3,
         "功能函数名片单查",
         "srv_info().fn_url().info()",
-        "按 URL 调阅单个函数的名片：命中返回结构化 FuncInfo 包（msg 恒 ok），"
+        "按 URL 调阅单个函数的名片：命中返回结构化 FunctionEntryInfo 包（msg 恒 ok），"
         "msgName 与 description 承载注册时声明的元数据；url 解析失败与目标"
         "不存在均为 Failed。")
 

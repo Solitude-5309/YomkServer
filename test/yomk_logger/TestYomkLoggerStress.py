@@ -58,7 +58,7 @@ import threading
 import time
 
 from yomk.msgs.server import ResStatus
-from yomk.msgs.log import Log
+from yomk.msgs.log import LogOpts
 from yomk.server import server as server_api
 from yomk.log import log, log_mgr
 
@@ -170,7 +170,7 @@ def measure_introspection(rounds, use_all):
         if resp.status != ResStatus.Succeeded:
             bad += 1
             continue
-        # use_all（list[LoggerInfo]）与 LOGGERS（list[str]）data 均为清单，条数口径一致
+        # use_all（list[LoggerEntryInfo]）与 LOGGERS（list[str]）data 均为清单，条数口径一致
         last_lines = len(resp.data) if resp.data else 0
         if count == 0:
             min_ms = max_ms = ms
@@ -333,7 +333,7 @@ def main():
         created_a = cp
 
         # 扫描数据点：条目 = created_a 个 tag + main（此刻 file 侧仍为 0）；
-        # ALL data 为 list[LoggerInfo]，清单条数 = 条目数
+        # ALL data 为 list[LoggerEntryInfo]，清单条数 = 条目数
         entries = created_a + 1
         stat_all, bad_all, lines_all = measure_introspection(
             introspection_rounds(entries), True)
@@ -385,7 +385,7 @@ def main():
     check(ok_b == n, f"S1B: 命中写 Succeeded 守恒 {ok_b}/{n}")
 
     # ---- Phase C：级别 OFF 短路（开关关断后仍 Succeeded，但不产生输出）----
-    check(log_mgr().console().level(Log.eInfo).disable() ==
+    check(log_mgr().console().level(LogOpts.eInfo).disable() ==
           ResStatus.Succeeded, "S1C: OFF info 返回 Succeeded")
     probe = min(100, n)
     buf = io.StringIO()
@@ -405,7 +405,7 @@ def main():
         elapsed_c = (time.perf_counter() - t0) * 1000.0
     record_baseline("S1C_console_level_off_shortcut", n, elapsed_c)
     check(ok_c == n, f"S1C: 级别 OFF 短路仍 Succeeded 守恒 {ok_c}/{n}")
-    check(log_mgr().console().level(Log.eInfo).enable() ==
+    check(log_mgr().console().level(LogOpts.eInfo).enable() ==
           ResStatus.Succeeded, "S1C: 恢复 ON info 返回 Succeeded")
 
     # ---- Phase D：proxy 短路（置于 console 末相：本测试安装后不卸载，靠恒穿透

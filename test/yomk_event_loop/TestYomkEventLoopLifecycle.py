@@ -40,7 +40,7 @@ import weakref
 
 from yomk.msgs import String
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs.event_loop import EventLoopInfo, EventLoopOpts
+from yomk.msgs.event_loop import EventLoopEntryInfo, EventLoopOpts
 from yomk.server import server as server_api
 from yomk.event_loop import event_loop
 from yomk.event_loop.EventLoop import EventLoop  # 白盒测试直用内部类，非公开面
@@ -123,7 +123,7 @@ def counting_handler(tag):
 def _info_line(loop, loop_name, tag_count=3):
     # 展示层拼行（原 EventLoop.info_line 展示逻辑；公开面收敛后框架只回
     # info_snapshot 结构化数据，拼行格式由用户侧定义）
-    info = EventLoopInfo()
+    info = EventLoopEntryInfo()
     loop.info_snapshot(info, tag_count)
     tag_list = ", ".join(tag if tag else "-" for tag in info.next_tags)
     return (loop_name + (" running:on" if info.running else " running:off") +
@@ -434,12 +434,12 @@ def section_9():
           "被拒投递未入队（pending 仍为 2）")
 
     # 越界数字 tagCount（D3 回归）：int 越界回退不再崩溃，回退默认 3；
-    # 冻结窗口（队列 2 条）一并验证截断与原值保留（结构化 EventLoopQuery 字段投递）
+    # 冻结窗口（队列 2 条）一并验证截断与原值保留（结构化 EventLoopLocator 字段投递）
     oob = event_loop().loop("api_loop").tag_count(99999999999999999999).info()
     check(oob.status == ResStatus.Succeeded, "越界数字 tagCount 返回 Succeeded（不崩溃）")
     check(oob.msg == "ok", "越界数字 tagCount 命中 msg 恒为 ok")
-    check(isinstance(oob.data, EventLoopInfo),
-          "越界数字 tagCount 数据为 EventLoopInfo 包")
+    check(isinstance(oob.data, EventLoopEntryInfo),
+          "越界数字 tagCount 数据为 EventLoopEntryInfo 包")
     check(oob.data is not None and oob.data.next_tags == ["c1", "c2"],
           "越界数字 tagCount 回退默认 3，队列 2 条全部回显且 tag 存原值")
 
@@ -471,7 +471,7 @@ def section_9():
     check(event_loop().loop("no_such").info().status ==
           ResStatus.Failed, "INFO_LOOP 不存在循环返回 Failed")
 
-    # INFO_LOOP 数字 tagCount 路径（结构化 EventLoopQuery）：大数值（合法范围）与
+    # INFO_LOOP 数字 tagCount 路径（结构化 EventLoopLocator）：大数值（合法范围）与
     # 常规采样数均以 Succeeded + msg 恒 "ok" 承载，截断语义由冻结窗口断言覆盖
     r5 = event_loop().loop("api_loop").tag_count(5).info()
     check(r5.status == ResStatus.Succeeded and r5.msg == "ok",
@@ -490,13 +490,13 @@ def section_9():
     check(loops_alive is not None and "api_loop" in loops_alive,
           "INFO_LOOPS 列表包含 api_loop")
 
-    # INFO_ALL：结构化 EventLoopInfoList，包含 api_loop 条目
+    # INFO_ALL：结构化 EventLoopEntryInfoList，包含 api_loop 条目
     all_resp = event_loop().all()
     check(all_resp.status == ResStatus.Succeeded, "INFO_ALL 返回 Succeeded")
     check(all_resp.msg == "ok", "INFO_ALL 成功消息恒为 ok")
     all_infos = all_resp.data
     check(all_infos is not None
-          and any(isinstance(i, EventLoopInfo) and i.loop_name == "api_loop"
+          and any(isinstance(i, EventLoopEntryInfo) and i.loop_name == "api_loop"
                   for i in all_infos),
           "INFO_ALL 列表包含 api_loop 条目")
 

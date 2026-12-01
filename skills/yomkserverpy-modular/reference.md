@@ -73,7 +73,7 @@ class YomkService:
         # discard=None 未显式声明时由消费槽位按 API 形态自动填充缺省
         # （checker→"check"、monitor→"none"、fn_pool/event_loop→"response"），
         # 未过槽位直调兜底 "response"；显式声明与槽位不符注册期 diag_error
-    def func_infos(self) -> dict[str, FuncInfo]
+    def func_infos(self) -> dict[str, FunctionEntryInfo]
         # 本服务函数表内省快照（读锁保护，键为函数名）
     def invoke(self, name: str, msg) -> Response
         # 本服务功能函数直调（name 须以 / 开头）；空名/不带 / 前缀 Failed
@@ -84,51 +84,51 @@ class YomkService:
 
 ### weak_func 与 discard 三形态
 
-成员函数注册到**外部子系统**（函数池 / 事件循环 / Context checker·monitor / 异步响应回调）时必须 `self.weak_func(方法)`；`install_func` 注册到**本服务**函数表已自动弱绑。**双层判活**：包装层查 `mark_deleted` 注销标志（`deleted()`），调用层查服务表命中，两层独立生效；服务删除即刻失效（删除时点框架记 WARN `"service '<名>' deleted, weak-bound callbacks discarded from now on"`）。失效时按 `discard` 声明返回契约值（三种形态均同时打错误日志）：
+成员函数注册到**外部子系统**（函数池 / 事件循环 / ContextOpts checker·monitor / 异步响应回调）时必须 `self.weak_func(方法)`；`install_func` 注册到**本服务**函数表已自动弱绑。**双层判活**：包装层查 `mark_deleted` 注销标志（`deleted()`），调用层查服务表命中，两层独立生效；服务删除即刻失效（删除时点框架记 WARN `"service '<名>' deleted, weak-bound callbacks discarded from now on"`）。失效时按 `discard` 声明返回契约值（三种形态均同时打错误日志）：
 
 | discard | 失效返回值 | 适用回调 |
 |---|---|---|
 | `"response"`（槽位缺省/直调兜底） | `Response(Failed, "service has been deleted or unregistered, callback ignored.")` | 函数池函数、事件循环处理函数、异步响应回调 |
-| `"check"` | `CheckStatus.eAccept`（放行，不拦截写入） | Context checker（槽位自动填充） |
-| `"none"` | `None` | Context monitor（槽位自动填充）、void 语义回调 |
+| `"check"` | `CheckStatus.eAccept`（放行，不拦截写入） | ContextOpts checker（槽位自动填充） |
+| `"none"` | `None` | ContextOpts monitor（槽位自动填充）、void 语义回调 |
 
 ## 数据结构
 
 ```python
-class Log:                                   # 日志代理回调收的包
+class LogOpts:                                   # 日志代理回调收的包
     level: int        # 级别：eTrace=0 / eDebug=1 / eInfo=2 / eWarn=3 / eError=4 / eFatal=5
     log: str          # 日志内容（变参拼接后的文本）
     logger: str       # 日志器名
     tag: str          # tag
 
-class Context:                               # monitor 回调收的键值快照
+class ContextOpts:                               # monitor 回调收的键值快照
     def __init__(self, key="", value=None, group="main")
 
 class ContextChecker:
-    def __init__(self, key="", check_func=None, group="main")   # check_func: (Context) -> CheckStatus
+    def __init__(self, key="", check_func=None, group="main")   # check_func: (ContextOpts) -> CheckStatus
 
 class ContextMonitor:
     def __init__(self, key="", monitor_func=None, async_monitor=False, group="main")
-        # monitor_func: (Context) -> None；async_monitor=False 同步形态；
+        # monitor_func: (ContextOpts) -> None；async_monitor=False 同步形态；
         # async 形态经 ctx().monitor_fn(fn).async_(True).apply() 设置
 
-class ContextKeyInfo:                        # /YomkContext/entry_info 单查数据；亦是 ContextGroupInfo.keys 元素
+class ContextEntryInfo:                        # /YomkContext/entry_info 单查数据；亦是 ContextGroupInfo.keys 元素
     key / type_name / checker_on / monitor_count / async_monitor_count / group
     # type_name：值类型名（值为 None 时空串）；group：键所属组名
 
-class ContextGroupKey:                       # 组寻址载体（/destroy 与 /key 请求报文）
+class ContextLocator:                       # 组寻址载体（/destroy 与 /key 请求报文）
     def __init__(self, group="main", key="")
 
 class ContextGroupInfo:                      # /YomkContext/all 元素：组 → 键元信息清单
-    group_name: str; keys: list[ContextKeyInfo]   # 键按字典序
+    group_name: str; keys: list[ContextEntryInfo]   # 键按字典序
 
-class Function:                              # 函数池条目
+class FunctionOpts:                              # 函数池条目
     def __init__(self, name, func, msg_name="", description="")  # func: (Any) -> Response
 
-class CallFunction:
+class FunctionCaller:
     def __init__(self, name, msg)
 
-class FuncInfo:                              # 功能函数元信息（函数池/服务内省单查与清单同族）
+class FunctionEntryInfo:                              # 功能函数元信息（函数池/服务内省单查与清单同族）
     func_name: str      # 路由名，带 "/" 前缀
     msg_name: str       # 期望消息类型名（install_func 三参传入值；约定传 msg.TYPE_NAME，内省值即全限定 TYPE_NAME）
     description: str    # 函数说明（使用者自定义，框架透传不解析；内置端点为五章节文本）
@@ -140,7 +140,7 @@ class EventOpts:                             # 事件循环投递包（仅用户
 class EventLoopOpts:                         # start 请求报文
     def __init__(self, event_loop_name="", default_service_func=None, msg_name="")
 
-class EventLoopInfo:                         # /YomkEventLoop/loop 单查与 /all 元素
+class EventLoopEntryInfo:                         # /YomkEventLoop/loop 单查与 /all 元素
     loop_name: str      # 循环名
     running: bool       # worker 是否运行中
     pending: int        # 积压事件数
@@ -148,18 +148,18 @@ class EventLoopInfo:                         # /YomkEventLoop/loop 单查与 /al
     msg_name: str       # 默认处理函数期望消息类型名（可空）
     next_tags: list[str]  # 队列头起最多 tag_count 条事件 tag（存原值，空串保留）
 
-class LoggerInfo:                            # /YomkLogger/logger 单查与 /all 元素
+class LoggerEntryInfo:                            # /YomkLogger/logger 单查与 /all 元素
     logger_name: str; type: str             # type："console" 或 "file"（两表允许同名，按类型精确单查）
     dir: str                                # file 类型的日志目录（console 时空串）
-    logger_state: LoggerState               # 该器门控层真值（见下）
+    logger_state: LoggerStatus               # 该器门控层真值（见下）
 
-class LoggerState:                           # 日志器状态：六级别开关 + 代理位（共七开关）
+class LoggerStatus:                           # 日志器状态：六级别开关 + 代理位（共七开关）
     trace_on / debug_on / info_on / warn_on / error_on / fatal_on: bool
     proxy_on: bool                          # 对应侧（console/file）代理是否挂载
 
-class ServerServiceInfo:                     # /YomkServerInfo/all 元素
+class ServiceInfo:                     # /YomkServerInfo/all 元素
     service_name: str                       # 带 "/" 前缀
-    funcs: list[FuncInfo]                   # 与 /function 单查同族
+    funcs: list[FunctionEntryInfo]                   # 与 /function 单查同族
 ```
 
 ## 链式域 API 速查
@@ -168,7 +168,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 
 | 链 | 终结与返回 |
 |-----|------|
-| `server().async_thread(n)` | `.init()`：初始化单例并自动启动内置服务（Logger/Context/EventLoop/FunctionPool/ServerInfo），无返回值（取单例经 `instance()`）；`n` 异步线程池大小（省略 = 0 自动检测），仅首次生效；进程内幂等 + atexit 兜底 |
+| `server().async_thread(n)` | `.init()`：初始化单例并自动启动内置服务（Logger/ContextOpts/EventLoop/FunctionPool/ServerInfo），无返回值（取单例经 `instance()`）；`n` 异步线程池大小（省略 = 0 自动检测），仅首次生效；进程内幂等 + atexit 兜底 |
 | — | `.version()` → `str` 框架版本（免初始化）；`.instance()` → `YomkServer` 单例（未初始化/shutdown 后 `None`）；`.shutdown()` → 优雅关闭（免初始化空转） |
 | `server().url(u).msg(msg)` | `.request()` → `Response`（阻塞至应答）；`.status()` → 三态 `ResStatus`；`msg` 载荷任意对象（框架不校验，省略 = `None`），强类型由端点自行 `unpack` / 守卫 |
 | `server().url(u).async_cb(cb)` | 切入异步分面继续 `.msg(msg).request()` → `None`：投递内置线程池立即返回，结果经 `cb` 送达；**`cb` 传 `None` 仅投递不取回**；`.msg()` 可放 `.async_cb()` 前后任意侧 |
@@ -176,7 +176,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `server().srv_name(n).srv_ptr(s)` | `.add()` → `int`：注册已有实例；累积非空 `srv_name` 时注册前先改名；守卫拒绝时实例仍归调用方 |
 | `server().srv_name(n)` | `.remove()` → `int`：按名注销并触发 `deinit`；-1 三因：不存在 / 名称为空 / 未初始化 |
 | `server().boot(boot)` | `.run()` → `int`：先 init 再 before → start → after；任一阶段非 0 立即中止并**原样传播**；`boot` 省略 = 仅 init 返回 0 |
-| `srv_info()` | `.services()` 服务名清单 / `.srv_name(n).functions()` 函数清单 / `.fn_url(u).info()` 单函数元信息 / `.all()` 全量拓扑（`ServerServiceInfo`），均 → `Response` |
+| `srv_info()` | `.services()` 服务名清单 / `.srv_name(n).functions()` 函数清单 / `.fn_url(u).info()` 单函数元信息 / `.all()` 全量拓扑（`ServiceInfo`），均 → `Response` |
 
 服务管理语义：
 
@@ -184,7 +184,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 - **deinit 四触发时机**：`srv_name(n).remove()`、`shutdown()`、同名被替换、进程退出 atexit 兜底。
 - **shutdown 排空序列**：拒新并排空/join 异步请求池 → 清空服务表逐个 `deinit`；排空路径**不置位注销标志、不记删除 WARN**，在途回调照常执行；幂等，假定主线程调用。**关闭后不支持二次 init**（once 标志把关，全部入口回到守卫态）；`instance()` 在 shutdown 后置空返回 `None`。
 
-拓扑内省注记：`functions()/info()/all()` 命中 `msg` 恒 `"ok"`；`functions()` 服务不存在返回**空清单**（非 Failed），`fn_url(...).info()` 未命中 `Failed`。全部内置 48 个端点的 `FuncInfo.description` 均为五章节内省文本（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，字段名按 Python 实际为无前缀 snake_case），`all()` 即可一次读全拓扑语义。
+拓扑内省注记：`functions()/info()/all()` 命中 `msg` 恒 `"ok"`；`functions()` 服务不存在返回**空清单**（非 Failed），`fn_url(...).info()` 未命中 `Failed`。全部内置 48 个端点的 `FunctionEntryInfo.description` 均为五章节内省文本（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，字段名按 Python 实际为无前缀 snake_case），`all()` 即可一次读全拓扑语义。
 
 ### log()/log_mgr() 域——发射 / 门控 / 代理 / 前缀 / 文件日志器 / 内省
 
@@ -202,13 +202,13 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 
 | 链 | 终结与说明 |
 |---|---|
-| `log_mgr().console(name="").level(lv)` | `.enable()` / `.disable()` → `ResStatus`；控制台级别门控，`.level(lv)` 缺省 `Log.eInfo`（六级之一）；`name` 省略/空 = **全局主闸**，具名 = 逐器门控（未命中 `Failed` `"console logger '<名>' not found"`，不惰性创建、不触碰主闸） |
+| `log_mgr().console(name="").level(lv)` | `.enable()` / `.disable()` → `ResStatus`；控制台级别门控，`.level(lv)` 缺省 `LogOpts.eInfo`（六级之一）；`name` 省略/空 = **全局主闸**，具名 = 逐器门控（未命中 `Failed` `"console logger '<名>' not found"`，不惰性创建、不触碰主闸） |
 | `log_mgr().file(name="").level(lv)` | `.enable()` / `.disable()`；文件侧同构（未命中 `"file logger '<名>' not found"`）；控制台与文件两套主闸**相互独立**，输出/落盘取**主闸 × 逐器两层 AND** |
-| `log_mgr().console()/file().proxy(fn)` | `.apply()`；代理回调收 `Log` 包：返回 `False` 消费该条（控制台不输出/文件不落盘）、`True` 穿透默认行为；传 `None` 卸载恢复默认；两侧代理各自独立 |
+| `log_mgr().console()/file().proxy(fn)` | `.apply()`；代理回调收 `LogOpts` 包：返回 `False` 消费该条（控制台不输出/文件不落盘）、`True` 穿透默认行为；传 `None` 卸载恢复默认；两侧代理各自独立 |
 | `log_mgr().location().show_file(b).show_line(b).show_func(b)` | `.apply()` 恒 `Succeeded`；位置前缀三开关（进程级、默认关/开/关 = 仅行号），前缀按 `[file:line:func]` 以 `:` 拼接、关断段整体省略 |
 | `log_mgr().dir(d).file(name)` | `.create()` → `ResStatus`（落盘 `d/name.log`）；`.dir()` 须先于 `.file()` 累积；空名/空目录 `Invalid`，同名重复创建 `Failed` |
 | `log_mgr().file(name)` | `.flush()` 缓冲落盘（未知名 `Failed`）；`.remove()` 删除日志器：同名 console+file **两表一并清除**（两表皆未命中 `Failed`），释放时未落盘缓冲自动落盘，**不删除磁盘 `.log` 文件** |
-| `log_mgr().console()/file()` | `.loggers()` 该类型日志器名（字典序）/ `.console(name).info()` / `.file(name).info()` 单器 `LoggerInfo` / `.console().status()` / `.file().status()` 全局主闸 `LoggerState`；`log_mgr().all()` 全部日志器（每条内嵌 `LoggerState` 门控层真值，**仅 `log_mgr()` 直调可达**），均 → `Response` |
+| `log_mgr().console()/file()` | `.loggers()` 该类型日志器名（字典序）/ `.console(name).info()` / `.file(name).info()` 单器 `LoggerEntryInfo` / `.console().status()` / `.file().status()` 全局主闸 `LoggerStatus`；`log_mgr().all()` 全部日志器（每条内嵌 `LoggerStatus` 门控层真值，**仅 `log_mgr()` 直调可达**），均 → `Response` |
 
 内省归因：`info`/`all()` 报**逐器门控层**真值（未具名门控恒全 on）；条目 on 但无输出时查 `status()` 确认对应侧**全局主闸**——两层独立、可唯一归因。空名 console 具名门控回退缺省名（诊断 `"console logger name is empty, use main"`）。未知级别数值降级 Info 输出。
 
@@ -221,20 +221,20 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `ctx().key(k).group(g)` | `.destroy()` → `ResStatus` |
 | `ctx().key(k).group(g).msg(cls)` | 切入类型化读分面，`.with_default(d).get()` → 消息实例（字段经 `.value` / `.items` 读取；`with_default` 省略回退 `None`）；`cls` **必填**且须为具体消息类（违例 → `TypeError`），`d` 须同 `TYPE_NAME` 消息或 `None`（违例 → `TypeError`）；**命中后做类型名比对**，不符记 WARN `"typed read context key '<k>' type mismatch, expect '<期望>', got '<实际>', return default value"` 并回退 `d` |
 | 同上 + `.get_copy()` | → 独立副本消息实例（读-改-写第二段：`get()` 结果的 `clone()`，命中含 default 回退；无 default 未命中返回 `None`）——改副本不写穿存储，改完经 `.value(copy).set()` 提交 |
-| `ctx().key(k).group(g).checker_fn(fn)` | `.apply()` → `ResStatus`；fn: `(Context) -> CheckStatus`；未累积任何回调直接 `apply()` 返回 `Invalid` |
+| `ctx().key(k).group(g).checker_fn(fn)` | `.apply()` → `ResStatus`；fn: `(ContextOpts) -> CheckStatus`；未累积任何回调直接 `apply()` 返回 `Invalid` |
 | `ctx().key(k).group(g).monitor_fn(fn).async_(on=True)` | `.apply()` → `ResStatus`；`.async_cb()` 可省略 = 同步 |
 | `ctx().group(g).checker()` / `.monitor()` | 组级开关分面 `GroupSwitch`：`.enable()` / `.disable()` → `ResStatus`（**建组默认关**，须显式开启；开关只关断不删回调） |
-| `ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键 `ContextKeyInfo` / `.groups()` 全部组名 / `.all()` 跨组聚合 `ContextGroupInfo`，均 → `Response` |
+| `ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键 `ContextEntryInfo` / `.groups()` 全部组名 / `.all()` 跨组聚合 `ContextGroupInfo`，均 → `Response` |
 
 语义注记：
 
 - **写路径失败契约**（裸链查 msg）：入参非法 `Invalid`——键名为空 `"context key is empty"`、set 时键空 `"set context key is empty"`、set 时 value 为空 `"set context key '<k>' failed: value is empty"`、create 时 value 为空 `"create context key '<k>' failed: value is empty"`、回调注册时键空/回调空 `"set checker/monitor key is empty"` / `"set checker key '<k>' failed: checkFunc is empty"` / `"set monitor key '<k>' failed: monitor function is empty"`、组名为空 `"group name is empty"`；业务未命中/冲突 `Failed`——键不存在 `"context key '<k>' does not exist"`、键已存在 `"context key '<k>' already exists"`、类型不匹配 `"context type not match: key '<k>', msg is not <期望 TYPE_NAME>, got '<实际>'"`、被门控拦截 `"set context key '<k>' rejected by checker"`。
 - **键级回调前提**：`checker_fn`/`monitor_fn` 只能注册到**已存在**的键（先 `create()` 再注册，未命中 `"context key '<k>' does not exist"`）。
 - **Checker 生效条件**：组开关 ON **且**该键已注册 checker 才参与门控；门控在**写锁内**执行，回调内重入 set 会死锁。
-- **Monitor 执行语义**：`async_cb(True)` 经该组单线程池按 set 提交序**保序**送达并排空；同步形态在写锁外即时执行（并发 set 不保证跨线程序）。回调收本次 set 的 `Context` 键值快照，**不保证快照实时性**（读最新值请再 `get()`）；原地修改快照与并发读竞争，禁止。
+- **Monitor 执行语义**：`async_cb(True)` 经该组单线程池按 set 提交序**保序**送达并排空；同步形态在写锁外即时执行（并发 set 不保证跨线程序）。回调收本次 set 的 `ContextOpts` 键值快照，**不保证快照实时性**（读最新值请再 `get()`）；原地修改快照与并发读竞争，禁止。
 - **组约定**：`.group()` 省略 = 缺省 `"main"`；非 main 组首次寻址惰性自动创建（组名唯一、同名复用、**不支持销毁组**、组表只增不减）；异步监控池每组自持（单线程）。
 - **值语义**：`create`/`set` 锁外 `clone()` 入表——调用方提交后改写自己句柄不影响存储、不绕过 checker/monitor；checker/monitor 收到的 `ctx.value` 即入库快照（checker 与 monitor 同一对象，与调用方句柄物理隔离）；`get()` 返回存储对象本体（零拷贝），set 后旧快照冻结（无撕裂读）。**只读契约**：python 无 const，get 出口按只读约定使用（原地修改即违约），合法修改路径是 `get_copy()` 三段式。
-- 内省：`info()` 命中 `msg` 恒 `"ok"`、`data` 为 `ContextKeyInfo`（含所属 `group`）；空 key 返回 `Invalid`、不存在 key 返回 `Failed`。
+- 内省：`info()` 命中 `msg` 恒 `"ok"`、`data` 为 `ContextEntryInfo`（含所属 `group`）；空 key 返回 `Invalid`、不存在 key 返回 `Failed`。
 
 ### event_loop() 域——启停 / 投递 / 内省
 
@@ -244,7 +244,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `event_loop().loop(name)` | `.stop()` → `ResStatus`（停线程、**保留队列事件**）；`.destroy()` → `ResStatus`（停线程 + 清空队列 + 以 Failed 终结被丢弃事件的 on_done，移出循环表，不可续跑） |
 | `event_loop().msg(msg).loop(name).handle_fn(fn).tag(t)` | `.post()` → `ResStatus`（**仅入队结果，非执行结果**；执行结果经 `.on_done(cb)` 回调恰一次，未注册则丢弃）；`.post_wait()` → `Response`（阻塞至执行完成，**返回值即处理函数的执行结果**，语义同 `request()`；与 `.on_done()` 互斥）；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由处理函数自行 `unpack` / 守卫；`handle_fn`/`tag` 可省略 |
 | `event_loop().msg(m).loop(n).handle_fn(f).tag(t).on_done(cb)` | 仅 `post()` 生效：执行完毕回调恰一次，参数即处理函数返回的 `Response`（异常/丢弃事件同样经其以 `Failed` 终结）；worker 线程执行、不得阻塞、异常框架捕获、捕获对象须弱绑定；与 `post_wait()` 互斥（同设时不发请求返回 `Invalid`） |
-| `event_loop().loop(name).tag_count(n)` / — | `.info()` 单循环 `EventLoopInfo`（含队列头 n 条 tag 采样，n 省略 = 3）/ `.loops()` 循环名清单 / `.all()` 全量，均 → `Response` |
+| `event_loop().loop(name).tag_count(n)` / — | `.info()` 单循环 `EventLoopEntryInfo`（含队列头 n 条 tag 采样，n 省略 = 3）/ `.loops()` 循环名清单 / `.all()` 全量，均 → `Response` |
 
 语义注记：
 
@@ -261,7 +261,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `fn_pool().fn_name(name).fn(f).msg_name(m).description(d)` | `.install()` → `ResStatus`；`msg_name`/`description` 内省元数据可省略；**同名重复 install 即运行时热替换**（`Succeeded`，诊断 WARN 与 `Response.msg` 同串 `"function '<名>' already exists, hot-swap to current function"`） |
 | `fn_pool().fn_name(name)` | `.uninstall()` → `ResStatus`（名字不存在 `Failed`） |
 | `fn_pool().fn_name(name).msg(msg)` | `.call()` → `Response`（**阻塞至函数执行完成**；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由被调函数自行 `unpack` / 守卫；名字不存在 `Failed`） |
-| `fn_pool().fn_name(name)` / — | `.info()` 单函数 `FuncInfo` / `.fn_names()` 函数名清单 / `.all()` 全量 `FuncInfo`，均 → `Response` |
+| `fn_pool().fn_name(name)` / — | `.info()` 单函数 `FunctionEntryInfo` / `.fn_names()` 函数名清单 / `.all()` 全量 `FunctionEntryInfo`，均 → `Response` |
 
 语义注记：
 
@@ -284,17 +284,17 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 |---|---|---|
 | 任意链式终结 / 请求，服务器未初始化 | `Invalid` | `"YomkServer is not initialized"` |
 | weak_func 失效丢弃（discard="response"） | `Failed` | `"service has been deleted or unregistered, callback ignored."` |
-| Context create/destroy/entry_info，键名为空 | `Invalid` | `"context key is empty"` |
-| Context create，value 为空 | `Invalid` | `"create context key '<k>' failed: value is empty"` |
-| Context create，键已存在 | `Failed` | `"context key '<k>' already exists"` |
-| Context set，键名为空 | `Invalid` | `"set context key is empty"` |
-| Context set，value 为空 | `Invalid` | `"set context key '<k>' failed: value is empty"` |
-| Context set / destroy / 键级回调注册，键不存在 | `Failed` | `"context key '<k>' does not exist"` |
-| Context set，值类型与现值不一致 | `Failed` | `"context type not match: key '<k>', msg is not <期望 TYPE_NAME>, got '<实际>'"` |
-| Context set，被 checker 拦截 | `Failed` | `"set context key '<k>' rejected by checker"` |
-| Context 回调注册，键名为空 / 回调为空 | `Invalid` | `"set checker key is empty"` / `"set checker key '<k>' failed: checkFunc is empty"`（monitor 侧同构 `"set monitor key ..."`） |
-| Context 组名为空 | `Invalid` | `"group name is empty"` |
-| Context get 未命中回退（键名为空 / 键不存在） | `Invalid` / `Failed` | `"context key is empty, return default value"` / `"context key '<k>' does not exist, return default value"` |
+| ContextOpts create/destroy/entry_info，键名为空 | `Invalid` | `"context key is empty"` |
+| ContextOpts create，value 为空 | `Invalid` | `"create context key '<k>' failed: value is empty"` |
+| ContextOpts create，键已存在 | `Failed` | `"context key '<k>' already exists"` |
+| ContextOpts set，键名为空 | `Invalid` | `"set context key is empty"` |
+| ContextOpts set，value 为空 | `Invalid` | `"set context key '<k>' failed: value is empty"` |
+| ContextOpts set / destroy / 键级回调注册，键不存在 | `Failed` | `"context key '<k>' does not exist"` |
+| ContextOpts set，值类型与现值不一致 | `Failed` | `"context type not match: key '<k>', msg is not <期望 TYPE_NAME>, got '<实际>'"` |
+| ContextOpts set，被 checker 拦截 | `Failed` | `"set context key '<k>' rejected by checker"` |
+| ContextOpts 回调注册，键名为空 / 回调为空 | `Invalid` | `"set checker key is empty"` / `"set checker key '<k>' failed: checkFunc is empty"`（monitor 侧同构 `"set monitor key ..."`） |
+| ContextOpts 组名为空 | `Invalid` | `"group name is empty"` |
+| ContextOpts get 未命中回退（键名为空 / 键不存在） | `Invalid` / `Failed` | `"context key is empty, return default value"` / `"context key '<k>' does not exist, return default value"` |
 | EventLoop 投递/销毁/查询，循环不存在 | `Failed` | `"event loop '<名>' does not exist"` |
 | EventLoop 已停止时投递 | `Failed` | `"event loop '<名>' not running, post rejected"` |
 | EventLoop 已停止时同步投递 | `Failed` | `"event loop '<名>' not running, post wait rejected"` |

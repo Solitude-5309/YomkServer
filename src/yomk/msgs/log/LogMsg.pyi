@@ -2,14 +2,14 @@ from typing import Callable, Optional
 from yomk.msgs.YomkMsg import YomkMsg
 
 
-class LogFile(YomkMsg):
+class LogFileOpts(YomkMsg):
     logger: str
     dir: str
 
     def __init__(self, logger: str = "", dir: str = "") -> None: ...
 
 
-class Log(YomkMsg):
+class LogOpts(YomkMsg):
     eTrace: int
     eDebug: int
     eInfo: int
@@ -27,25 +27,25 @@ class Log(YomkMsg):
 
 
 class ConsoleLogProxy(YomkMsg):
-    console_log_proxy_func: Optional[Callable[[Log], bool]]
+    console_log_proxy_func: Optional[Callable[[LogOpts], bool]]
 
-    def __init__(self, console_log_proxy_func: Optional[Callable[[Log], bool]] = None) -> None: ...
+    def __init__(self, console_log_proxy_func: Optional[Callable[[LogOpts], bool]] = None) -> None: ...
 
 
 class FileLogProxy(YomkMsg):
-    file_log_proxy_func: Optional[Callable[[Log], bool]]
+    file_log_proxy_func: Optional[Callable[[LogOpts], bool]]
 
-    def __init__(self, file_log_proxy_func: Optional[Callable[[Log], bool]] = None) -> None: ...
+    def __init__(self, file_log_proxy_func: Optional[Callable[[LogOpts], bool]] = None) -> None: ...
 
 
-class LoggerQuery(YomkMsg):
+class LoggerLocator(YomkMsg):
     logger_name: str
     type: str
 
     def __init__(self, logger_name: str = "", type: str = "") -> None: ...
 
 
-class LoggerState(YomkMsg):
+class LoggerStatus(YomkMsg):
     trace_on: bool
     debug_on: bool
     info_on: bool
@@ -60,18 +60,18 @@ class LoggerState(YomkMsg):
                  proxy_on: bool = False) -> None: ...
 
 
-class LoggerInfo(YomkMsg):
+class LoggerEntryInfo(YomkMsg):
     logger_name: str
     type: str
     dir: str
-    logger_state: LoggerState
+    logger_state: LoggerStatus
 
     def __init__(self, logger_name: str = "", type: str = "",
                  dir: str = "",
-                 logger_state: Optional[LoggerState] = None) -> None: ...
+                 logger_state: Optional[LoggerStatus] = None) -> None: ...
 
 
-class LoggerInfoList(YomkMsg):
-    items: list[LoggerInfo]
+class LoggerEntryInfoList(YomkMsg):
+    items: list[LoggerEntryInfo]
 
-    def __init__(self, items: list[LoggerInfo] | None = None) -> None: ...
+    def __init__(self, items: list[LoggerEntryInfo] | None = None) -> None: ...

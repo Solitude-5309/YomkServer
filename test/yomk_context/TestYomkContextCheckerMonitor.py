@@ -36,7 +36,7 @@ import sys
 import time
 
 from yomk.msgs.server import ResStatus
-from yomk.msgs.ctx import CheckStatus, Context, ContextChecker, ContextMonitor
+from yomk.msgs.ctx import CheckStatus, ContextOpts, ContextChecker, ContextMonitor
 from yomk.msgs.std_msg import String
 from yomk.server import server
 from yomk.ctx import ctx
@@ -143,7 +143,7 @@ def main():
     # reject-checker 覆盖
     ctx().key("ck_key").checker_fn(lambda c: (g_checker_calls.append(1), CheckStatus.eReject)[1]).apply()
     g_checker_calls.clear()
-    resp = raw_ctx("set", Context("ck_key", String("rejected"), "main"))
+    resp = raw_ctx("set", ContextOpts("ck_key", String("rejected"), "main"))
     check(resp.status == ResStatus.Failed, "reject-checker 下 set 返回 Failed")
     check(resp.msg == "set context key 'ck_key' rejected by checker",
           "reject-checker 消息一致")
@@ -404,7 +404,7 @@ def main():
     for i in range(n):
         ctx().key("mon_drain").value(String(f"d{i}")).set()
 
-    # 立即 shutdown，触发 Context deinit 排空 monitor 池
+    # 立即 shutdown，触发 ContextOpts deinit 排空 monitor 池
     server().shutdown()
 
     # shutdown 返回后排空已完成，计数应等于投递次数

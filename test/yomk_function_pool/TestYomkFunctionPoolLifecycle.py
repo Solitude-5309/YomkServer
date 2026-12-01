@@ -6,8 +6,8 @@ TestYomkFunctionPoolLifecycle.py —— FunctionPool 模块生命周期与 CRUD 
 2. 注册边界：空函数名 / None func 均 Invalid；重复注册为热替换语义（CALL 走新实现，msg 含 hot-swap）
 3. 注销边界：空名 Invalid / 未注册名 Failed
 4. 调用边界：空名 Invalid / 未注册 Failed / msg=None 原样透传给函数（探针计数）
-5. 内省：info_names 存活列表包含注册名（注意空表陷阱：须在有存活条目时调用）/ info_name 命中返回结构化 FuncInfo 包
-   （msg 恒 ok）与未注册 Failed、空名 Invalid / info_all 结构化 FuncInfoList 相对计数与字段断言
+5. 内省：info_names 存活列表包含注册名（注意空表陷阱：须在有存活条目时调用）/ info_name 命中返回结构化 FunctionEntryInfo 包
+   （msg 恒 ok）与未注册 Failed、空名 Invalid / info_all 结构化 FunctionEntryInfoList 相对计数与字段断言
 6. 无类型/声明类型/类型+说明三种安装形态分发映射：无类型（字段空）vs 声明类型（msg_name 字段）vs
    附函数说明（description 字段）；无声明形态同名覆盖清除类型与说明
 7. 异常契约：CALL 链（request→invoke→callFunction→用户函数）无 try/catch，
@@ -17,11 +17,11 @@ TestYomkFunctionPoolLifecycle.py —— FunctionPool 模块生命周期与 CRUD 
    "msg is not X, got '<TYPE_NAME>'"（install/call/uninstall/entry_info 四端点）
 
 语言形态说明：
-- Function 三形态：Function(name, func) 无类型 / Function(name, func, String.TYPE_NAME)
-  声明类型 / Function(name, func, String.TYPE_NAME, "说明") 附函数说明（经
+- FunctionOpts 三形态：FunctionOpts(name, func) 无类型 / FunctionOpts(name, func, String.TYPE_NAME)
+  声明类型 / FunctionOpts(name, func, String.TYPE_NAME, "说明") 附函数说明（经
   fn_pool().install() 的 msg_name 与 description 形参承载，一律传 TYPE_NAME）
-- 内省清单端点 info_names data 为 list[str]；info_name 与 info_all 命中均为 FuncInfo
-  结构化（info_all 为 FuncInfo 列表，总数由列表长度承载）
+- 内省清单端点 info_names data 为 list[str]；info_name 与 info_all 命中均为 FunctionEntryInfo
+  结构化（info_all 为 FunctionEntryInfo 列表，总数由列表长度承载）
 - 池总数不可得时以 None 作哨兵值承载
 - 探针计数用 list.append（GIL 原子）
 - 全部经门面 API 测试，同时覆盖 invoke 路由链
@@ -33,7 +33,7 @@ import sys
 
 from yomk.msgs import String, unpack
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs.fn_pool import FuncInfo, Function
+from yomk.msgs.fn_pool import FunctionEntryInfo, FunctionOpts
 from yomk.server import server as server_api
 from yomk.fn_pool import fn_pool
 
@@ -122,7 +122,7 @@ check(r.msg == "v1", "CALL 走 v1 实现")
 # C-5 已采纳：热替换即覆盖既有注册，诊断级别 WARN（默认门控下可见）
 buf = io.StringIO()
 with contextlib.redirect_stdout(buf):
-    r = raw_fn("install", Function("fp_upd", v2_func, "", ""))
+    r = raw_fn("install", FunctionOpts("fp_upd", v2_func, "", ""))
 check(r.status == ResStatus.Succeeded, "重复 REGISTER 返回 Succeeded（热替换语义）")
 check("hot-swap" in r.msg, "重复 REGISTER 消息说明热替换语义（对齐 C++ 0032fc7 文案）")
 check("function 'fp_upd' already exists, hot-swap to current function" in buf.getvalue(),
@@ -163,11 +163,11 @@ check(r.status == ResStatus.Succeeded, "INFO_NAMES 返回 Succeeded")
 check(isinstance(r.data, list) and "fp_plain" in r.data,
       "INFO_NAMES 列表包含 fp_plain")
 
-# info_name：结构化返回（FuncInfo 包恒挂）与未注册/空名
+# info_name：结构化返回（FunctionEntryInfo 包恒挂）与未注册/空名
 r = fn_pool().fn_name("fp_plain").info()
 check(r.status == ResStatus.Succeeded, "INFO_NAME 已注册名返回 Succeeded")
 check(r.msg == "ok", "INFO_NAME 命中 msg 恒为 ok")
-check(isinstance(r.data, FuncInfo), "INFO_NAME 数据为 FuncInfo 包")
+check(isinstance(r.data, FunctionEntryInfo), "INFO_NAME 数据为 FunctionEntryInfo 包")
 check(r.data is not None and r.data.func_name == "fp_plain",
       "INFO_NAME 字段 func_name 一致")
 check(r.data is not None and r.data.msg_name == "" and r.data.description == "",
@@ -177,16 +177,16 @@ check(r.status == ResStatus.Failed, "INFO_NAME 未注册名返回 Failed（与 u
 r = fn_pool().fn_name("").info()
 check(r.status == ResStatus.Invalid, "INFO_NAME 空函数名返回 Invalid")
 
-# info_all：结构化 FuncInfoList 相对计数（新注册一个 → 长度 +1）与字段断言
+# info_all：结构化 FunctionEntryInfoList 相对计数（新注册一个 → 长度 +1）与字段断言
 before = pool_count()
-check(before is not None, "INFO_ALL FuncInfoList 可解包")
+check(before is not None, "INFO_ALL FunctionEntryInfoList 可解包")
 r = fn_pool().fn_name("fp_count_probe").fn(alive_func).install()
 check(r == ResStatus.Succeeded, "REGISTER 计数探针函数")
 after = pool_count()
 check(after == before + 1, "INFO_ALL 计数随注册 +1（共享池相对计数）")
 r = fn_pool().all()
 check(r.msg == "ok", "INFO_ALL 成功消息恒为 ok")
-all_found = any(isinstance(i, FuncInfo) and i.func_name == "fp_plain"
+all_found = any(isinstance(i, FunctionEntryInfo) and i.func_name == "fp_plain"
                 and i.msg_name == "" and i.description == "" for i in r.data)
 check(all_found, "INFO_ALL 列表包含 fp_plain（msg_name/description 均空）")
 r = fn_pool().fn_name("fp_count_probe").uninstall()
@@ -196,7 +196,7 @@ check(r == ResStatus.Succeeded, "清理 fp_count_probe")
 r = fn_pool().fn_name("fp_two").fn(alive_func).install()
 check(r == ResStatus.Succeeded, "安装无类型声明的函数返回 Succeeded")
 r = fn_pool().fn_name("fp_two").info()
-check(r.msg == "ok" and isinstance(r.data, FuncInfo)
+check(r.msg == "ok" and isinstance(r.data, FunctionEntryInfo)
       and r.data.func_name == "fp_two" and r.data.msg_name == ""
       and r.data.description == "",
       "无声明安装 INFO_NAME 结构化字段（纯名无类型无说明）")
@@ -289,19 +289,19 @@ check(r == ResStatus.Succeeded, "Section 9 注销 fp_echo")
 
 r = raw_fn("install", String("not_a_Function"))
 check(r.status == ResStatus.Failed
-      and r.msg == "msg is not yomk.msgs.fn_pool.Function, got 'yomk.msgs.String'",
+      and r.msg == "msg is not yomk.msgs.fn_pool.FunctionOpts, got 'yomk.msgs.String'",
       "REGISTER 错类型消息包返回 Failed + got 侧为全限定 TYPE_NAME")
 r = raw_fn("call", String("not_a_CallFunction"))
 check(r.status == ResStatus.Failed
-      and r.msg == "msg is not yomk.msgs.fn_pool.CallFunction, got 'yomk.msgs.String'",
+      and r.msg == "msg is not yomk.msgs.fn_pool.FunctionCaller, got 'yomk.msgs.String'",
       "CALL 错类型消息包返回 Failed + got 侧为全限定 TYPE_NAME")
-r = raw_fn("uninstall", Function("fp_x", alive_func))
+r = raw_fn("uninstall", FunctionOpts("fp_x", alive_func))
 check(r.status == ResStatus.Failed
-      and r.msg == "msg is not yomk.msgs.String, got 'yomk.msgs.fn_pool.Function'",
+      and r.msg == "msg is not yomk.msgs.String, got 'yomk.msgs.fn_pool.FunctionOpts'",
       "UNREGISTER 错类型消息包返回 Failed + got 侧为全限定 TYPE_NAME")
-r = raw_fn("entry_info", Function("fp_x", alive_func))
+r = raw_fn("entry_info", FunctionOpts("fp_x", alive_func))
 check(r.status == ResStatus.Failed
-      and r.msg == "msg is not yomk.msgs.String, got 'yomk.msgs.fn_pool.Function'",
+      and r.msg == "msg is not yomk.msgs.String, got 'yomk.msgs.fn_pool.FunctionOpts'",
       "INFO_NAME 错类型消息包返回 Failed + got 侧为全限定 TYPE_NAME")
 
 # ============ 收尾清理（不污染后续测试的共享池）============

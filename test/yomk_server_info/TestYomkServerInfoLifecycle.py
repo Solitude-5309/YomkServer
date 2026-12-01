@@ -6,17 +6,17 @@ S0. server destroyed 分支（白盒直连）：测试自持 YomkServerInfo 实�
     server 释放后 4 端点 invoke 逐一返回 Failed + "server has been destroyed"
     （弱引用判活失败分支，invoke 为 YomkService public 方法可直连）
 S1. /services：Succeeded + "ok" + 服务名列表含 4 内置服务；FmtSrv 注册后出现、删除后消失、重注册后出现
-S2. /functions：FuncInfo 结构化清单（func_name/msg_name/description 三字段，四参
+S2. /functions：FunctionEntryInfo 结构化清单（func_name/msg_name/description 三字段，四参
     安装 msg_name 承载类型、两参为空）；空 srvName Invalid；不存在服务 Succeeded 空表；
     内置 /YomkContext 与 /YomkServerInfo 自身清单
-S3. /function：命中返回结构化 FuncInfo 包（msg 恒 "ok"，func_name/msg_name/description）；
+S3. /function：命中返回结构化 FunctionEntryInfo 包（msg 恒 "ok"，func_name/msg_name/description）；
     四参函数 description 承载说明、无说明函数 description 为空（包恒挂）；
     URL 解析边界（空串/无 / 开头/无第二个 /）；服务不存在/函数不存在契约消息；null msg
-S4. /all：ServerServiceInfo 层级列表（按 service_name 查条目；funcs 字典序
+S4. /all：ServiceInfo 层级列表（按 service_name 查条目；funcs 字典序
     /echo 在 /ping 前，字段断言替代缩进行精确串）
 S5. 轻量并发快照一致性：3 churn 线程 add/del × 3 内省线程轮询 4 端点（服务表读写竞争），
     恒 Succeeded、/services 恒含存活服务、churn 后无残留
-S6. 内置服务删除/重注册自举契约（对齐 Context Lifecycle S4/S5 模式）：删除后 4 端点不可路由、
+S6. 内置服务删除/重注册自举契约（对齐 ContextOpts Lifecycle S4/S5 模式）：删除后 4 端点不可路由、
     服务表快照反映删除；new_service 无参重注册（构造函数固定名生效）后自举恢复
 S7. 超长名内省边界（65536 字符服务名，对齐 FPC1-S8）：/services 行完整、/functions 字段完整、
     /function 长名下 URL 二段解析、/all 超长条目完整无截断
@@ -29,7 +29,7 @@ S7. 超长名内省边界（65536 字符服务名，对齐 FPC1-S8）：/service
   （CPython 引用计数遇环不归零）
 - 服务表快照经 server().instance().service_names()
 - 内省数据解包后 Response.data 直接是 python 对象
-  （/services 为 list[str]，/functions 为 FuncInfo 结构化列表，/all 为 ServerServiceInfo 层级列表）
+  （/services 为 list[str]，/functions 为 FunctionEntryInfo 结构化列表，/all 为 ServiceInfo 层级列表）
 - install_func 第三参承载函数消息类型元数据，第四参承载函数说明（三内置装配已补齐）
 - 探针计数用 list.append（GIL 原子）
 - S0 类级直连（import YomkServer 白盒），放在 init 单例之前以独立实例隔离单例交互；
@@ -44,8 +44,8 @@ import threading
 
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.std_msg import String
-from yomk.msgs.fn_pool import FuncInfo
-from yomk.msgs.srv_info import ServerServiceInfo
+from yomk.msgs.fn_pool import FunctionEntryInfo
+from yomk.msgs.srv_info import ServiceInfo
 from yomk.server import YomkServer, YomkService, server
 from yomk.srv_info import srv_info
 from yomk.srv_info.YomkServerInfo import YomkServerInfo  # 白盒测试直用内部类，非公开面
@@ -72,13 +72,13 @@ def unpack_string_array(resp):
     return list(resp.data)
 
 def unpack_func_info_list(resp):
-    # /functions 的 data 为 FuncInfo 结构化列表（三字段与 /function 单查同族）
+    # /functions 的 data 为 FunctionEntryInfo 结构化列表（三字段与 /function 单查同族）
     if resp.status != ResStatus.Succeeded or resp.data is None:
         return []
     return list(resp.data)
 
 def find_func(funcs, func_name):
-    # 在 FuncInfoList 清单内按函数名查找（func_name 带 / 前缀 url 段）
+    # 在 FunctionEntryInfoList 清单内按函数名查找（func_name 带 / 前缀 url 段）
     if not funcs:
         return None
     for func in funcs:
@@ -87,7 +87,7 @@ def find_func(funcs, func_name):
     return None
 
 def find_service_info(all_list, srv_name):
-    # 在 /all 结构化层级列表中按服务名查找条目（ServerServiceInfo 消费 helper）
+    # 在 /all 结构化层级列表中按服务名查找条目（ServiceInfo 消费 helper）
     if not all_list:
         return None
     for srv in all_list:
@@ -227,8 +227,8 @@ def main():
     ctx_funcs = unpack_func_info_list(ctx)
     check(ctx.status == ResStatus.Succeeded and
           find_func(ctx_funcs, "/create") is not None and
-          find_func(ctx_funcs, "/create").msg_name == "yomk.msgs.ctx.Context",
-          "内置 /YomkContext 含 \"/create\" 且 msg_name == Context.TYPE_NAME（全限定）")
+          find_func(ctx_funcs, "/create").msg_name == "yomk.msgs.ctx.ContextOpts",
+          "内置 /YomkContext 含 \"/create\" 且 msg_name == ContextOpts.TYPE_NAME（全限定）")
     check(find_func(ctx_funcs, "/keys") is not None and
           find_func(ctx_funcs, "/keys").msg_name == "yomk.msgs.String",
           "内置 /YomkContext \"/keys\" 闭环 3 补声明 String.TYPE_NAME")
@@ -247,8 +247,8 @@ def main():
     hit_typed = srv_info().fn_url("/FmtSrv/echo").info()
     check(hit_typed.status == ResStatus.Succeeded and hit_typed.msg == "ok",
           "命中四参函数：Succeeded 且 msg 恒为 ok")
-    check(isinstance(hit_typed.data, FuncInfo),
-          "命中四参函数：数据为 FuncInfo 包")
+    check(isinstance(hit_typed.data, FunctionEntryInfo),
+          "命中四参函数：数据为 FunctionEntryInfo 包")
     check(hit_typed.data is not None and hit_typed.data.func_name == "/echo"
           and hit_typed.data.msg_name == "yomk.msgs.String",
           "命中四参函数字段 func_name/msg_name 一致")
@@ -297,8 +297,8 @@ def main():
 
     all_list = resp.data
     check(isinstance(all_list, list) and len(all_list) > 0 and
-          all(isinstance(srv, ServerServiceInfo) for srv in all_list),
-          "/all 输出非空且为 ServerServiceInfo 层级列表")
+          all(isinstance(srv, ServiceInfo) for srv in all_list),
+          "/all 输出非空且为 ServiceInfo 层级列表")
 
     # FmtSrv 段：按 service_name 查条目，段内字典序 /echo 在 /ping 前
     fmt = find_service_info(all_list, "/FmtSrv")

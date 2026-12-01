@@ -1,4 +1,4 @@
-from yomk.msgs.srv_info.SrvInfoMsg import ServerServiceInfo as ServerServiceInfo
-from yomk.msgs.srv_info.SrvInfoMsg import ServerServiceInfoList as ServerServiceInfoList
+from yomk.msgs.srv_info.SrvInfoMsg import ServiceInfo as ServiceInfo
+from yomk.msgs.srv_info.SrvInfoMsg import ServiceInfoList as ServiceInfoList
 
 __all__: list[str]

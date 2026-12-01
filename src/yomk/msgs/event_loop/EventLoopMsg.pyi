@@ -32,14 +32,14 @@ class EventLoopOpts(YomkMsg):
     ) -> None: ...
 
 
-class EventLoopQuery(YomkMsg):
+class EventLoopLocator(YomkMsg):
     loop_name: str
     tag_count: int
 
     def __init__(self, loop_name: str = "", tag_count: int = 3) -> None: ...
 
 
-class EventLoopInfo(YomkMsg):
+class EventLoopEntryInfo(YomkMsg):
     loop_name: str
     running: bool
     pending: int
@@ -53,7 +53,7 @@ class EventLoopInfo(YomkMsg):
                  next_tags: Optional[List[str]] = None) -> None: ...
 
 
-class EventLoopInfoList(YomkMsg):
-    items: List[EventLoopInfo]
+class EventLoopEntryInfoList(YomkMsg):
+    items: List[EventLoopEntryInfo]
 
-    def __init__(self, items: Optional[List[EventLoopInfo]] = None) -> None: ...
+    def __init__(self, items: Optional[List[EventLoopEntryInfo]] = None) -> None: ...

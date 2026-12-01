@@ -1,3 +1,3 @@
-from .SrvInfoMsg import ServerServiceInfo, ServerServiceInfoList
+from .SrvInfoMsg import ServiceInfo, ServiceInfoList
 
-__all__ = ["ServerServiceInfo", "ServerServiceInfoList"]
+__all__ = ["ServiceInfo", "ServiceInfoList"]

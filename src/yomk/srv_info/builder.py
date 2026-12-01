@@ -3,9 +3,9 @@
 服务器信息域链式 Builder：服务、函数与聚合内省。
 """
 
-from yomk.msgs.fn_pool import FuncInfoList
+from yomk.msgs.fn_pool import FunctionEntryInfoList
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs.srv_info import ServerServiceInfoList
+from yomk.msgs.srv_info import ServiceInfoList
 from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.YomkMsg import unpack
 from yomk.server import _facade
@@ -64,7 +64,7 @@ class SrvInfoBuilder:
         """
         res = _facade.api_request(SRV_FUNCTIONS, String(self._srv_name))
         if res.status == ResStatus.Succeeded:
-            r = unpack(res.data, FuncInfoList)
+            r = unpack(res.data, FunctionEntryInfoList)
             if not r:
                 return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items
@@ -84,7 +84,7 @@ class SrvInfoBuilder:
         """
         res = _facade.api_request(SRV_ALL, None)
         if res.status == ResStatus.Succeeded:
-            r = unpack(res.data, ServerServiceInfoList)
+            r = unpack(res.data, ServiceInfoList)
             if not r:
                 return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items

@@ -106,7 +106,7 @@ def log_action(op, api, call):
 def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
-# 自省结果展开：单循环 EventLoopInfo 的全部字段逐行展示（循环名行 + 字段行），
+# 自省结果展开：单循环 EventLoopEntryInfo 的全部字段逐行展示（循环名行 + 字段行），
 # /YomkEventLoop/entry_info 与 /YomkEventLoop/all 共用；紧随其结果行输出，循环名行以 "-" 起头、字段行缩进对齐
 def log_entry_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.loop_name}")

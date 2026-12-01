@@ -30,7 +30,7 @@ FP_REGISTER_DESC = """
 向函数池注册可调用函数：name 全池唯一，同名注册即热替换。
 
 # Inputs
-Function 包：name 函数名；func 处理函数；msg_name 期望消息类型名（仅元数据，可空）；description 函数说明（仅元数据，可空）。
+FunctionOpts 包：name 函数名；func 处理函数；msg_name 期望消息类型名（仅元数据，可空）；description 函数说明（仅元数据，可空）。
 
 # Outputs
 data 无负载；首次注册 msg "install function success"，同名热替换 msg "function '<名>' already exists, hot-swap to current function"（status 仍为 Succeeded）。
@@ -39,7 +39,7 @@ data 无负载；首次注册 msg "install function success"，同名热替换 m
 同步执行，写函数表；注册后即可经 /call 或统一请求通道调用；热替换时 WARN 留痕。
 
 # Notes
-热替换为整条覆盖——用缺省 msg_name/description 重装同名函数会清掉既有元数据；Invalid=name/func 为空；msg 非 Function → Failed。
+热替换为整条覆盖——用缺省 msg_name/description 重装同名函数会清掉既有元数据；Invalid=name/func 为空；msg 非 FunctionOpts → Failed。
 """
 FP_UNREGISTER_DESC = """
 # Overview
@@ -62,7 +62,7 @@ FP_CALL_DESC = """
 调用函数池中已注册的函数，透传其携带的负载包。
 
 # Inputs
-CallFunction 包：name 函数名；msg 传给目标函数的消息包（可空，是否接受由目标函数决定）。
+FunctionCaller 包：name 函数名；msg 传给目标函数的消息包（可空，是否接受由目标函数决定）。
 
 # Outputs
 目标函数的返回值原样回传（不做任何加工；框架约定目标函数返回 Response）。
@@ -97,7 +97,7 @@ FP_ENTRY_INFO_DESC = """
 String 包，value 为函数名。
 
 # Outputs
-data 为 FuncInfo 包（func_name/msg_name/description），msg "ok"。
+data 为 FunctionEntryInfo 包（func_name/msg_name/description），msg "ok"。
 
 # Behavior
 同步快照读取，命中即构造结构化包；幂等。
@@ -113,7 +113,7 @@ FP_ALL_DESC = """
 无（不带请求包）。
 
 # Outputs
-data 为 FuncInfoList 包（总数由列表长度承载，字典序），msg "ok"。
+data 为 FunctionEntryInfoList 包（总数由列表长度承载，字典序），msg "ok"。
 
 # Behavior
 同步执行，锁内构造结构化快照；幂等。

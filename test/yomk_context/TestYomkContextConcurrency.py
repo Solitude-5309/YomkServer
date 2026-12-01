@@ -8,11 +8,11 @@ TestYomkContextConcurrency.py —— YomkContext 多线程并发功能测试与 
 4. 并发 set_checker × keyInfo 同键（修复验证：写 checker 与读 checker/monitors 的读写竞争）
 5. 并发 set 触发 checker（checker 在写锁内串行调用）
 6. 并发 set 触发 sync + async monitor（同步计数确定、异步单线程池计数确定）
-7. 同步 monitor 重入安全（monitor 在锁外执行，内层 Context API 不死锁）
-8. N7 压力：8 线程混合 Context 操作无崩溃/无挂起（总操作数读 YOMK_TEST_STRESS_SCALE）
+7. 同步 monitor 重入安全（monitor 在锁外执行，内层 ContextOpts API 不死锁）
+8. N7 压力：8 线程混合 ContextOpts 操作无崩溃/无挂起（总操作数读 YOMK_TEST_STRESS_SCALE）
 
 语言机制说明（非功能缺口）：
-- "重入 checker（checker 内调用 Context API）自死锁"为设计约束
+- "重入 checker（checker 内调用 ContextOpts API）自死锁"为设计约束
   （checker 回调在写锁内执行），同样不构造该用例
 - 并发计数用 CPython list.append 原子操作承载（GIL 下安全），
   读取用 len()
@@ -60,7 +60,7 @@ def wait_for(pred, timeout_s, desc):
 g_sync_mon = []        # 同步 monitor 调用计数
 g_async_mon = []       # 异步 monitor 调用计数
 g_checker_calls = []   # checker 调用计数
-g_reentrant_ok = []    # monitor 内重入 Context API 成功计数
+g_reentrant_ok = []    # monitor 内重入 ContextOpts API 成功计数
 g_illegal = []         # 非法响应计数
 
 def reset_globals():
@@ -312,7 +312,7 @@ def main():
     check(cra == ResStatus.Succeeded and crb == ResStatus.Succeeded,
           "7.1 创建 conc_a/conc_b 成功")
 
-    # conc_a 的同步 monitor 内重入 Context API（读 conc_b）：set 已在锁外执行
+    # conc_a 的同步 monitor 内重入 ContextOpts API（读 conc_b）：set 已在锁外执行
     # monitor，不应死锁
     def reentrant_monitor(ctx_obj):
         r = ctx().key("conc_b").info()

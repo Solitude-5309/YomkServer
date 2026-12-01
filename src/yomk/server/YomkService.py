@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 from readerwriterlock import rwlock
 
 from yomk.msgs.ctx import CheckStatus
-from yomk.msgs.fn_pool import FuncInfo
+from yomk.msgs.fn_pool import FunctionEntryInfo
 from yomk.msgs.server import ResStatus, Response
 from yomk._diag import error as diag_error
 from yomk._diag import warn as diag_warn
@@ -34,7 +34,7 @@ class YomkService:
         # 弱引用持有 server：服务存活不阻碍 server 销毁，销毁后经判活返回契约错误
         self._server_ref = weakref.ref(server) if server is not None else None
         self.functions: dict[str, Callable[[Any], Response]] = {}
-        self.function_infos: dict[str, FuncInfo] = {}
+        self.function_infos: dict[str, FunctionEntryInfo] = {}
         self.registered: bool = False
         # 注销标志：del_service/同名替换置位；shutdown 排空路径不置位，排空期回调照常执行
         self._deleted: bool = False
@@ -162,7 +162,7 @@ class YomkService:
                     f"function '{name}' already exists, replace with current function")
             self.functions[name] = self.weak_func(function)
             if msg_name or description:
-                self.function_infos[name] = FuncInfo(
+                self.function_infos[name] = FunctionEntryInfo(
                     name, msg_name, description)
             else:
                 # 不传元数据时清除残留，保持内省与注册一致
@@ -173,10 +173,10 @@ class YomkService:
 
         返回按名称排序的函数元信息快照。
         """
-        infos: dict[str, FuncInfo] = {}
+        infos: dict[str, FunctionEntryInfo] = {}
         with self.rwlock_functions.gen_rlock():
             for func_name in sorted(self.functions):
-                info = FuncInfo(func_name)
+                info = FunctionEntryInfo(func_name)
                 stored = self.function_infos.get(func_name)
                 if stored:
                     info.msg_name = stored.msg_name

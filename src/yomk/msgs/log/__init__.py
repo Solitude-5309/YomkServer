@@ -1,21 +1,12 @@
 from .LogMsg import (
     ConsoleLogProxy,
     FileLogProxy,
-    Log,
-    LogFile,
-    LoggerInfo,
-    LoggerInfoList,
-    LoggerQuery,
-    LoggerState,
+    LogFileOpts,
+    LogOpts,
+    LoggerEntryInfo,
+    LoggerEntryInfoList,
+    LoggerLocator,
+    LoggerStatus,
 )
 
-__all__ = [
-    "ConsoleLogProxy",
-    "FileLogProxy",
-    "Log",
-    "LogFile",
-    "LoggerInfo",
-    "LoggerInfoList",
-    "LoggerQuery",
-    "LoggerState",
-]
+__all__ = ["ConsoleLogProxy", "FileLogProxy", "LogFileOpts", "LogOpts", "LoggerEntryInfo", "LoggerEntryInfoList", "LoggerLocator", "LoggerStatus"]

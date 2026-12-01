@@ -4,7 +4,7 @@ import threading
 from yomk._diag import error as diag_error
 from yomk._diag import warn as diag_warn
 from yomk.log._logSourceLoc import _yomk_log_local_time_formatted
-from yomk.msgs.log import Log
+from yomk.msgs.log import LogOpts
 
 
 class FileLogger:
@@ -44,17 +44,17 @@ class FileLogger:
 
     def set_level_on(self, log_level, on):
         # 按器级别门控：关断的级别在 log() 入口直接丢弃；unknown 级别按 Info 门控
-        if log_level == Log.eTrace:
+        if log_level == LogOpts.eTrace:
             self._show_trace_log = on
-        elif log_level == Log.eDebug:
+        elif log_level == LogOpts.eDebug:
             self._show_debug_log = on
-        elif log_level == Log.eInfo:
+        elif log_level == LogOpts.eInfo:
             self._show_info_log = on
-        elif log_level == Log.eWarn:
+        elif log_level == LogOpts.eWarn:
             self._show_warn_log = on
-        elif log_level == Log.eError:
+        elif log_level == LogOpts.eError:
             self._show_error_log = on
-        elif log_level == Log.eFatal:
+        elif log_level == LogOpts.eFatal:
             self._show_fatal_log = on
         else:
             # unknown 级别按 Info 门控（与 log() 降级语义一致）
@@ -62,17 +62,17 @@ class FileLogger:
 
     def is_level_on(self, log_level):
         # 反查级别门控状态；unknown 级别返回 Info 门控值
-        if log_level == Log.eTrace:
+        if log_level == LogOpts.eTrace:
             return self._show_trace_log
-        elif log_level == Log.eDebug:
+        elif log_level == LogOpts.eDebug:
             return self._show_debug_log
-        elif log_level == Log.eInfo:
+        elif log_level == LogOpts.eInfo:
             return self._show_info_log
-        elif log_level == Log.eWarn:
+        elif log_level == LogOpts.eWarn:
             return self._show_warn_log
-        elif log_level == Log.eError:
+        elif log_level == LogOpts.eError:
             return self._show_error_log
-        elif log_level == Log.eFatal:
+        elif log_level == LogOpts.eFatal:
             return self._show_fatal_log
         else:
             return self._show_info_log
@@ -98,22 +98,22 @@ class FileLogger:
 
     def log(self, log_level, tag, log_msg):
         # 门控在缓冲锁外判定：关断级别不入缓冲；unknown 级别按 Info 处理
-        if log_level == Log.eTrace:
+        if log_level == LogOpts.eTrace:
             if not self._show_trace_log:
                 return
-        elif log_level == Log.eDebug:
+        elif log_level == LogOpts.eDebug:
             if not self._show_debug_log:
                 return
-        elif log_level == Log.eInfo:
+        elif log_level == LogOpts.eInfo:
             if not self._show_info_log:
                 return
-        elif log_level == Log.eWarn:
+        elif log_level == LogOpts.eWarn:
             if not self._show_warn_log:
                 return
-        elif log_level == Log.eError:
+        elif log_level == LogOpts.eError:
             if not self._show_error_log:
                 return
-        elif log_level == Log.eFatal:
+        elif log_level == LogOpts.eFatal:
             if not self._show_fatal_log:
                 return
         else:
@@ -126,17 +126,17 @@ class FileLogger:
         tag_prefix = ("[" + tag + "] ") if tag else ""
 
         with self._log_buffer_mutex:
-            if log_level == Log.eTrace:
+            if log_level == LogOpts.eTrace:
                 self._append_line(time_str, tag_prefix, log_msg, " [TRACE] ")
-            elif log_level == Log.eDebug:
+            elif log_level == LogOpts.eDebug:
                 self._append_line(time_str, tag_prefix, log_msg, " [DEBUG] ")
-            elif log_level == Log.eInfo:
+            elif log_level == LogOpts.eInfo:
                 self._append_line(time_str, tag_prefix, log_msg, " [INFO ] ")
-            elif log_level == Log.eWarn:
+            elif log_level == LogOpts.eWarn:
                 self._append_line(time_str, tag_prefix, log_msg, " [WARN ] ")
-            elif log_level == Log.eError:
+            elif log_level == LogOpts.eError:
                 self._append_line(time_str, tag_prefix, log_msg, " [ERROR] ")
-            elif log_level == Log.eFatal:
+            elif log_level == LogOpts.eFatal:
                 self._append_line(time_str, tag_prefix, log_msg, " [FATAL] ")
             else:
                 diag_warn("unknown log level " + str(log_level) +

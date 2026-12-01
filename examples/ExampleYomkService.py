@@ -145,7 +145,7 @@ def log_action_int(op, api, call):
 def log_string_line(api, line):
     log().tag("arm.demo").info(f"[{api}] - {line}")
 
-# 自省结果展开：单个函数 FuncInfo 的全部字段逐行展示（函数名行 + 字段行），
+# 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
 # FUNCTIONS 清单与 FUNCTION 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
 # 字段行缩进对齐，元数据为空时兜底"(未指定)"
 def log_func_info(api, info):
@@ -276,7 +276,7 @@ def show_arm_introspect():
         5,
         "自省读取工位职能",
         "srv_info().functions() / srv_info().fn_url().info()",
-        "运维面板读取运动工位职能：srv_info().functions() 拉取函数清单（FuncInfo "
+        "运维面板读取运动工位职能：srv_info().functions() 拉取函数清单（FunctionEntryInfo "
         "结构化），srv_info().fn_url().info() 按 URL 调阅单张函数名片——4 参注册的 /move "
         "带元数据与说明，2 参注册的 /echo 双空（内省细节详见 "
         "ExampleYomkServerInfo）。")

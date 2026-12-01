@@ -6,8 +6,8 @@
 from yomk.msgs.YomkMsg import YomkMsg
 
 
-class FuncInfo(YomkMsg):
-    """Function introspection entry.
+class FunctionEntryInfo(YomkMsg):
+    """FunctionOpts introspection entry.
 
     函数内省条目：函数名、期望消息类型与说明。
     """
@@ -18,8 +18,8 @@ class FuncInfo(YomkMsg):
         self.description = description
 
 
-class Function(YomkMsg):
-    """Function registration payload.
+class FunctionOpts(YomkMsg):
+    """FunctionOpts registration payload.
 
     函数注册载荷：名、回调、期望消息类型与说明。
     """
@@ -31,8 +31,8 @@ class Function(YomkMsg):
         self.description = description
 
 
-class CallFunction(YomkMsg):
-    """Function call payload.
+class FunctionCaller(YomkMsg):
+    """FunctionOpts call payload.
 
     函数调用载荷：函数名与入参。
     """
@@ -43,10 +43,10 @@ class CallFunction(YomkMsg):
         self.msg = msg
 
 
-class FuncInfoList(YomkMsg):
-    """List payload of FuncInfo.
+class FunctionEntryInfoList(YomkMsg):
+    """List payload of FunctionEntryInfo.
 
-    FuncInfo 清单载荷。
+    FunctionEntryInfo 清单载荷。
     """
 
     def __init__(self, items=None):

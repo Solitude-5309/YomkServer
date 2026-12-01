@@ -2,7 +2,7 @@ from readerwriterlock import rwlock
 
 from yomk._diag import warn as diag_warn
 from yomk.event_loop.EventLoop import EventLoop
-from yomk.msgs.event_loop import EventOpts, EventLoopInfo, EventLoopInfoList, EventLoopOpts, EventLoopQuery
+from yomk.msgs.event_loop import EventOpts, EventLoopEntryInfo, EventLoopEntryInfoList, EventLoopOpts, EventLoopLocator
 from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.YomkMsg import unpack
@@ -40,7 +40,7 @@ class YomkEventLoop(YomkService):
                           LOOP_DESTROY_DESC)
         # 调试内省接口，端点挂在本服务 funcMap
         self.install_func("/loops", self.loops, "", LOOP_LOOPS_DESC)
-        self.install_func("/entry_info", self.entry_info, EventLoopQuery.TYPE_NAME,
+        self.install_func("/entry_info", self.entry_info, EventLoopLocator.TYPE_NAME,
                           LOOP_ENTRY_INFO_DESC)
         self.install_func("/all", self.list_all, "", LOOP_ALL_DESC)
         return 0
@@ -132,15 +132,15 @@ class YomkEventLoop(YomkService):
 
     def loops(self, msg):
         # 内省：列出全部事件循环名（sorted 字典序，
-        # 同 FunctionPool names / Context keys 内省先例）
+        # 同 FunctionPool names / ContextOpts keys 内省先例）
         with self._event_loop_mutex.gen_rlock():
             loop_names = sorted(self._event_loop.keys())
         return Response(ResStatus.Succeeded, "ok", StringArray(loop_names))
 
     def entry_info(self, msg):
-        # 内省：单个事件循环元信息，收结构化 EventLoopQuery：unpack 失败返回
+        # 内省：单个事件循环元信息，收结构化 EventLoopLocator：unpack 失败返回
         # Failed；名称按字面量精确匹配、不做任何切分；采样数越界回退默认 3（不抛不崩）
-        r = unpack(msg, EventLoopQuery)
+        r = unpack(msg, EventLoopLocator)
         if not r:
             return Response(ResStatus.Failed, r.error)
         loop_name = r.msg.loop_name
@@ -156,7 +156,7 @@ class YomkEventLoop(YomkService):
             return self._not_found(loop_name)
 
         # 命中：结构化快照，明确字段承载全部返回数据（msg 恒 "ok"，数据走 data）
-        info = EventLoopInfo(loop_name)
+        info = EventLoopEntryInfo(loop_name)
         event_loop.info_snapshot(info, tag_count)
         return Response(ResStatus.Succeeded, "ok", info)
 
@@ -168,10 +168,10 @@ class YomkEventLoop(YomkService):
             pairs = sorted(self._event_loop.items(), key=lambda kv: kv[0])
         infos = []
         for name, loop in pairs:
-            info = EventLoopInfo(name)
+            info = EventLoopEntryInfo(name)
             loop.info_snapshot(info, 3)
             infos.append(info)
-        return Response(ResStatus.Succeeded, "ok", EventLoopInfoList(infos))
+        return Response(ResStatus.Succeeded, "ok", EventLoopEntryInfoList(infos))
 
     def deinit(self):
         # 收尾残留 loop：写锁内快照并清表，锁外逐个 destroy

@@ -38,7 +38,7 @@ ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景�
        期间文件 DEBUG 照常落盘，文件具名关断期间 INFO 静默吞条（主闸仍 on，
        缺席归因逐器门控层）——文件开关与控制台开关两套相互独立。
 场景 5 show_arm_logger_dashboard [/YomkLogger/loggers / logger / all / console·file_global_state]
-       运维面板：console/file 清单（字典序）、单查结构化 LoggerInfo（含未
+       运维面板：console/file 清单（字典序）、单查结构化 LoggerEntryInfo（含未
        注册 Failed）、全量导出——条目各自报逐器门控层真值与对应侧代理态，
        console·file 两个 global_state 端点分别单查两套主闸态，两层一起看全。
 场景 6 show_arm_log_cleanup  [/YomkLogger/remove_file_logger + 惰性重建]
@@ -59,7 +59,7 @@ from pathlib import Path
 import sys
 
 from yomk.msgs.server import ResStatus
-from yomk.msgs.log import Log
+from yomk.msgs.log import LogOpts
 from yomk.server import server
 from yomk.log import log, log_mgr
 
@@ -107,7 +107,7 @@ def log_action(op, api, call):
 def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
-# 自省结果展开：单个日志器 LoggerInfo 的字段逐行展示（名称行 + type/状态行），
+# 自省结果展开：单个日志器 LoggerEntryInfo 的字段逐行展示（名称行 + type/状态行），
 # /YomkLogger/entry_info 与 /YomkLogger/all 共用；console 条目状态段单行承载五开关
 def log_entry_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.logger_name}")
@@ -123,7 +123,7 @@ def log_entry_info(api, info):
         f" error={'on' if state.error_on else 'off'}"
         f" proxy={'on' if state.proxy_on else 'off'}")
 
-# 全局主闸状态行：/YomkLogger/console_global_state 的 LoggerState 五开关单行展示（两层归因用）
+# 全局主闸状态行：/YomkLogger/console_global_state 的 LoggerStatus 五开关单行展示（两层归因用）
 def log_global_state(api, state):
     log().tag("arm.demo").info(f"[{api}] 主闸: debug={'on' if state.debug_on else 'off'}"
         f" info={'on' if state.info_on else 'off'}"
@@ -151,17 +151,17 @@ def log_file_content(path):
 # 返回 True 放行继续框架默认打印。回调在调用方线程同步执行，内部只走文件日志
 # （文件路径不经过代理，无递归），不可再打控制台日志。
 # ---------------------------------------------------------------------------
-def blackbox_proxy(msg: Log) -> bool:
+def blackbox_proxy(msg: LogOpts) -> bool:
     # WARN/ERROR 关键事件：预拼一行（原文 + tag）转写黑匣子，控制台不再输出
-    if msg.level == Log.eWarn or msg.level == Log.eError:
+    if msg.level == LogOpts.eWarn or msg.level == LogOpts.eError:
         text = f"{msg.log} (tag: {msg.tag})"
-        if msg.level == Log.eWarn:
+        if msg.level == LogOpts.eWarn:
             log().to_file("blackbox").warn(text)
         else:
             log().to_file("blackbox").error(text)
         return False
     # DEBUG 噪声：直接消费丢弃
-    if msg.level == Log.eDebug:
+    if msg.level == LogOpts.eDebug:
         return False
     # 其余（INFO）：放行，继续框架默认输出
     return True
@@ -172,7 +172,7 @@ def blackbox_proxy(msg: Log) -> bool:
 # ---------------------------------------------------------------------------
 def file_debug_proxy(log_msg) -> bool:
     # 仅拦 DEBUG：DEBUG 被拦不落盘，INFO/WARN/ERROR 穿透正常写缓冲
-    return log_msg.level != Log.eDebug
+    return log_msg.level != LogOpts.eDebug
 
 # ---------------------------------------------------------------------------
 # 6 个场景小示例：每个函数独立小闭环，可单独阅读；main 按产线班次顺序编排。
@@ -223,18 +223,18 @@ def show_arm_silent_mode():
 
     # 先关 DEBUG 详单（最常用的降噪手段）
     log_action("关闭 DEBUG 详单（产线静默）", "console().level(Debug).disable()",
-               lambda: log_mgr().console().level(Log.eDebug).disable())
+               lambda: log_mgr().console().level(LogOpts.eDebug).disable())
     log_verify("随后的 DEBUG 调用（静默段）仍返回 Succeeded 但不再输出：级别开关只抑制输出、不影响调用成功")
 
     log().tag("arm.demo").warn("继续降噪：INFO/WARN/ERROR 也将逐级关闭，空窗期间操作照常执行")
     log().tag("arm.demo").error("最后一条可见日志：ERROR 关闭后全静默，恢复后汇报空窗详情")
 
     log_action("关闭 INFO 流程通报", "console().level(Info).disable()",
-               lambda: log_mgr().console().level(Log.eInfo).disable())
+               lambda: log_mgr().console().level(LogOpts.eInfo).disable())
     log_action("关闭 WARN 隐患预警", "console().level(Warn).disable()",
-               lambda: log_mgr().console().level(Log.eWarn).disable())
+               lambda: log_mgr().console().level(LogOpts.eWarn).disable())
     log_action("关闭 ERROR 故障告警", "console().level(Error).disable()",
-               lambda: log_mgr().console().level(Log.eError).disable())
+               lambda: log_mgr().console().level(LogOpts.eError).disable())
 
     # 全静默段：以下 4 条调用成功返回 Succeeded，控制台一行都不出现
     log().info("你看不到我：INFO 已关闭")
@@ -243,13 +243,13 @@ def show_arm_silent_mode():
     log().debug("你看不到我：DEBUG 已关闭")
 
     # 恢复：ERROR/INFO 先裸调恢复（INFO 回归后叙事锚点可见），随后逐级恢复
-    log_mgr().console().level(Log.eError).enable()
-    log_mgr().console().level(Log.eInfo).enable()
+    log_mgr().console().level(LogOpts.eError).enable()
+    log_mgr().console().level(LogOpts.eInfo).enable()
     log().tag("arm.demo").info("静默解除：空窗期间已按序执行 OFF_INFO/WARN/ERROR 与 4 条演示调用，全部返回 Succeeded——恢复 WARN/DEBUG 后复查")
     log_action("恢复 WARN 隐患预警", "console().level(Warn).enable()",
-               lambda: log_mgr().console().level(Log.eWarn).enable())
+               lambda: log_mgr().console().level(LogOpts.eWarn).enable())
     log_action("恢复 DEBUG 详单", "console().level(Debug).enable()",
-               lambda: log_mgr().console().level(Log.eDebug).enable())
+               lambda: log_mgr().console().level(LogOpts.eDebug).enable())
 
     log_action_start("复查 main 开关状态")
     resp = log_mgr().console("main").info()
@@ -261,7 +261,7 @@ def show_arm_silent_mode():
 
     # 逐器静默：具名开关仅门控单个日志器，全局主闸不受影响（两层归因现场演示）
     log_action("逐器静默：仅关闭 arm.joint 的 INFO（具名关断）", "console(arm.joint).level(Info).disable()",
-               lambda: log_mgr().console("arm.joint").level(Log.eInfo).disable())
+               lambda: log_mgr().console("arm.joint").level(LogOpts.eInfo).disable())
     log_action("关节模块上报工位动态（INFO，arm.joint 已被具名关断）", "log().tag(arm.joint).info()",
                lambda: log().tag("arm.joint").info("工位 A 首件下线（本条仅 arm.joint 静默，你看不到）"))
     log().tag("arm.demo").info("arm.joint 已逐器静默：arm.demo 叙事与 main 输出不受影响（对照锚点）")
@@ -278,7 +278,7 @@ def show_arm_silent_mode():
         log_entry_info("/YomkLogger/entry_info arm.joint", resp.data)
     log_verify("主闸 info=on 而条目 info=off——两层状态各自真实呈现：输出被关是逐器层所致，具名 enable_console_log_by_level 即恢复")
     log_action("逐器恢复：仅重开 arm.joint 的 INFO（具名恢复）", "console(arm.joint).level(Info).enable()",
-               lambda: log_mgr().console("arm.joint").level(Log.eInfo).enable())
+               lambda: log_mgr().console("arm.joint").level(LogOpts.eInfo).enable())
     log_action("关节模块恢复上报（INFO，输出回归）", "log().tag(arm.joint).info()",
                lambda: log().tag("arm.joint").info("arm.joint INFO 已恢复，报文重新可见"))
 
@@ -384,15 +384,15 @@ def show_arm_shift_log(log_dir):
 
     # 交叉验证：控制台 DEBUG 全关期间，文件 DEBUG 照常落盘
     log_action("关闭 DEBUG 详单（交叉验证）", "console().level(Debug).disable()",
-               lambda: log_mgr().console().level(Log.eDebug).disable())
+               lambda: log_mgr().console().level(LogOpts.eDebug).disable())
     log_action("开关关闭期间存档详单（DEBUG）", "log().to_file(shiftlog).debug()",
                lambda: log().to_file("shiftlog").debug("交叉验证：控制台 DEBUG 已关，此行仍应落盘"))
     log_action("恢复 DEBUG 详单", "console().level(Debug).enable()",
-               lambda: log_mgr().console().level(Log.eDebug).enable())
+               lambda: log_mgr().console().level(LogOpts.eDebug).enable())
 
     # 存档静默：文件具名关断期间条目静默吞条（msg 仍 success），缺席归因逐器门控层
     log_action("具名关断 shiftlog 的 INFO", "file(shiftlog).level(Info).disable()",
-               lambda: log_mgr().file("shiftlog").level(Log.eInfo).disable())
+               lambda: log_mgr().file("shiftlog").level(LogOpts.eInfo).disable())
     log_action("静默期间存档（INFO）", "log().to_file(shiftlog).info()",
                lambda: log().to_file("shiftlog").info("静默期间此行不应落盘"))
     log_action_start("复查文件侧全局主闸状态")
@@ -402,7 +402,7 @@ def show_arm_shift_log(log_dir):
         log_global_state("/YomkLogger/file_global_state", resp.data)
     log_verify("文件主闸仍全 on：INFO 缺席归因逐器门控层，两层状态各自真实呈现")
     log_action("具名恢复 shiftlog 的 INFO", "file(shiftlog).level(Info).enable()",
-               lambda: log_mgr().file("shiftlog").level(Log.eInfo).enable())
+               lambda: log_mgr().file("shiftlog").level(LogOpts.eInfo).enable())
 
     log_action("显式刷盘班次存档", "file(shiftlog).flush()",
                lambda: log_mgr().file("shiftlog").flush())
@@ -419,7 +419,7 @@ def show_arm_logger_dashboard():
         "日志系统运维面板",
         "/YomkLogger/loggers / logger / all / console·file_global_state",
         "班中巡检日志系统：loggers 端点按类型拉取日志器名清单（字典序）；LOGGER 按类型"
-        "单查结构化 LoggerInfo（两表允许同名，须精确指定）；all 端点全量导出——"
+        "单查结构化 LoggerEntryInfo（两表允许同名，须精确指定）；all 端点全量导出——"
         "框架只回结构化数据，展示格式由用户定义。")
 
     log_action_start("巡检控制台日志器清单")

@@ -66,7 +66,7 @@ def log_scene(n, title, apis, explain):
 
 # API 结果行：打印 Response 三要素中的 status/msg。
 # CALL 的返回值即被调函数的返回值——结果数据若为 str 则随行展示（如负载合计值）；
-# 其余内省数据（list/FuncInfo/FuncInfoList）形态各异，类型不匹配时静默不展示。
+# 其余内省数据（list/FunctionEntryInfo/FunctionEntryInfoList）形态各异，类型不匹配时静默不展示。
 # status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg/data），只打 status 行；
@@ -101,7 +101,7 @@ def log_action(op, api, call):
 def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
-# 自省结果展开：单个函数 FuncInfo 的全部字段逐行展示（函数名行 + 字段行），
+# 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
 # name 与 all 端点共用；紧随其结果行输出，函数名行以 "-" 起头、字段行缩进对齐
 def log_entry_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.func_name}")

@@ -6,7 +6,7 @@
 from yomk.msgs.YomkMsg import YomkMsg
 
 
-class ServerServiceInfo(YomkMsg):
+class ServiceInfo(YomkMsg):
     """One service with its function introspection entries.
 
     单个服务及其函数内省条目。
@@ -18,10 +18,10 @@ class ServerServiceInfo(YomkMsg):
         self.funcs = funcs if funcs is not None else []
 
 
-class ServerServiceInfoList(YomkMsg):
-    """List payload of ServerServiceInfo.
+class ServiceInfoList(YomkMsg):
+    """List payload of ServiceInfo.
 
-    ServerServiceInfo 清单载荷。
+    ServiceInfo 清单载荷。
     """
 
     def __init__(self, items=None):

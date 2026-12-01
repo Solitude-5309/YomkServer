@@ -35,7 +35,7 @@ class EventLoopOpts(YomkMsg):
         self.msg_name = msg_name
 
 
-class EventLoopQuery(YomkMsg):
+class EventLoopLocator(YomkMsg):
     """Single loop query payload: name plus head-tag sample count.
 
     单循环查询载荷：循环名与队头 tag 采样数。
@@ -46,7 +46,7 @@ class EventLoopQuery(YomkMsg):
         self.tag_count = tag_count   # 队头采样条数，缺省 3
 
 
-class EventLoopInfo(YomkMsg):
+class EventLoopEntryInfo(YomkMsg):
     """Loop introspection entry: running state, backlog, default handler and head tags.
 
     循环内省条目：运行态、积压数、默认函数与队头 tag。
@@ -62,10 +62,10 @@ class EventLoopInfo(YomkMsg):
         self.next_tags = next_tags if next_tags is not None else []  # 空串保留原值
 
 
-class EventLoopInfoList(YomkMsg):
-    """List payload of EventLoopInfo.
+class EventLoopEntryInfoList(YomkMsg):
+    """List payload of EventLoopEntryInfo.
 
-    EventLoopInfo 清单载荷。
+    EventLoopEntryInfo 清单载荷。
     """
 
     def __init__(self, items=None):

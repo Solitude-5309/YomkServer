@@ -1,3 +1,3 @@
-from .FnPoolMsg import CallFunction, FuncInfo, FuncInfoList, Function
+from .FnPoolMsg import FunctionCaller, FunctionEntryInfo, FunctionEntryInfoList, FunctionOpts
 
-__all__ = ["CallFunction", "FuncInfo", "FuncInfoList", "Function"]
+__all__ = ["FunctionCaller", "FunctionEntryInfo", "FunctionEntryInfoList", "FunctionOpts"]

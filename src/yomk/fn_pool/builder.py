@@ -3,7 +3,7 @@
 函数池域链式 Builder：注册、调用与内省。
 """
 
-from yomk.msgs.fn_pool import CallFunction, FuncInfoList, Function
+from yomk.msgs.fn_pool import FunctionCaller, FunctionEntryInfoList, FunctionOpts
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.YomkMsg import unpack
@@ -64,7 +64,7 @@ class FnPoolBuilder:
         """
         return _facade.chain_status(_facade.api_request(
             FP_REGISTER,
-            Function(self._name, self._fn, self._msg_name, self._description)))
+            FunctionOpts(self._name, self._fn, self._msg_name, self._description)))
 
     def uninstall(self):
         """Unregister a function by name; returns a tri-state status.
@@ -79,7 +79,7 @@ class FnPoolBuilder:
 
         阻塞调用已注册函数，返回携带函数返回值的 Response；函数不存在返回 Failed。
         """
-        return _facade.api_request(FP_CALL, CallFunction(self._name, self._msg))
+        return _facade.api_request(FP_CALL, FunctionCaller(self._name, self._msg))
 
     def fn_names(self):
         """Return all registered function names as a plain list.
@@ -108,7 +108,7 @@ class FnPoolBuilder:
         """
         res = _facade.api_request(FP_ALL, None)
         if res.status == ResStatus.Succeeded:
-            r = unpack(res.data, FuncInfoList)
+            r = unpack(res.data, FunctionEntryInfoList)
             if not r:
                 return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items

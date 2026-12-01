@@ -3,7 +3,7 @@
 事件循环域链式 Builder：生命周期、投递与内省。
 """
 
-from yomk.msgs.event_loop import EventLoopInfoList, EventLoopOpts, EventLoopQuery, EventOpts
+from yomk.msgs.event_loop import EventLoopEntryInfoList, EventLoopOpts, EventLoopLocator, EventOpts
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.YomkMsg import unpack
@@ -153,7 +153,7 @@ class EventLoopBuilder:
         返回指定循环的内省元信息；循环不存在返回 Failed。
         """
         return _facade.api_request(
-            LOOP_ENTRY_INFO, EventLoopQuery(self._name, self._tag_count))
+            LOOP_ENTRY_INFO, EventLoopLocator(self._name, self._tag_count))
 
     def all(self):
         """Return introspection metadata of all loops as a plain list.
@@ -162,7 +162,7 @@ class EventLoopBuilder:
         """
         res = _facade.api_request(LOOP_ALL, None)
         if res.status == ResStatus.Succeeded:
-            r = unpack(res.data, EventLoopInfoList)
+            r = unpack(res.data, EventLoopEntryInfoList)
             if not r:
                 return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items

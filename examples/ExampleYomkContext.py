@@ -61,7 +61,7 @@ import time
 
 from yomk.msgs import Bool, Float, FloatArray, Int, String, unpack
 from yomk.msgs.server import ResStatus
-from yomk.msgs.ctx import CheckStatus, Context
+from yomk.msgs.ctx import CheckStatus, ContextOpts
 from yomk.server import server
 from yomk.ctx import ctx
 from yomk.log import log
@@ -126,7 +126,7 @@ def log_get(key, value_text, is_default):
 def log_verify(text):
     log().tag("arm.demo").info("[验证] " + text)
 
-# 自省结果展开：单键 ContextKeyInfo 的全部字段逐行展示（键名行 + 5 个字段行），
+# 自省结果展开：单键 ContextEntryInfo 的全部字段逐行展示（键名行 + 5 个字段行），
 # /YomkContext/entry_info 与 /YomkContext/all 共用；紧随其结果行输出，键名行以 "-" 起头、字段行缩进对齐
 def log_key_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.key}")
@@ -154,7 +154,7 @@ def ensure_key(op, key, value):
 # ---------------------------------------------------------------------------
 
 # 速度倍率安全门控：倍率是安全关键参数，超过 1.0（100%）有撞机风险，一律拒绝
-def checker_speed_ratio(ctx: Context) -> CheckStatus:
+def checker_speed_ratio(ctx: ContextOpts) -> CheckStatus:
     # 上下文值一律消息包：按期望类型解包，判真取 msg、判假即类型不符
     r = unpack(ctx.value, Float)
     if not r:
@@ -167,21 +167,21 @@ def checker_speed_ratio(ctx: Context) -> CheckStatus:
     return CheckStatus.eAccept
 
 # 安全 PLC 的上电告警：伺服电源指令属安全相关事件，收到快照即告警记录
-def monitor_servo_power_alarm(ctx: Context) -> None:
+def monitor_servo_power_alarm(ctx: ContextOpts) -> None:
     r = unpack(ctx.value, Bool)
     state = "ON" if r and r.msg.value else "OFF"
     log().tag("arm.watch").warn(f"[告警] 伺服电源指令: {ctx.key}={state}（安全 PLC 收到本次写入快照）")
 
 # 操作黑匣子：记录每一次伺服电源指令的快照，供事后追溯；
 # 与告警回调同批执行，展示 set_monitor 的追加式多播
-def monitor_servo_power_log(ctx: Context) -> None:
+def monitor_servo_power_log(ctx: ContextOpts) -> None:
     r = unpack(ctx.value, Bool)
     state = "ON" if r and r.msg.value else "OFF"
     log().tag("arm.watch").info(f"[黑匣子] 记录操作: {ctx.key}->{state}（追加式多播：与告警回调按注册序同批执行）")
 
 # 数字孪生位姿上报：async_monitor=True 经单线程池送达（按 set 提交序保序），
 # 执行线程是池线程——上报动作不阻塞运动控制回路
-def monitor_pose_telemetry(ctx: Context) -> None:
+def monitor_pose_telemetry(ctx: ContextOpts) -> None:
     r = unpack(ctx.value, FloatArray)
     if not r:
         log().tag("arm.telemetry").warn(f"上报失败: {ctx.key} 值不是 FloatArray")
@@ -400,7 +400,7 @@ def show_arm_dashboard():
         "产线运维面板",
         "/YomkContext/keys / /YomkContext/entry_info / /YomkContext/all",
         "运维面板巡检：/YomkContext/keys 拉取键名清单；/YomkContext/entry_info 抽查单键注册详情（结构化 "
-        "ContextKeyInfo）；/YomkContext/all 全量导出——框架只回结构化数据，展示格式由用户定义。")
+        "ContextEntryInfo）；/YomkContext/all 全量导出——框架只回结构化数据，展示格式由用户定义。")
 
     # 键名清单（结构化列表）
     keys_resp = log_action("巡检键名清单", "/YomkContext/keys", lambda: ctx().keys())

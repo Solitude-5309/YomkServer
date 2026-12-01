@@ -3,7 +3,7 @@ from typing import Callable, List, Optional
 from yomk.msgs.YomkMsg import YomkMsg
 
 
-class Context(YomkMsg):
+class ContextOpts(YomkMsg):
     key: str
     value: Optional[YomkMsg]
     group: str
@@ -12,7 +12,7 @@ class Context(YomkMsg):
                  group: str = "main") -> None: ...
 
 
-class ContextKeyInfo(YomkMsg):
+class ContextEntryInfo(YomkMsg):
     key: str
     type_name: str
     checker_on: bool
@@ -33,27 +33,27 @@ class CheckStatus(Enum):
 
 class ContextChecker(YomkMsg):
     key: str
-    check_func: Optional[Callable[[Context], CheckStatus]]
+    check_func: Optional[Callable[[ContextOpts], CheckStatus]]
     group: str
 
     def __init__(self, key: str = "",
-                 check_func: Optional[Callable[[Context], CheckStatus]] = None,
+                 check_func: Optional[Callable[[ContextOpts], CheckStatus]] = None,
                  group: str = "main") -> None: ...
 
 
 class ContextMonitor(YomkMsg):
     key: str
-    monitor_func: Optional[Callable[[Context], None]]
+    monitor_func: Optional[Callable[[ContextOpts], None]]
     async_monitor: bool
     group: str
 
     def __init__(self, key: str = "",
-                 monitor_func: Optional[Callable[[Context], None]] = None,
+                 monitor_func: Optional[Callable[[ContextOpts], None]] = None,
                  async_monitor: bool = False,
                  group: str = "main") -> None: ...
 
 
-class ContextGroupKey(YomkMsg):
+class ContextLocator(YomkMsg):
     group: str
     key: str
 
@@ -62,16 +62,16 @@ class ContextGroupKey(YomkMsg):
 
 class ContextGroupInfo(YomkMsg):
     group_name: str
-    keys: List[ContextKeyInfo]
+    keys: List[ContextEntryInfo]
 
     def __init__(self, group_name: str = "",
-                 keys: Optional[List[ContextKeyInfo]] = None) -> None: ...
+                 keys: Optional[List[ContextEntryInfo]] = None) -> None: ...
 
 
-class ContextKeyInfoList(YomkMsg):
-    items: list[ContextKeyInfo]
+class ContextEntryInfoList(YomkMsg):
+    items: list[ContextEntryInfo]
 
-    def __init__(self, items: list[ContextKeyInfo] | None = None) -> None: ...
+    def __init__(self, items: list[ContextEntryInfo] | None = None) -> None: ...
 
 
 class ContextGroupInfoList(YomkMsg):

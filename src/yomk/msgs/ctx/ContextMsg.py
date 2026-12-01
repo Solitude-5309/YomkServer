@@ -1,4 +1,4 @@
-"""Context domain payloads.
+"""ContextOpts domain payloads.
 
 ctx 域消息：组名 group 恒为构造参数最后一位，缺省 "main"。
 """
@@ -7,21 +7,21 @@ from enum import Enum
 from yomk.msgs.YomkMsg import YomkMsg, require_msg_instance
 
 
-class Context(YomkMsg):
-    """Context create/set payload: key, value and owning group.
+class ContextOpts(YomkMsg):
+    """ContextOpts create/set payload: key, value and owning group.
 
     上下文创建/写值载荷：键、值包与所属组；值必须是消息实例或 None（空值）。
     """
 
     def __init__(self, key="", value=None, group="main"):
         if value is not None:
-            require_msg_instance(value, "Context.value")
+            require_msg_instance(value, "ContextOpts.value")
         self.key = key
         self.value = value
         self.group = group
 
 
-class ContextKeyInfo(YomkMsg):
+class ContextEntryInfo(YomkMsg):
     """Introspection entry of one context key.
 
     单个上下文键的内省条目：类型名、门控与监听计数。
@@ -72,7 +72,7 @@ class ContextMonitor(YomkMsg):
         self.group = group
 
 
-class ContextGroupKey(YomkMsg):
+class ContextLocator(YomkMsg):
     """Group plus key addressing payload shared by destroy and key info.
 
     destroy 与 key 查询共用的组+键寻址载荷。
@@ -94,10 +94,10 @@ class ContextGroupInfo(YomkMsg):
         self.keys = keys if keys is not None else []  # 字典序
 
 
-class ContextKeyInfoList(YomkMsg):
-    """List payload of ContextKeyInfo.
+class ContextEntryInfoList(YomkMsg):
+    """List payload of ContextEntryInfo.
 
-    ContextKeyInfo 清单载荷。
+    ContextEntryInfo 清单载荷。
     """
 
     def __init__(self, items=None):

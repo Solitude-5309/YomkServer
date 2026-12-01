@@ -33,7 +33,7 @@ import time
 
 from yomk.msgs import String
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs.ctx import Context
+from yomk.msgs.ctx import ContextOpts
 from yomk.server import server
 from yomk.ctx import ctx
 from yomk.event_loop import event_loop
@@ -210,7 +210,7 @@ def test_s1_shutdown(N):
     post_ctx = ctx().key("drain_key").value(String("x")).set()
     check(post_ctx == ResStatus.Invalid,
           "shutdown 后 context_set 回归 Invalid（写路径收敛为 ResStatus）")
-    check(raw_ctx("set", Context("drain_key", String("x"), "main")).msg
+    check(raw_ctx("set", ContextOpts("drain_key", String("x"), "main")).msg
           == "YomkServer is not initialized",
           "shutdown 后 context_set 守卫契约消息同根（server 域裸链）")
     post_log = log_mgr().all()

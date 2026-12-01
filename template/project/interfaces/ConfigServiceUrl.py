@@ -15,10 +15,10 @@ CFG_VERSION = "/ConfigService/version"
 # /ConfigService/* —— 内省描述常量（与上方 URL 常量按序一一对应）
 CFG_LOAD_DESC = """
 # Overview
-从 Context 指定路径加载配置文件（JSON），整体载入内存配置表。
+从 ContextOpts 指定路径加载配置文件（JSON），整体载入内存配置表。
 
 # Inputs
-无（不带请求包）；配置文件路径取自 Context 键 config_path（String 包，缺省空串）。
+无（不带请求包）；配置文件路径取自 ContextOpts 键 config_path（String 包，缺省空串）。
 
 # Outputs
 data 无负载，msg "ok"。
@@ -27,7 +27,7 @@ data 无负载，msg "ok"。
 同步执行：读取文件并 json 解析后整体替换内存表；dot-path 嵌套键在 /get 时逐段解析，本端点不做展平。
 
 # Notes
-Context 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed（msg 携带路径与异常），此时内存表保留旧值不清空。
+ContextOpts 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed（msg 携带路径与异常），此时内存表保留旧值不清空。
 """
 CFG_GET_DESC = """
 # Overview
@@ -63,10 +63,10 @@ data 无负载，msg "ok"。
 """
 CFG_RELOAD_DESC = """
 # Overview
-重新从 Context 指定路径读取配置文件，整体替换内存配置表。
+重新从 ContextOpts 指定路径读取配置文件，整体替换内存配置表。
 
 # Inputs
-无（不带请求包）；路径取自 Context 键 config_path。
+无（不带请求包）；路径取自 ContextOpts 键 config_path。
 
 # Outputs
 data 无负载，msg "ok"。
@@ -75,7 +75,7 @@ data 无负载，msg "ok"。
 同步执行：与 /load 同一读取逻辑；加载成功整体替换内存表，失败保留旧表（不清空后重试）。
 
 # Notes
-Context 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed 且旧表保留。
+ContextOpts 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed 且旧表保留。
 """
 CFG_VERSION_DESC = """
 # Overview

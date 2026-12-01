@@ -1,3 +1,3 @@
-from .EventLoopMsg import EventOpts, EventLoopInfo, EventLoopInfoList, EventLoopOpts, EventLoopQuery
+from .EventLoopMsg import EventLoopEntryInfo, EventLoopEntryInfoList, EventLoopLocator, EventLoopOpts, EventOpts
 
-__all__ = ["EventOpts", "EventLoopInfo", "EventLoopInfoList", "EventLoopOpts", "EventLoopQuery"]
+__all__ = ["EventLoopEntryInfo", "EventLoopEntryInfoList", "EventLoopLocator", "EventLoopOpts", "EventOpts"]

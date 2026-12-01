@@ -1,18 +1,18 @@
 from typing import List, Optional
 
-from yomk.msgs.fn_pool import FuncInfo
+from yomk.msgs.fn_pool import FunctionEntryInfo
 from yomk.msgs.YomkMsg import YomkMsg
 
 
-class ServerServiceInfo(YomkMsg):
+class ServiceInfo(YomkMsg):
     service_name: str
-    funcs: List[FuncInfo]
+    funcs: List[FunctionEntryInfo]
 
     def __init__(self, service_name: str = "",
-                 funcs: Optional[List[FuncInfo]] = None) -> None: ...
+                 funcs: Optional[List[FunctionEntryInfo]] = None) -> None: ...
 
 
-class ServerServiceInfoList(YomkMsg):
-    items: list[ServerServiceInfo]
+class ServiceInfoList(YomkMsg):
+    items: list[ServiceInfo]
 
-    def __init__(self, items: list[ServerServiceInfo] | None = None) -> None: ...
+    def __init__(self, items: list[ServiceInfo] | None = None) -> None: ...

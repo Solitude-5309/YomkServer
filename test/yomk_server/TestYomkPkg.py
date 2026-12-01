@@ -10,8 +10,8 @@ S3. Event / EventLoopOpts（start 配置消息类，闭环 4 定名 Opts）结�
     （入队时由框架分配）、on_done 槽赋值执行、tag 透传
 S4. Response 契约：默认构造（Invalid/空 msg/None data）、枚举值序
     （Invalid=-1/Succeeded=0/Failed=1）、双参构造、三参构造 data 透传
-S5. 框架结构体默认值：Function/CallFunction/Context/
-    ContextChecker/ContextMonitor/FuncInfo/LogFile/Log/ConsoleLogProxy
+S5. 框架结构体默认值：FunctionOpts/FunctionCaller/ContextOpts/
+    ContextChecker/ContextMonitor/FunctionEntryInfo/LogFileOpts/LogOpts/ConsoleLogProxy
     默认构造与字段
 
 语言机制说明：
@@ -22,7 +22,7 @@ S5. 框架结构体默认值：Function/CallFunction/Context/
   unpack/UnpackResult 语义、std 类 9 个由 test/yomk_msg/TestYomkMsg.py
   承载，两文件分工不重叠
 - void* 裸指针形态为 C 系语言特有，python 无对应类型，不设对应用例；
-  LogFile/Log/ConsoleLogProxy 已随 Logger 模块落地并覆盖断言
+  LogFileOpts/LogOpts/ConsoleLogProxy 已随 Logger 模块落地并覆盖断言
 - EventOpts 投递载荷仅用户输入（Event 拆分后运行时状态进内部执行单元），
   默认构造全空、on_done 缺省空
 
@@ -33,10 +33,10 @@ import sys
 
 from yomk.msgs import String
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs.ctx import Context, ContextChecker, ContextMonitor
-from yomk.msgs.fn_pool import CallFunction, FuncInfo, Function
+from yomk.msgs.ctx import ContextOpts, ContextChecker, ContextMonitor
+from yomk.msgs.fn_pool import FunctionCaller, FunctionEntryInfo, FunctionOpts
 from yomk.msgs.event_loop import EventLoopOpts  # start 配置消息类（与运行时 EventLoop 类显式区分，闭环 4 定名）
-from yomk.msgs.log import ConsoleLogProxy, Log, LogFile
+from yomk.msgs.log import ConsoleLogProxy, LogOpts, LogFileOpts
 from yomk.msgs.event_loop import EventOpts  # 投递载荷（Event 拆分后仅用户输入，运行时状态进内部执行单元）
 
 g_failed = 0
@@ -116,33 +116,33 @@ def s4_yomk_response():
 # ============ S5. 框架结构体默认值 ============
 def s5_struct_defaults():
     print("===== S5. 框架结构体默认值 =====")
-    # python Function/CallFunction 无默认构造（参数必填），以空值构造断言默认值
-    f = Function("", None)
+    # python FunctionOpts/FunctionCaller 无默认构造（参数必填），以空值构造断言默认值
+    f = FunctionOpts("", None)
     check(f.name == "" and f.msg_name == "" and f.func is None,
-          "Function 空值构造：名称/消息名空、func None")
-    cf = CallFunction("", None)
+          "FunctionOpts 空值构造：名称/消息名空、func None")
+    cf = FunctionCaller("", None)
     check(cf.name == "" and cf.msg is None,
-          "CallFunction 空值构造：名称空、msg None")
-    ctx = Context()
+          "FunctionCaller 空值构造：名称空、msg None")
+    ctx = ContextOpts()
     check(ctx.key == "" and ctx.value is None,
-          "Context 默认：key 空、value None")
+          "ContextOpts 默认：key 空、value None")
     cck = ContextChecker()
     check(cck.key == "" and cck.check_func is None,
           "ContextChecker 默认：key 空、check func None")
     cmo = ContextMonitor()
     check(cmo.key == "" and cmo.monitor_func is None and cmo.async_monitor is False,
           "ContextMonitor 默认：key 空、func None、async False")
-    fi = FuncInfo()
+    fi = FunctionEntryInfo()
     check(fi.func_name == "" and fi.msg_name == "",
-          "FuncInfo 默认：func_name/msg_name 空")
+          "FunctionEntryInfo 默认：func_name/msg_name 空")
 
-    # Log 族三结构
-    lf = LogFile()
+    # LogOpts 族三结构
+    lf = LogFileOpts()
     check(lf.logger == "" and lf.dir == "",
-          "LogFile 默认：logger/dir 空")
-    lg = Log()
+          "LogFileOpts 默认：logger/dir 空")
+    lg = LogOpts()
     check(lg.log == "" and lg.logger == "" and lg.tag == "",
-          "Log 默认：内容/logger/tag 空（level 无默认初始化语义不作值断言）")
+          "LogOpts 默认：内容/logger/tag 空（level 无默认初始化语义不作值断言）")
     cp = ConsoleLogProxy()
     check(cp.console_log_proxy_func is None,
           "ConsoleLogProxy 默认：代理 func None")

@@ -26,7 +26,7 @@ import time
 
 from yomk.msgs import String
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs.event_loop import EventLoopInfo
+from yomk.msgs.event_loop import EventLoopEntryInfo
 from yomk.server import server as server_api
 from yomk.event_loop import event_loop
 from yomk.event_loop.EventLoop import EventLoop  # 白盒测试直用内部类，非公开面
@@ -80,7 +80,7 @@ def wait_until(pred, timeout_s):
 def _info_line(loop, loop_name, tag_count=3):
     # 展示层拼行（原 EventLoop.info_line 展示逻辑；公开面收敛后框架只回
     # info_snapshot 结构化数据，拼行格式由用户侧定义）
-    info = EventLoopInfo()
+    info = EventLoopEntryInfo()
     loop.info_snapshot(info, tag_count)
     tag_list = ", ".join(tag if tag else "-" for tag in info.next_tags)
     return (loop_name + (" running:on" if info.running else " running:off") +

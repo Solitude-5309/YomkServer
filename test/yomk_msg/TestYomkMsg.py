@@ -56,29 +56,29 @@ from yomk.msgs.YomkMsg import (
     require_msg_subclass,
 )
 from yomk.msgs.ctx import (
-    Context,
     ContextChecker,
+    ContextEntryInfo,
+    ContextEntryInfoList,
     ContextGroupInfo,
     ContextGroupInfoList,
-    ContextGroupKey,
-    ContextKeyInfo,
-    ContextKeyInfoList,
+    ContextLocator,
     ContextMonitor,
+    ContextOpts,
 )
-from yomk.msgs.event_loop import EventOpts, EventLoopInfo, EventLoopInfoList, EventLoopOpts, EventLoopQuery
-from yomk.msgs.fn_pool import CallFunction, FuncInfo, FuncInfoList, Function
+from yomk.msgs.event_loop import EventLoopEntryInfo, EventLoopEntryInfoList, EventLoopLocator, EventLoopOpts, EventOpts
+from yomk.msgs.fn_pool import FunctionCaller, FunctionEntryInfo, FunctionEntryInfoList, FunctionOpts
 from yomk.msgs.log import (
     ConsoleLogProxy,
     FileLogProxy,
-    Log,
-    LogFile,
-    LoggerInfo,
-    LoggerInfoList,
-    LoggerQuery,
-    LoggerState,
+    LogFileOpts,
+    LogOpts,
+    LoggerEntryInfo,
+    LoggerEntryInfoList,
+    LoggerLocator,
+    LoggerStatus,
 )
 from yomk.msgs.server import Response
-from yomk.msgs.srv_info import ServerServiceInfo, ServerServiceInfoList
+from yomk.msgs.srv_info import ServiceInfo, ServiceInfoList
 
 g_failed = 0
 
@@ -396,10 +396,10 @@ def s6_framework_type_names():
         # server
         Response: "yomk.msgs.server.Response",
         # ctx
-        Context: "yomk.msgs.ctx.Context",
-        ContextGroupKey: "yomk.msgs.ctx.ContextGroupKey",
-        ContextKeyInfo: "yomk.msgs.ctx.ContextKeyInfo",
-        ContextKeyInfoList: "yomk.msgs.ctx.ContextKeyInfoList",
+        ContextOpts: "yomk.msgs.ctx.ContextOpts",
+        ContextLocator: "yomk.msgs.ctx.ContextLocator",
+        ContextEntryInfo: "yomk.msgs.ctx.ContextEntryInfo",
+        ContextEntryInfoList: "yomk.msgs.ctx.ContextEntryInfoList",
         ContextGroupInfo: "yomk.msgs.ctx.ContextGroupInfo",
         ContextGroupInfoList: "yomk.msgs.ctx.ContextGroupInfoList",
         ContextChecker: "yomk.msgs.ctx.ContextChecker",
@@ -407,26 +407,26 @@ def s6_framework_type_names():
         # event_loop（EventOpts 投递载荷：Event 拆分后仅用户输入；start 载荷定名 EventLoopOpts）
         EventOpts: "yomk.msgs.event_loop.EventOpts",
         EventLoopOpts: "yomk.msgs.event_loop.EventLoopOpts",
-        EventLoopQuery: "yomk.msgs.event_loop.EventLoopQuery",
-        EventLoopInfo: "yomk.msgs.event_loop.EventLoopInfo",
-        EventLoopInfoList: "yomk.msgs.event_loop.EventLoopInfoList",
+        EventLoopLocator: "yomk.msgs.event_loop.EventLoopLocator",
+        EventLoopEntryInfo: "yomk.msgs.event_loop.EventLoopEntryInfo",
+        EventLoopEntryInfoList: "yomk.msgs.event_loop.EventLoopEntryInfoList",
         # fn_pool
-        Function: "yomk.msgs.fn_pool.Function",
-        CallFunction: "yomk.msgs.fn_pool.CallFunction",
-        FuncInfo: "yomk.msgs.fn_pool.FuncInfo",
-        FuncInfoList: "yomk.msgs.fn_pool.FuncInfoList",
+        FunctionOpts: "yomk.msgs.fn_pool.FunctionOpts",
+        FunctionCaller: "yomk.msgs.fn_pool.FunctionCaller",
+        FunctionEntryInfo: "yomk.msgs.fn_pool.FunctionEntryInfo",
+        FunctionEntryInfoList: "yomk.msgs.fn_pool.FunctionEntryInfoList",
         # log
-        LogFile: "yomk.msgs.log.LogFile",
-        Log: "yomk.msgs.log.Log",
+        LogFileOpts: "yomk.msgs.log.LogFileOpts",
+        LogOpts: "yomk.msgs.log.LogOpts",
         ConsoleLogProxy: "yomk.msgs.log.ConsoleLogProxy",
         FileLogProxy: "yomk.msgs.log.FileLogProxy",
-        LoggerQuery: "yomk.msgs.log.LoggerQuery",
-        LoggerInfo: "yomk.msgs.log.LoggerInfo",
-        LoggerInfoList: "yomk.msgs.log.LoggerInfoList",
-        LoggerState: "yomk.msgs.log.LoggerState",
+        LoggerLocator: "yomk.msgs.log.LoggerLocator",
+        LoggerEntryInfo: "yomk.msgs.log.LoggerEntryInfo",
+        LoggerEntryInfoList: "yomk.msgs.log.LoggerEntryInfoList",
+        LoggerStatus: "yomk.msgs.log.LoggerStatus",
         # srv_info
-        ServerServiceInfo: "yomk.msgs.srv_info.ServerServiceInfo",
-        ServerServiceInfoList: "yomk.msgs.srv_info.ServerServiceInfoList",
+        ServiceInfo: "yomk.msgs.srv_info.ServiceInfo",
+        ServiceInfoList: "yomk.msgs.srv_info.ServiceInfoList",
     }
     for cls, type_name in expected.items():
         check(cls.TYPE_NAME == type_name, f"{cls.__name__}.TYPE_NAME == {type_name!r}")
@@ -463,12 +463,12 @@ def s7_structured_lists():
 
     # 统一 items 字段：默认空 list、None 归一、构造透传
     samples = {
-        ContextKeyInfoList: ContextKeyInfoList([ContextKeyInfo("k")]),
+        ContextEntryInfoList: ContextEntryInfoList([ContextEntryInfo("k")]),
         ContextGroupInfoList: ContextGroupInfoList([ContextGroupInfo("g")]),
-        EventLoopInfoList: EventLoopInfoList([EventLoopInfo("loop")]),
-        LoggerInfoList: LoggerInfoList([LoggerInfo("lg")]),
-        FuncInfoList: FuncInfoList([FuncInfo("fn")]),
-        ServerServiceInfoList: ServerServiceInfoList([ServerServiceInfo("/svc")]),
+        EventLoopEntryInfoList: EventLoopEntryInfoList([EventLoopEntryInfo("loop")]),
+        LoggerEntryInfoList: LoggerEntryInfoList([LoggerEntryInfo("lg")]),
+        FunctionEntryInfoList: FunctionEntryInfoList([FunctionEntryInfo("fn")]),
+        ServiceInfoList: ServiceInfoList([ServiceInfo("/svc")]),
     }
     for cls, inst in samples.items():
         check(cls().items == [], f"{cls.__name__}() 默认 items==[]")
@@ -490,7 +490,7 @@ def s8_clone():
     check(m.value == "v1", "改副本不影响本体（独立存储）")
 
     # 嵌套消息字段深拷贝
-    outer = ContextGroupKey("g", "k")
+    outer = ContextLocator("g", "k")
     outer_clone = outer.clone()
     check(outer_clone is not outer and outer_clone.group == "g"
           and outer_clone.key == "k", "多字段消息 clone 字段透传")

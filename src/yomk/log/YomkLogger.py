@@ -10,12 +10,12 @@ from yomk.log.FileLogger import FileLogger
 from yomk.msgs.log import (
     ConsoleLogProxy,
     FileLogProxy,
-    Log,
-    LogFile,
-    LoggerInfoList,
-    LoggerInfo,
-    LoggerQuery,
-    LoggerState,
+    LogFileOpts,
+    LogOpts,
+    LoggerEntryInfo,
+    LoggerEntryInfoList,
+    LoggerLocator,
+    LoggerStatus,
 )
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.std_msg import String, StringArray
@@ -26,18 +26,18 @@ from yomk.url.log import (
     LOG_CONSOLE_GLOBAL_STATE_DESC,
     LOG_CONSOLE_LOG_DESC,
     LOG_CREATE_FILE_LOGGER_DESC,
-    LOG_REMOVE_FILE_LOGGER_DESC,
-    LOG_FILE_GLOBAL_STATE_DESC,
-    LOG_FILE_LOG_DESC,
-    LOG_ENTRY_INFO_DESC,
-    LOG_LOGGERS_DESC,
     LOG_DISABLE_CONSOLE_LOG_BY_LEVEL_DESC,
     LOG_DISABLE_FILE_LOG_BY_LEVEL_DESC,
     LOG_ENABLE_CONSOLE_LOG_BY_LEVEL_DESC,
     LOG_ENABLE_FILE_LOG_BY_LEVEL_DESC,
+    LOG_ENTRY_INFO_DESC,
+    LOG_FILE_GLOBAL_STATE_DESC,
+    LOG_FILE_LOG_DESC,
+    LOG_FLUSH_FILE_LOGGER_DESC,
+    LOG_LOGGERS_DESC,
+    LOG_REMOVE_FILE_LOGGER_DESC,
     LOG_SET_CONSOLE_PROXY_DESC,
     LOG_SET_FILE_LOG_PROXY_DESC,
-    LOG_FLUSH_FILE_LOGGER_DESC,
 )
 
 if TYPE_CHECKING:
@@ -90,43 +90,43 @@ class YomkLogger(YomkService):
         self.install_func("/set_file_log_proxy",
                           self.set_file_log_proxy, FileLogProxy.TYPE_NAME,
                           LOG_SET_FILE_LOG_PROXY_DESC)
-        self.install_func("/console_log", self.console_log, Log.TYPE_NAME,
+        self.install_func("/console_log", self.console_log, LogOpts.TYPE_NAME,
                           LOG_CONSOLE_LOG_DESC)
         self.install_func("/create_file_logger",
-                          self.create_file_logger, LogFile.TYPE_NAME,
+                          self.create_file_logger, LogFileOpts.TYPE_NAME,
                           LOG_CREATE_FILE_LOGGER_DESC)
-        self.install_func("/file_log", self.file_log, Log.TYPE_NAME,
+        self.install_func("/file_log", self.file_log, LogOpts.TYPE_NAME,
                           LOG_FILE_LOG_DESC)
         self.install_func("/flush_file_logger", self.flush_file_logger, String.TYPE_NAME,
                           LOG_FLUSH_FILE_LOGGER_DESC)
         self.install_func("/remove_file_logger", self.remove_file_logger, String.TYPE_NAME,
                           LOG_REMOVE_FILE_LOGGER_DESC)
         self.install_func("/disable_console_log_by_level",
-                          self.disable_console_log_by_level, Log.TYPE_NAME,
+                          self.disable_console_log_by_level, LogOpts.TYPE_NAME,
                           LOG_DISABLE_CONSOLE_LOG_BY_LEVEL_DESC)
         self.install_func("/enable_console_log_by_level",
-                          self.enable_console_log_by_level, Log.TYPE_NAME,
+                          self.enable_console_log_by_level, LogOpts.TYPE_NAME,
                           LOG_ENABLE_CONSOLE_LOG_BY_LEVEL_DESC)
         # 调试内省接口，端点挂在本服务 funcMap；/loggers、/logger 均传类型参数
         self.install_func("/loggers", self.loggers, String.TYPE_NAME,
                           LOG_LOGGERS_DESC)
-        self.install_func("/entry_info", self.entry_info, LoggerQuery.TYPE_NAME,
+        self.install_func("/entry_info", self.entry_info, LoggerLocator.TYPE_NAME,
                           LOG_ENTRY_INFO_DESC)
         self.install_func("/all", self.list_all, "", LOG_ALL_DESC)
         self.install_func("/console_global_state", self.console_global_state, "",
                           LOG_CONSOLE_GLOBAL_STATE_DESC)
         self.install_func("/disable_file_log_by_level",
-                          self.disable_file_log_by_level, Log.TYPE_NAME,
+                          self.disable_file_log_by_level, LogOpts.TYPE_NAME,
                           LOG_DISABLE_FILE_LOG_BY_LEVEL_DESC)
         self.install_func("/enable_file_log_by_level",
-                          self.enable_file_log_by_level, Log.TYPE_NAME,
+                          self.enable_file_log_by_level, LogOpts.TYPE_NAME,
                           LOG_ENABLE_FILE_LOG_BY_LEVEL_DESC)
         self.install_func("/file_global_state", self.file_global_state, "",
                           LOG_FILE_GLOBAL_STATE_DESC)
         return 0
 
     def console_log(self, msg):
-        r = unpack(msg, Log)
+        r = unpack(msg, LogOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
         # 值语义：空名兜底在副本上进行（unpack 返回的是调用方对象本体，
@@ -160,29 +160,29 @@ class YomkLogger(YomkService):
                     self._console_loggers[log_msg.logger] = new_logger
                     console_logger = new_logger
 
-        if log_msg.level == Log.eTrace:
+        if log_msg.level == LogOpts.eTrace:
             if self._show_console_trace_log:
                 console_logger.log(log_msg.level, log_msg.tag, log_msg.log)
-        elif log_msg.level == Log.eDebug:
+        elif log_msg.level == LogOpts.eDebug:
             if self._show_console_debug_log:
                 console_logger.log(log_msg.level, log_msg.tag, log_msg.log)
-        elif log_msg.level == Log.eInfo:
+        elif log_msg.level == LogOpts.eInfo:
             if self._show_console_info_log:
                 console_logger.log(log_msg.level, log_msg.tag, log_msg.log)
-        elif log_msg.level == Log.eWarn:
+        elif log_msg.level == LogOpts.eWarn:
             if self._show_console_warning_log:
                 console_logger.log(log_msg.level, log_msg.tag, log_msg.log)
-        elif log_msg.level == Log.eError:
+        elif log_msg.level == LogOpts.eError:
             if self._show_console_error_log:
                 console_logger.log(log_msg.level, log_msg.tag, log_msg.log)
-        elif log_msg.level == Log.eFatal:
+        elif log_msg.level == LogOpts.eFatal:
             if self._show_console_fatal_log:
                 console_logger.log(log_msg.level, log_msg.tag, log_msg.log)
         else:
             diag_warn("unknown log level " + str(log_msg.level) +
                       ", fallback to Info")
             if self._show_console_info_log:
-                console_logger.log(Log.eInfo, log_msg.tag, log_msg.log)
+                console_logger.log(LogOpts.eInfo, log_msg.tag, log_msg.log)
 
         # 成功文案不带尾句号（机器消费惯例）
         return Response(ResStatus.Succeeded, "success")
@@ -208,7 +208,7 @@ class YomkLogger(YomkService):
         return Response(ResStatus.Succeeded, "success")
 
     def create_file_logger(self, msg):
-        r = unpack(msg, LogFile)
+        r = unpack(msg, LogFileOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -237,7 +237,7 @@ class YomkLogger(YomkService):
         return Response(ResStatus.Succeeded, "success")
 
     def file_log(self, msg):
-        r = unpack(msg, Log)
+        r = unpack(msg, LogOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -258,29 +258,29 @@ class YomkLogger(YomkService):
                 return Response(ResStatus.Failed,
                                 "file logger '" + r.msg.logger + "' not found")
 
-            if r.msg.level == Log.eTrace:
+            if r.msg.level == LogOpts.eTrace:
                 if self._show_file_trace_log:
                     file_logger.log(r.msg.level, r.msg.tag, r.msg.log)
-            elif r.msg.level == Log.eDebug:
+            elif r.msg.level == LogOpts.eDebug:
                 if self._show_file_debug_log:
                     file_logger.log(r.msg.level, r.msg.tag, r.msg.log)
-            elif r.msg.level == Log.eInfo:
+            elif r.msg.level == LogOpts.eInfo:
                 if self._show_file_info_log:
                     file_logger.log(r.msg.level, r.msg.tag, r.msg.log)
-            elif r.msg.level == Log.eWarn:
+            elif r.msg.level == LogOpts.eWarn:
                 if self._show_file_warning_log:
                     file_logger.log(r.msg.level, r.msg.tag, r.msg.log)
-            elif r.msg.level == Log.eError:
+            elif r.msg.level == LogOpts.eError:
                 if self._show_file_error_log:
                     file_logger.log(r.msg.level, r.msg.tag, r.msg.log)
-            elif r.msg.level == Log.eFatal:
+            elif r.msg.level == LogOpts.eFatal:
                 if self._show_file_fatal_log:
                     file_logger.log(r.msg.level, r.msg.tag, r.msg.log)
             else:
                 diag_warn("unknown log level " + str(r.msg.level) +
                           ", fallback to Info")
                 if self._show_file_info_log:
-                    file_logger.log(Log.eInfo, r.msg.tag, r.msg.log)
+                    file_logger.log(LogOpts.eInfo, r.msg.tag, r.msg.log)
 
         return Response(ResStatus.Succeeded, "success")
 
@@ -331,7 +331,7 @@ class YomkLogger(YomkService):
             "removed console:" + str(deleted_console) + " file:" + str(deleted_file))
 
     def disable_console_log_by_level(self, msg):
-        r = unpack(msg, Log)
+        r = unpack(msg, LogOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -341,17 +341,17 @@ class YomkLogger(YomkService):
                 r.msg.logger, r.msg.level, False)
 
         # 空名 = 全局主闸路径（与既有语义一致）
-        if r.msg.level == Log.eTrace:
+        if r.msg.level == LogOpts.eTrace:
             self._show_console_trace_log = False
-        elif r.msg.level == Log.eInfo:
+        elif r.msg.level == LogOpts.eInfo:
             self._show_console_info_log = False
-        elif r.msg.level == Log.eWarn:
+        elif r.msg.level == LogOpts.eWarn:
             self._show_console_warning_log = False
-        elif r.msg.level == Log.eError:
+        elif r.msg.level == LogOpts.eError:
             self._show_console_error_log = False
-        elif r.msg.level == Log.eFatal:
+        elif r.msg.level == LogOpts.eFatal:
             self._show_console_fatal_log = False
-        elif r.msg.level == Log.eDebug:
+        elif r.msg.level == LogOpts.eDebug:
             self._show_console_debug_log = False
         else:
             diag_warn("unknown log level " + str(r.msg.level) +
@@ -360,7 +360,7 @@ class YomkLogger(YomkService):
         return Response(ResStatus.Succeeded, "success")
 
     def enable_console_log_by_level(self, msg):
-        r = unpack(msg, Log)
+        r = unpack(msg, LogOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -370,17 +370,17 @@ class YomkLogger(YomkService):
                 r.msg.logger, r.msg.level, True)
 
         # 空名 = 全局主闸路径（与既有语义一致）
-        if r.msg.level == Log.eTrace:
+        if r.msg.level == LogOpts.eTrace:
             self._show_console_trace_log = True
-        elif r.msg.level == Log.eInfo:
+        elif r.msg.level == LogOpts.eInfo:
             self._show_console_info_log = True
-        elif r.msg.level == Log.eWarn:
+        elif r.msg.level == LogOpts.eWarn:
             self._show_console_warning_log = True
-        elif r.msg.level == Log.eError:
+        elif r.msg.level == LogOpts.eError:
             self._show_console_error_log = True
-        elif r.msg.level == Log.eFatal:
+        elif r.msg.level == LogOpts.eFatal:
             self._show_console_fatal_log = True
-        elif r.msg.level == Log.eDebug:
+        elif r.msg.level == LogOpts.eDebug:
             self._show_console_debug_log = True
         else:
             diag_warn("unknown log level " + str(r.msg.level) +
@@ -397,25 +397,25 @@ class YomkLogger(YomkService):
                                 "console logger '" + logger_name +
                                 "' not found")
 
-        if level == Log.eTrace:
-            console_logger.set_level_on(Log.eTrace, on)
-        elif level == Log.eInfo:
-            console_logger.set_level_on(Log.eInfo, on)
-        elif level == Log.eWarn:
-            console_logger.set_level_on(Log.eWarn, on)
-        elif level == Log.eError:
-            console_logger.set_level_on(Log.eError, on)
-        elif level == Log.eFatal:
-            console_logger.set_level_on(Log.eFatal, on)
-        elif level == Log.eDebug:
-            console_logger.set_level_on(Log.eDebug, on)
+        if level == LogOpts.eTrace:
+            console_logger.set_level_on(LogOpts.eTrace, on)
+        elif level == LogOpts.eInfo:
+            console_logger.set_level_on(LogOpts.eInfo, on)
+        elif level == LogOpts.eWarn:
+            console_logger.set_level_on(LogOpts.eWarn, on)
+        elif level == LogOpts.eError:
+            console_logger.set_level_on(LogOpts.eError, on)
+        elif level == LogOpts.eFatal:
+            console_logger.set_level_on(LogOpts.eFatal, on)
+        elif level == LogOpts.eDebug:
+            console_logger.set_level_on(LogOpts.eDebug, on)
         else:
             diag_warn("unknown log level " + str(level) +
                       ", turn " + ("on" if on else "off") + " ignored")
         return Response(ResStatus.Succeeded, "success")
 
     def disable_file_log_by_level(self, msg):
-        r = unpack(msg, Log)
+        r = unpack(msg, LogOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -425,17 +425,17 @@ class YomkLogger(YomkService):
                 r.msg.logger, r.msg.level, False)
 
         # 空名 = 全局主闸路径（与控制台侧双模式语义对称）
-        if r.msg.level == Log.eTrace:
+        if r.msg.level == LogOpts.eTrace:
             self._show_file_trace_log = False
-        elif r.msg.level == Log.eInfo:
+        elif r.msg.level == LogOpts.eInfo:
             self._show_file_info_log = False
-        elif r.msg.level == Log.eWarn:
+        elif r.msg.level == LogOpts.eWarn:
             self._show_file_warning_log = False
-        elif r.msg.level == Log.eError:
+        elif r.msg.level == LogOpts.eError:
             self._show_file_error_log = False
-        elif r.msg.level == Log.eFatal:
+        elif r.msg.level == LogOpts.eFatal:
             self._show_file_fatal_log = False
-        elif r.msg.level == Log.eDebug:
+        elif r.msg.level == LogOpts.eDebug:
             self._show_file_debug_log = False
         else:
             diag_warn("unknown log level " + str(r.msg.level) +
@@ -444,7 +444,7 @@ class YomkLogger(YomkService):
         return Response(ResStatus.Succeeded, "success")
 
     def enable_file_log_by_level(self, msg):
-        r = unpack(msg, Log)
+        r = unpack(msg, LogOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -454,17 +454,17 @@ class YomkLogger(YomkService):
                 r.msg.logger, r.msg.level, True)
 
         # 空名 = 全局主闸路径（与控制台侧双模式语义对称）
-        if r.msg.level == Log.eTrace:
+        if r.msg.level == LogOpts.eTrace:
             self._show_file_trace_log = True
-        elif r.msg.level == Log.eInfo:
+        elif r.msg.level == LogOpts.eInfo:
             self._show_file_info_log = True
-        elif r.msg.level == Log.eWarn:
+        elif r.msg.level == LogOpts.eWarn:
             self._show_file_warning_log = True
-        elif r.msg.level == Log.eError:
+        elif r.msg.level == LogOpts.eError:
             self._show_file_error_log = True
-        elif r.msg.level == Log.eFatal:
+        elif r.msg.level == LogOpts.eFatal:
             self._show_file_fatal_log = True
-        elif r.msg.level == Log.eDebug:
+        elif r.msg.level == LogOpts.eDebug:
             self._show_file_debug_log = True
         else:
             diag_warn("unknown log level " + str(r.msg.level) +
@@ -480,18 +480,18 @@ class YomkLogger(YomkService):
                 return Response(ResStatus.Failed,
                                 "file logger '" + logger_name + "' not found")
 
-        if level == Log.eTrace:
-            file_logger.set_level_on(Log.eTrace, on)
-        elif level == Log.eInfo:
-            file_logger.set_level_on(Log.eInfo, on)
-        elif level == Log.eWarn:
-            file_logger.set_level_on(Log.eWarn, on)
-        elif level == Log.eError:
-            file_logger.set_level_on(Log.eError, on)
-        elif level == Log.eFatal:
-            file_logger.set_level_on(Log.eFatal, on)
-        elif level == Log.eDebug:
-            file_logger.set_level_on(Log.eDebug, on)
+        if level == LogOpts.eTrace:
+            file_logger.set_level_on(LogOpts.eTrace, on)
+        elif level == LogOpts.eInfo:
+            file_logger.set_level_on(LogOpts.eInfo, on)
+        elif level == LogOpts.eWarn:
+            file_logger.set_level_on(LogOpts.eWarn, on)
+        elif level == LogOpts.eError:
+            file_logger.set_level_on(LogOpts.eError, on)
+        elif level == LogOpts.eFatal:
+            file_logger.set_level_on(LogOpts.eFatal, on)
+        elif level == LogOpts.eDebug:
+            file_logger.set_level_on(LogOpts.eDebug, on)
         else:
             diag_warn("unknown log level " + str(level) +
                       ", turn " + ("on" if on else "off") + " ignored")
@@ -519,7 +519,7 @@ class YomkLogger(YomkService):
         # 取控制台全局主闸态（/console_global_state 返回体）：六个级别开关为独立
         # 原子读（组合本无原子快照保证），proxy 状态读侧与写侧互斥（叶子锁，
         # 独立作用域），不持任何表锁
-        state = LoggerState(
+        state = LoggerStatus(
             bool(self._show_console_trace_log), bool(self._show_console_debug_log),
             bool(self._show_console_info_log), bool(self._show_console_warning_log),
             bool(self._show_console_error_log), bool(self._show_console_fatal_log))
@@ -530,20 +530,20 @@ class YomkLogger(YomkService):
     def named_console_state(self, console_logger, proxy_on):
         # 取单条 console 条目状态：六级别为逐器门控层真值（is_level_on），
         # proxyOn 由调用点在表锁外取好传入（条目不做两层 AND 代算）
-        return LoggerState(
-            console_logger.is_level_on(Log.eTrace),
-            console_logger.is_level_on(Log.eDebug),
-            console_logger.is_level_on(Log.eInfo),
-            console_logger.is_level_on(Log.eWarn),
-            console_logger.is_level_on(Log.eError),
-            console_logger.is_level_on(Log.eFatal),
+        return LoggerStatus(
+            console_logger.is_level_on(LogOpts.eTrace),
+            console_logger.is_level_on(LogOpts.eDebug),
+            console_logger.is_level_on(LogOpts.eInfo),
+            console_logger.is_level_on(LogOpts.eWarn),
+            console_logger.is_level_on(LogOpts.eError),
+            console_logger.is_level_on(LogOpts.eFatal),
             proxy_on)
 
     def current_file_state(self):
         # 取文件全局主闸态（/file_global_state 返回体）：六个级别开关为独立
         # 原子读（组合本无原子快照保证），与控制台主闸相互独立，不持任何表锁；
         # proxy 状态读侧与写侧互斥（叶子锁独立作用域，与控制台 proxyOn 各自独立）
-        state = LoggerState(
+        state = LoggerStatus(
             bool(self._show_file_trace_log), bool(self._show_file_debug_log),
             bool(self._show_file_info_log), bool(self._show_file_warning_log),
             bool(self._show_file_error_log), bool(self._show_file_fatal_log))
@@ -554,17 +554,17 @@ class YomkLogger(YomkService):
     def named_file_state(self, file_logger, proxy_on):
         # 取单条 file 条目状态：六级别为逐器门控层真值（is_level_on），
         # proxyOn 由调用点传入（文件代理态，条目不做两层 AND 代算）
-        return LoggerState(
-            file_logger.is_level_on(Log.eTrace),
-            file_logger.is_level_on(Log.eDebug),
-            file_logger.is_level_on(Log.eInfo),
-            file_logger.is_level_on(Log.eWarn),
-            file_logger.is_level_on(Log.eError),
-            file_logger.is_level_on(Log.eFatal),
+        return LoggerStatus(
+            file_logger.is_level_on(LogOpts.eTrace),
+            file_logger.is_level_on(LogOpts.eDebug),
+            file_logger.is_level_on(LogOpts.eInfo),
+            file_logger.is_level_on(LogOpts.eWarn),
+            file_logger.is_level_on(LogOpts.eError),
+            file_logger.is_level_on(LogOpts.eFatal),
             proxy_on)
 
     def entry_info(self, msg):
-        r = unpack(msg, LoggerQuery)
+        r = unpack(msg, LoggerLocator)
         if not r:
             return Response(ResStatus.Failed, r.error)
         # 按类型单表精确查找：两表允许同名，不再先 console 后 file 双表 fallback（同名歧义由 type 消除）；
@@ -583,7 +583,7 @@ class YomkLogger(YomkService):
                 proxy_on = self._console_log_proxy
             return Response(
                 ResStatus.Succeeded, "ok",
-                LoggerInfo(r.msg.logger_name, "console", "",
+                LoggerEntryInfo(r.msg.logger_name, "console", "",
                            self.named_console_state(console_logger, proxy_on)))
         if r.msg.type == "file":
             # 锁内查找拷引用出锁外使用（与 console 分支同款模式）
@@ -600,13 +600,13 @@ class YomkLogger(YomkService):
                 proxy_on = self._file_log_proxy
             return Response(
                 ResStatus.Succeeded, "ok",
-                LoggerInfo(r.msg.logger_name, "file", file_logger.get_dir(),
+                LoggerEntryInfo(r.msg.logger_name, "file", file_logger.get_dir(),
                            self.named_file_state(file_logger, proxy_on)))
         return Response(ResStatus.Failed,
                         "unknown logger type '" + r.msg.type + "'")
 
     def list_all(self, msg):
-        # LoggerState 内嵌每条 LoggerInfo：console 条目报控制台逐器门控层真值
+        # LoggerStatus 内嵌每条 LoggerEntryInfo：console 条目报控制台逐器门控层真值
         # （named_console_state 逐条求值），file 条目报文件逐器门控层真值
         # （named_file_state 逐条求值）；
         # 全局主闸态迁出条目、由 /console_global_state 与 /file_global_state 承载
@@ -615,29 +615,29 @@ class YomkLogger(YomkService):
             proxy_on = self._console_log_proxy
         with self._file_log_proxy_mutex:
             file_proxy_on = self._file_log_proxy
-        # 同 loggers：按锁序嵌套双读锁取跨段快照，逐条构造 LoggerInfo
+        # 同 loggers：按锁序嵌套双读锁取跨段快照，逐条构造 LoggerEntryInfo
         # （与 entry_info 命中分支同构；console 段在前、file 段在后，各段字典序）
         with self._console_loggers_mutex.gen_rlock():
             with self._file_loggers_mutex.gen_rlock():
                 loggers = [
-                    LoggerInfo(
+                    LoggerEntryInfo(
                         name, "console", "",
                         self.named_console_state(
                             self._console_loggers[name], proxy_on))
                     for name in sorted(self._console_loggers)]
                 loggers += [
-                    LoggerInfo(
+                    LoggerEntryInfo(
                         name, "file", self._file_loggers[name].get_dir(),
                         self.named_file_state(self._file_loggers[name],
                                               file_proxy_on))
                     for name in sorted(self._file_loggers)]
         # msg 恒 "ok"，数据走 data（清单本身即 data）
-        return Response(ResStatus.Succeeded, "ok", LoggerInfoList(loggers))
+        return Response(ResStatus.Succeeded, "ok", LoggerEntryInfoList(loggers))
 
     def console_global_state(self, msg):
-        # 控制台全局主闸态内省（无参形态同 /all；msg 恒 "ok"，LoggerState 包走 data）
+        # 控制台全局主闸态内省（无参形态同 /all；msg 恒 "ok"，LoggerStatus 包走 data）
         return Response(ResStatus.Succeeded, "ok", self.current_console_state())
 
     def file_global_state(self, msg):
-        # 文件全局主闸态内省（无参形态同 /all；msg 恒 "ok"，LoggerState 包走 data）
+        # 文件全局主闸态内省（无参形态同 /all；msg 恒 "ok"，LoggerStatus 包走 data）
         return Response(ResStatus.Succeeded, "ok", self.current_file_state())

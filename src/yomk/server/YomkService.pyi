@@ -1,6 +1,6 @@
 from typing import Any, Callable, Dict, Optional
 
-from yomk.msgs.fn_pool import FuncInfo
+from yomk.msgs.fn_pool import FunctionEntryInfo
 from yomk.msgs.server import Response
 from yomk.msgs.YomkMsg import YomkMsg
 
@@ -10,7 +10,7 @@ class YomkService:
     server: Any
     _server_ref: Any
     functions: Dict[str, Callable[[Any], Response]]
-    function_infos: Dict[str, FuncInfo]
+    function_infos: Dict[str, FunctionEntryInfo]
     registered: bool
     _deleted: bool
     rwlock_functions: Any
@@ -26,7 +26,7 @@ class YomkService:
     def deinit(self) -> None: ...
     def install_func(self, name: str, function: Callable[[Any], Response],
                      msg_name: str = "", description: str = "") -> None: ...
-    def func_infos(self) -> Dict[str, FuncInfo]: ...
+    def func_infos(self) -> Dict[str, FunctionEntryInfo]: ...
     def invoke(self, name: str, msg: Any) -> Response: ...
     def request(self, url: str, msg: Optional[YomkMsg] = None) -> Response: ...
     def async_request(self, url: str, msg: Optional[YomkMsg] = None,

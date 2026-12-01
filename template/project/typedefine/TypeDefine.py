@@ -3,7 +3,7 @@ Type Define
 统一存放常量定义、类型定义等可复用公共定义
 """
 
-# Context
+# ContextOpts
 CTX_CONFIG_PATH = "config_path"
 
 # 工程版本号（单一来源：本文件）

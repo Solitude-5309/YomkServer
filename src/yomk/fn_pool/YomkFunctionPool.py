@@ -1,7 +1,7 @@
 from readerwriterlock import rwlock
 
 from yomk._diag import warn as diag_warn
-from yomk.msgs.fn_pool import CallFunction, FuncInfo, FuncInfoList, Function
+from yomk.msgs.fn_pool import FunctionCaller, FunctionEntryInfo, FunctionEntryInfoList, FunctionOpts
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.YomkMsg import unpack
@@ -20,16 +20,16 @@ class YomkFunctionPool(YomkService):
     def __init__(self, server):
         super().__init__(server)
         self.set_name("/YomkFunctionPool")
-        self._functions = {}     # {name: Function}（func+msg_name 同存）
+        self._functions = {}     # {name: FunctionOpts}（func+msg_name 同存）
         self._functions_mutex = rwlock.RWLockFair()
 
     def init(self):
         # URL 装配顺序/install /uninstall /call /names /entry_info /all
-        self.install_func("/install", self.installFunction, Function.TYPE_NAME,
+        self.install_func("/install", self.installFunction, FunctionOpts.TYPE_NAME,
                           FP_REGISTER_DESC)
         self.install_func("/uninstall", self.uninstallFunction, String.TYPE_NAME,
                           FP_UNREGISTER_DESC)
-        self.install_func("/call", self.callFunction, CallFunction.TYPE_NAME,
+        self.install_func("/call", self.callFunction, FunctionCaller.TYPE_NAME,
                           FP_CALL_DESC)
         # 调试内省接口，端点挂在本服务 funcMap
         self.install_func("/names", self.funcNames, "", FP_NAMES_DESC)
@@ -39,7 +39,7 @@ class YomkFunctionPool(YomkService):
     def installFunction(self, function):
         # 端点载荷形参一律不带类型注解：Cython 会把注解编译为边界 TypeError，
         # 使下方运行时守卫失效（pyi 同理标注 Any）
-        r = unpack(function, Function)
+        r = unpack(function, FunctionOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -74,7 +74,7 @@ class YomkFunctionPool(YomkService):
 
         with self._functions_mutex.gen_wlock():
             if func_name not in self._functions:
-                # 名字有效但未注册:ResStatus::Failed(与 entryInfo/Context/EventLoop 的
+                # 名字有效但未注册:ResStatus::Failed(与 entryInfo/ContextOpts/EventLoop 的
                 # not-found 惯例一致;ResStatus::Invalid 仅用于参数无效)
                 return Response(
                     ResStatus.Failed,
@@ -84,7 +84,7 @@ class YomkFunctionPool(YomkService):
         return Response(ResStatus.Succeeded, "uninstall function success")
 
     def callFunction(self, call_func):
-        r = unpack(call_func, CallFunction)
+        r = unpack(call_func, FunctionCaller)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -109,7 +109,7 @@ class YomkFunctionPool(YomkService):
         return Response(ResStatus.Succeeded, "ok", StringArray(names))
 
     def entryInfo(self, func_name):
-        # 内省：单个函数元信息查询，命中返回结构化 FuncInfo 包（msg 恒 "ok"，数据走 data）
+        # 内省：单个函数元信息查询，命中返回结构化 FunctionEntryInfo 包（msg 恒 "ok"，数据走 data）
         r = unpack(func_name, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
@@ -124,7 +124,7 @@ class YomkFunctionPool(YomkService):
                     ResStatus.Failed,
                     "function '" + func_name + "' is not registered")
             # 命中：结构化包恒挂，明确字段承载全部返回数据（msg 恒 "ok"，数据走 data）
-            info = FuncInfo(func_name, entry.msg_name, entry.description)
+            info = FunctionEntryInfo(func_name, entry.msg_name, entry.description)
 
         return Response(ResStatus.Succeeded, "ok", info)
 
@@ -132,6 +132,6 @@ class YomkFunctionPool(YomkService):
         # 内省：全量函数元信息，读锁内构造结构化快照列表
         # （msg 恒 "ok"，数据走 data；函数总数由列表长度承载）
         with self._functions_mutex.gen_rlock():
-            infos = [FuncInfo(name, entry.msg_name, entry.description)
+            infos = [FunctionEntryInfo(name, entry.msg_name, entry.description)
                      for name, entry in sorted(self._functions.items())]
-        return Response(ResStatus.Succeeded, "ok", FuncInfoList(infos))
+        return Response(ResStatus.Succeeded, "ok", FunctionEntryInfoList(infos))

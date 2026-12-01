@@ -131,16 +131,16 @@ LOOP_ENTRY_INFO_DESC = """
 查询单个事件循环的内省快照：运行态、积压数、默认处理函数元信息与队列头 tag 采样。
 
 # Inputs
-EventLoopQuery 包：loop_name 循环名（按字面量精确匹配，不做切分）；tag_count 队列头采样条数（缺省 3）。
+EventLoopLocator 包：loop_name 循环名（按字面量精确匹配，不做切分）；tag_count 队列头采样条数（缺省 3）。
 
 # Outputs
-data 为 EventLoopInfo 包（loop_name/running/pending/has_default_func/msg_name/next_tags），msg "ok"。
+data 为 EventLoopEntryInfo 包（loop_name/running/pending/has_default_func/msg_name/next_tags），msg "ok"。
 
 # Behavior
 同步快照读取，持队列锁拷贝后逐项填充；幂等。
 
 # Notes
-tag_count 仅接受 int 且非 bool、范围 0..2^64-1，否则回退 3；为 0 时 next_tags 为空；采样存 tag 原值（空串保留）；循环不存在 → Failed（WARN 携循环名）；msg 非 EventLoopQuery → Failed。
+tag_count 仅接受 int 且非 bool、范围 0..2^64-1，否则回退 3；为 0 时 next_tags 为空；采样存 tag 原值（空串保留）；循环不存在 → Failed（WARN 携循环名）；msg 非 EventLoopLocator → Failed。
 """
 LOOP_ALL_DESC = """
 # Overview
@@ -150,7 +150,7 @@ LOOP_ALL_DESC = """
 无（不带请求包）。
 
 # Outputs
-data 为 EventLoopInfoList 包，msg "ok"。
+data 为 EventLoopEntryInfoList 包，msg "ok"。
 
 # Behavior
 同步执行：锁内拷贝循环引用，锁外逐循环取快照（每个固定采样队列头 3 条 tag）；幂等。

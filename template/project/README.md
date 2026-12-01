@@ -42,7 +42,7 @@ TemplateProject/
 
 | 目录 | 职责 |
 |------|------|
-| `boot/` | 程序生命周期管理（before/start/after），路径推导、Context 创建、按需启动服务 |
+| `boot/` | 程序生命周期管理（before/start/after），路径推导、ContextOpts 创建、按需启动服务 |
 | `config/` | 配置文件目录 |
 | `interfaces/` | 工程对外接口声明集中管理：消息包（ProjectMsg.py）+ URL/语义描述常量（ConfigServiceUrl.py，按服务分子文件，install_func 第三/四参引用） |
 | `services/` | 所有服务实现，按业务类别分子目录存放 |
@@ -69,7 +69,7 @@ main.py → boot/MyBoot.py 一条线读完全部要素，启动运行即可在�
 | 服务与路由 | 派生 `YomkService`，`init()` 内 `install_func`；url = 服务名 + funcName | `ConfigService` |
 | 语义描述与内省 | DESC 五章节描述常量（`install_func` 第四参）+ `srv_info().functions()` 消费 | `interfaces/ConfigServiceUrl.py` / `MyBoot.after` |
 | 自定义消息收发 | 继承 `YomkMsg`（TYPE_NAME 自动全限定）、`unpack` 判真假 | `/get` `/set` |
-| Context 全局 K-V | `ctx().key(k).value(msg).create()` 写、`.msg(cls).with_default(d).get()` 读 | 配置文件路径 |
+| ContextOpts 全局 K-V | `ctx().key(k).value(msg).create()` 写、`.msg(cls).with_default(d).get()` 读 | 配置文件路径 |
 | 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async_(cb).msg(m).request()` | `MyBoot.after` |
 | EventLoop | `event_loop().loop(n).handle_fn(fn).start()` / `.msg(m).loop(n).post()` | `MyBoot.after` |
 | FunctionPool | `fn_pool().fn_name(n).fn(f).install()` / `.msg(m).call()` | `MyBoot.after` |

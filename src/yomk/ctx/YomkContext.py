@@ -3,12 +3,12 @@ from readerwriterlock import rwlock
 from yomk._diag import warn as diag_warn
 from yomk.ctx.ContextGroup import ContextGroup
 from yomk.msgs.ctx import (
-    Context,
     ContextChecker,
     ContextGroupInfo,
     ContextGroupInfoList,
-    ContextGroupKey,
+    ContextLocator,
     ContextMonitor,
+    ContextOpts,
 )
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.std_msg import String, StringArray
@@ -18,17 +18,17 @@ from yomk.url.ctx import (
     CTX_ALL_DESC,
     CTX_CREATE_DESC,
     CTX_DESTROY_DESC,
-    CTX_GET_DESC,
-    CTX_GROUPS_DESC,
-    CTX_ENTRY_INFO_DESC,
-    CTX_KEYS_DESC,
-    CTX_SET_CHECKER_DESC,
-    CTX_SET_DESC,
-    CTX_SET_MONITOR_DESC,
     CTX_DISABLE_CHECKER_DESC,
     CTX_DISABLE_MONITOR_DESC,
     CTX_ENABLE_CHECKER_DESC,
     CTX_ENABLE_MONITOR_DESC,
+    CTX_ENTRY_INFO_DESC,
+    CTX_GET_DESC,
+    CTX_GROUPS_DESC,
+    CTX_KEYS_DESC,
+    CTX_SET_CHECKER_DESC,
+    CTX_SET_DESC,
+    CTX_SET_MONITOR_DESC,
 )
 
 
@@ -46,11 +46,11 @@ class YomkContext(YomkService):
         self._custom_group_mutex = rwlock.RWLockFair()
 
     def init(self):
-        self.install_func("/create", self.create, Context.TYPE_NAME, CTX_CREATE_DESC)
-        self.install_func("/destroy", self.destroy, ContextGroupKey.TYPE_NAME,
+        self.install_func("/create", self.create, ContextOpts.TYPE_NAME, CTX_CREATE_DESC)
+        self.install_func("/destroy", self.destroy, ContextLocator.TYPE_NAME,
                           CTX_DESTROY_DESC)
-        self.install_func("/get", self.get, Context.TYPE_NAME, CTX_GET_DESC)
-        self.install_func("/set", self.set, Context.TYPE_NAME, CTX_SET_DESC)
+        self.install_func("/get", self.get, ContextOpts.TYPE_NAME, CTX_GET_DESC)
+        self.install_func("/set", self.set, ContextOpts.TYPE_NAME, CTX_SET_DESC)
         self.install_func("/enable_checker", self.enable_checker, String.TYPE_NAME,
                           CTX_ENABLE_CHECKER_DESC)
         self.install_func("/disable_checker", self.disable_checker, String.TYPE_NAME,
@@ -65,7 +65,7 @@ class YomkContext(YomkService):
                           CTX_SET_MONITOR_DESC)
         self.install_func("/groups", self.groups, "", CTX_GROUPS_DESC)
         self.install_func("/keys", self.keys, String.TYPE_NAME, CTX_KEYS_DESC)
-        self.install_func("/entry_info", self.entry_info, ContextGroupKey.TYPE_NAME,
+        self.install_func("/entry_info", self.entry_info, ContextLocator.TYPE_NAME,
                           CTX_ENTRY_INFO_DESC)
         self.install_func("/all", self.list_all, "", CTX_ALL_DESC)
 
@@ -195,7 +195,7 @@ class YomkContext(YomkService):
         return Response(ResStatus.Succeeded, "disable checker success")
 
     def create(self, msg):
-        r = unpack(msg, Context)
+        r = unpack(msg, ContextOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -219,7 +219,7 @@ class YomkContext(YomkService):
         return Response(ResStatus.Succeeded, "create context success")
 
     def destroy(self, msg):
-        r = unpack(msg, ContextGroupKey)
+        r = unpack(msg, ContextLocator)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -238,7 +238,7 @@ class YomkContext(YomkService):
         return Response(ResStatus.Succeeded, "destroy context success")
 
     def get(self, msg):
-        r = unpack(msg, Context)
+        r = unpack(msg, ContextOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -263,7 +263,7 @@ class YomkContext(YomkService):
         return Response(ResStatus.Succeeded, "get context success", value)
 
     def set(self, msg):
-        r = unpack(msg, Context)
+        r = unpack(msg, ContextOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
 
@@ -298,7 +298,7 @@ class YomkContext(YomkService):
         return Response(ResStatus.Succeeded, "ok", StringArray(group.keys()))
 
     def entry_info(self, msg):
-        r = unpack(msg, ContextGroupKey)
+        r = unpack(msg, ContextLocator)
         if not r:
             return Response(ResStatus.Failed, r.error)
 

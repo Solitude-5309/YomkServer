@@ -32,7 +32,7 @@ import time
 
 from yomk.msgs import String
 from yomk.msgs.server import ResStatus
-from yomk.msgs.log import Log
+from yomk.msgs.log import LogOpts
 from yomk.server import YomkService, server
 from yomk.ctx import ctx
 from yomk.event_loop import event_loop
@@ -136,21 +136,21 @@ def main():
           "file_log_error_tag 未初始化返回 Invalid")
     check(log().to_file("guard.log").tag("tag").debug("hello") == ResStatus.Invalid,
           "file_log_debug_tag 未初始化返回 Invalid")
-    check(log_mgr().console().level(Log.eInfo).disable() == ResStatus.Invalid,
+    check(log_mgr().console().level(LogOpts.eInfo).disable() == ResStatus.Invalid,
           "off_console_log_info 未初始化返回 Invalid")
-    check(log_mgr().console().level(Log.eWarn).disable() == ResStatus.Invalid,
+    check(log_mgr().console().level(LogOpts.eWarn).disable() == ResStatus.Invalid,
           "off_console_log_warn 未初始化返回 Invalid")
-    check(log_mgr().console().level(Log.eError).disable() == ResStatus.Invalid,
+    check(log_mgr().console().level(LogOpts.eError).disable() == ResStatus.Invalid,
           "off_console_log_error 未初始化返回 Invalid")
-    check(log_mgr().console().level(Log.eDebug).disable() == ResStatus.Invalid,
+    check(log_mgr().console().level(LogOpts.eDebug).disable() == ResStatus.Invalid,
           "off_console_log_debug 未初始化返回 Invalid")
-    check(log_mgr().console().level(Log.eInfo).enable() == ResStatus.Invalid,
+    check(log_mgr().console().level(LogOpts.eInfo).enable() == ResStatus.Invalid,
           "on_console_log_info 未初始化返回 Invalid")
-    check(log_mgr().console().level(Log.eWarn).enable() == ResStatus.Invalid,
+    check(log_mgr().console().level(LogOpts.eWarn).enable() == ResStatus.Invalid,
           "on_console_log_warn 未初始化返回 Invalid")
-    check(log_mgr().console().level(Log.eError).enable() == ResStatus.Invalid,
+    check(log_mgr().console().level(LogOpts.eError).enable() == ResStatus.Invalid,
           "on_console_log_error 未初始化返回 Invalid")
-    check(log_mgr().console().level(Log.eDebug).enable() == ResStatus.Invalid,
+    check(log_mgr().console().level(LogOpts.eDebug).enable() == ResStatus.Invalid,
           "on_console_log_debug 未初始化返回 Invalid")
     check(log_mgr().console().loggers().status == ResStatus.Invalid,
           "entry_info_loggers 未初始化返回 Invalid")

@@ -49,7 +49,7 @@ import threading
 import time
 
 from yomk.msgs.server import ResStatus
-from yomk.msgs.log import Log
+from yomk.msgs.log import LogOpts
 from yomk.server import server as server_api
 from yomk.log import log, log_mgr
 
@@ -639,7 +639,7 @@ def main():
         return log().to_file(name).tag("lg3s5").error(msg)
 
     def switch_level(level, enable):
-        levels = (Log.eDebug, Log.eInfo, Log.eWarn, Log.eError)
+        levels = (LogOpts.eDebug, LogOpts.eInfo, LogOpts.eWarn, LogOpts.eError)
         if enable:
             return log_mgr().console().level(levels[level]).enable()
         return log_mgr().console().level(levels[level]).disable()
@@ -802,13 +802,13 @@ def main():
             th.join()
 
     # ---- 收尾：四级别全 ON + file sink 落盘 ----
-    check(log_mgr().console().level(Log.eDebug).enable() ==
+    check(log_mgr().console().level(LogOpts.eDebug).enable() ==
           ResStatus.Succeeded, "S5: 收尾 ON debug Succeeded")
-    check(log_mgr().console().level(Log.eInfo).enable() ==
+    check(log_mgr().console().level(LogOpts.eInfo).enable() ==
           ResStatus.Succeeded, "S5: 收尾 ON info Succeeded")
-    check(log_mgr().console().level(Log.eWarn).enable() ==
+    check(log_mgr().console().level(LogOpts.eWarn).enable() ==
           ResStatus.Succeeded, "S5: 收尾 ON warn Succeeded")
-    check(log_mgr().console().level(Log.eError).enable() ==
+    check(log_mgr().console().level(LogOpts.eError).enable() ==
           ResStatus.Succeeded, "S5: 收尾 ON error Succeeded")
     check(log_mgr().file(k_file_sink).flush() == ResStatus.Succeeded,
           "S5: 收尾 file sink WRITE Succeeded")

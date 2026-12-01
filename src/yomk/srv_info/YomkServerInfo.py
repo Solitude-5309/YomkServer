@@ -2,9 +2,9 @@ import weakref
 from typing import TYPE_CHECKING
 
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs.srv_info import ServerServiceInfo, ServerServiceInfoList
+from yomk.msgs.srv_info import ServiceInfo, ServiceInfoList
 from yomk.msgs.std_msg import String, StringArray
-from yomk.msgs.fn_pool import FuncInfoList
+from yomk.msgs.fn_pool import FunctionEntryInfoList
 from yomk.msgs.YomkMsg import unpack
 from yomk.server import YomkService
 from yomk.url.srv_info import (
@@ -72,10 +72,10 @@ class YomkServerInfo(YomkService):
             return Response(ResStatus.Failed, "server has been destroyed")
 
         infos = server.service_func_infos(srv_name)
-        # 结构化清单：FuncInfo 三字段与 /function 单查、/all 聚合同族
+        # 结构化清单：FunctionEntryInfo 三字段与 /function 单查、/all 聚合同族
         # （func_name 为带 / 前缀 url 段）；显式 sorted 输出；服务不存在时返回空表（Succeeded）
         funcs = [infos[name] for name in sorted(infos.keys())]
-        return Response(ResStatus.Succeeded, "ok", FuncInfoList(funcs))
+        return Response(ResStatus.Succeeded, "ok", FunctionEntryInfoList(funcs))
 
     def entry_info(self, msg):
         r = unpack(msg, String)
@@ -103,7 +103,7 @@ class YomkServerInfo(YomkService):
             return Response(ResStatus.Failed, "server has been destroyed")
 
         # 命中：结构化包恒挂，数据全部走 data（msg 恒 "ok"）；
-        # 复用 FuncInfo，与函数池 /name 单查端点同族
+        # 复用 FunctionEntryInfo，与函数池 /name 单查端点同族
         for name in sorted(server.service_names()):
             if name == srv_name:
                 info = server.service_func_infos(srv_name).get(func_name)
@@ -123,11 +123,11 @@ class YomkServerInfo(YomkService):
             return Response(ResStatus.Failed, "server has been destroyed")
 
         # 同现实现取数序：service_names() 一次，再逐服务 service_func_infos()；
-        # FuncInfo 三字段与 /function 单查同族整体复用（func_name 为带 / 前缀 url 段）
+        # FunctionEntryInfo 三字段与 /function 单查同族整体复用（func_name 为带 / 前缀 url 段）
         infos = []
         for srv_name in sorted(server.service_names()):
             func_infos = server.service_func_infos(srv_name)
-            infos.append(ServerServiceInfo(
+            infos.append(ServiceInfo(
                 srv_name, [func_infos[name] for name in sorted(func_infos.keys())]))
         # msg 恒 "ok"，数据走 data（结构化层级列表：服务 → 函数元信息）
-        return Response(ResStatus.Succeeded, "ok", ServerServiceInfoList(infos))
+        return Response(ResStatus.Succeeded, "ok", ServiceInfoList(infos))

@@ -6,11 +6,11 @@ ctx 域链式上下文键值 Builder。
 from yomk._diag import error as diag_error
 from yomk._diag import warn as diag_warn
 from yomk.msgs.ctx import (
-    Context,
     ContextChecker,
     ContextGroupInfoList,
-    ContextGroupKey,
+    ContextLocator,
     ContextMonitor,
+    ContextOpts,
 )
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.std_msg import String, StringArray
@@ -105,7 +105,7 @@ class ContextValueBuilder:
         if _facade.current_server() is None:
             diag_error("YomkServer is not initialized")
             return self._default
-        res = _facade.api_request(CTX_GET, Context(self._key, self._default, self._group))
+        res = _facade.api_request(CTX_GET, ContextOpts(self._key, self._default, self._group))
         if res.status == ResStatus.Succeeded:
             if res.data is None:
                 return self._default
@@ -179,7 +179,7 @@ class ContextBuilder:
         创建上下文键并写入值；键已存在、键为空或值为空时失败，返回三态 ResStatus。
         """
         return _facade.chain_status(_facade.api_request(
-            CTX_CREATE, Context(self._key, self._value, self._group)))
+            CTX_CREATE, ContextOpts(self._key, self._value, self._group)))
 
     def set(self):
         """Replace the whole context value.
@@ -188,7 +188,7 @@ class ContextBuilder:
         返回三态 ResStatus。
         """
         return _facade.chain_status(_facade.api_request(
-            CTX_SET, Context(self._key, self._value, self._group)))
+            CTX_SET, ContextOpts(self._key, self._value, self._group)))
 
     def destroy(self):
         """Destroy a context key; fails if the key does not exist.
@@ -196,7 +196,7 @@ class ContextBuilder:
         销毁上下文键；键不存在时失败，返回三态 ResStatus。
         """
         return _facade.chain_status(_facade.api_request(
-            CTX_DESTROY, ContextGroupKey(self._group, self._key)))
+            CTX_DESTROY, ContextLocator(self._group, self._key)))
 
     def checker_fn(self, check_func):
         # checker 槽缺省填充 "check"；显式误配在注册期诊断
@@ -274,7 +274,7 @@ class ContextBuilder:
         guard = self._require_server()
         if guard:
             return guard
-        return _facade.api_request(CTX_ENTRY_INFO, ContextGroupKey(self._group, self._key))
+        return _facade.api_request(CTX_ENTRY_INFO, ContextLocator(self._group, self._key))
 
     def groups(self):
         """Return all group names as a plain list.

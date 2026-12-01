@@ -9,12 +9,12 @@ from yomk.log import _logSourceLoc  # 私有子模块：不随包根 __init__ �
 from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.YomkMsg import unpack
 from yomk.msgs.log import (
-    LoggerInfoList,
     ConsoleLogProxy,
     FileLogProxy,
-    Log,
-    LogFile,
-    LoggerQuery,
+    LogFileOpts,
+    LogOpts,
+    LoggerEntryInfoList,
+    LoggerLocator,
 )
 from yomk.msgs.server import ResStatus, Response
 from yomk.server import _facade
@@ -72,32 +72,32 @@ class SinkLogBuilder:
     def info(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_FILE_LOG,
-            Log(Log.eInfo, _chain_log_content(self._loc, args), self._sink, self._tag)))
+            LogOpts(LogOpts.eInfo, _chain_log_content(self._loc, args), self._sink, self._tag)))
 
     def warn(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_FILE_LOG,
-            Log(Log.eWarn, _chain_log_content(self._loc, args), self._sink, self._tag)))
+            LogOpts(LogOpts.eWarn, _chain_log_content(self._loc, args), self._sink, self._tag)))
 
     def error(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_FILE_LOG,
-            Log(Log.eError, _chain_log_content(self._loc, args), self._sink, self._tag)))
+            LogOpts(LogOpts.eError, _chain_log_content(self._loc, args), self._sink, self._tag)))
 
     def debug(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_FILE_LOG,
-            Log(Log.eDebug, _chain_log_content(self._loc, args), self._sink, self._tag)))
+            LogOpts(LogOpts.eDebug, _chain_log_content(self._loc, args), self._sink, self._tag)))
 
     def trace(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_FILE_LOG,
-            Log(Log.eTrace, _chain_log_content(self._loc, args), self._sink, self._tag)))
+            LogOpts(LogOpts.eTrace, _chain_log_content(self._loc, args), self._sink, self._tag)))
 
     def fatal(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_FILE_LOG,
-            Log(Log.eFatal, _chain_log_content(self._loc, args), self._sink, self._tag)))
+            LogOpts(LogOpts.eFatal, _chain_log_content(self._loc, args), self._sink, self._tag)))
 
 
 class LogBuilder:
@@ -129,32 +129,32 @@ class LogBuilder:
     def info(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_CONSOLE_LOG,
-            Log(Log.eInfo, _chain_log_content(self._loc, args), self._tag, self._tag)))
+            LogOpts(LogOpts.eInfo, _chain_log_content(self._loc, args), self._tag, self._tag)))
 
     def warn(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_CONSOLE_LOG,
-            Log(Log.eWarn, _chain_log_content(self._loc, args), self._tag, self._tag)))
+            LogOpts(LogOpts.eWarn, _chain_log_content(self._loc, args), self._tag, self._tag)))
 
     def error(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_CONSOLE_LOG,
-            Log(Log.eError, _chain_log_content(self._loc, args), self._tag, self._tag)))
+            LogOpts(LogOpts.eError, _chain_log_content(self._loc, args), self._tag, self._tag)))
 
     def debug(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_CONSOLE_LOG,
-            Log(Log.eDebug, _chain_log_content(self._loc, args), self._tag, self._tag)))
+            LogOpts(LogOpts.eDebug, _chain_log_content(self._loc, args), self._tag, self._tag)))
 
     def trace(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_CONSOLE_LOG,
-            Log(Log.eTrace, _chain_log_content(self._loc, args), self._tag, self._tag)))
+            LogOpts(LogOpts.eTrace, _chain_log_content(self._loc, args), self._tag, self._tag)))
 
     def fatal(self, *args):
         return _facade.chain_status(_facade.api_request(
             LOG_CONSOLE_LOG,
-            Log(Log.eFatal, _chain_log_content(self._loc, args), self._tag, self._tag)))
+            LogOpts(LogOpts.eFatal, _chain_log_content(self._loc, args), self._tag, self._tag)))
 
 
 class ConsoleMgrBuilder:
@@ -172,7 +172,7 @@ class ConsoleMgrBuilder:
 
     def __init__(self, name):
         self._name = name
-        self._level = Log.eInfo
+        self._level = LogOpts.eInfo
         self._proxy = None
 
     def level(self, lv):
@@ -181,11 +181,11 @@ class ConsoleMgrBuilder:
 
     def enable(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_ENABLE_CONSOLE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
+            LOG_ENABLE_CONSOLE_LOG_BY_LEVEL, LogOpts(self._level, "", self._name)))
 
     def disable(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_DISABLE_CONSOLE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
+            LOG_DISABLE_CONSOLE_LOG_BY_LEVEL, LogOpts(self._level, "", self._name)))
 
     def proxy(self, fn):
         self._proxy = fn
@@ -206,7 +206,7 @@ class ConsoleMgrBuilder:
 
     def info(self):
         return _facade.api_request(
-            LOG_ENTRY_INFO, LoggerQuery(self._name, "console"))
+            LOG_ENTRY_INFO, LoggerLocator(self._name, "console"))
 
     def status(self):
         return _facade.api_request(LOG_CONSOLE_GLOBAL_STATE, None)
@@ -227,7 +227,7 @@ class FileMgrBuilder:
     def __init__(self, name, dir_):
         self._name = name
         self._dir = dir_
-        self._level = Log.eInfo
+        self._level = LogOpts.eInfo
         self._proxy = None
 
     def level(self, lv):
@@ -236,11 +236,11 @@ class FileMgrBuilder:
 
     def enable(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_ENABLE_FILE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
+            LOG_ENABLE_FILE_LOG_BY_LEVEL, LogOpts(self._level, "", self._name)))
 
     def disable(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_DISABLE_FILE_LOG_BY_LEVEL, Log(self._level, "", self._name)))
+            LOG_DISABLE_FILE_LOG_BY_LEVEL, LogOpts(self._level, "", self._name)))
 
     def proxy(self, fn):
         self._proxy = fn
@@ -261,14 +261,14 @@ class FileMgrBuilder:
 
     def info(self):
         return _facade.api_request(
-            LOG_ENTRY_INFO, LoggerQuery(self._name, "file"))
+            LOG_ENTRY_INFO, LoggerLocator(self._name, "file"))
 
     def status(self):
         return _facade.api_request(LOG_FILE_GLOBAL_STATE, None)
 
     def create(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_CREATE_FILE_LOGGER, LogFile(self._name, self._dir)))
+            LOG_CREATE_FILE_LOGGER, LogFileOpts(self._name, self._dir)))
 
     def flush(self):
         return _facade.chain_status(
@@ -310,7 +310,7 @@ class LocBuilder:
 
 
 class LogMgrBuilder:
-    """Log management builder returned by log_mgr().
+    """LogOpts management builder returned by log_mgr().
 
     日志管理 Builder：dir 累积 + console/file/location 分面 + 全量内省。
 
@@ -339,7 +339,7 @@ class LogMgrBuilder:
     def all(self):
         res = _facade.api_request(LOG_ALL, None)
         if res.status == ResStatus.Succeeded:
-            r = unpack(res.data, LoggerInfoList)
+            r = unpack(res.data, LoggerEntryInfoList)
             if not r:
                 return Response(ResStatus.Failed, r.error)
             res.data = r.msg.items

@@ -34,7 +34,7 @@ import shutil
 import sys
 import tempfile
 
-from yomk.msgs.log import Log
+from yomk.msgs.log import LogOpts
 from yomk.log.ConsoleLogger import ConsoleLogger  # 白盒测试直用内部类，非公开面
 from yomk.log.FileLogger import FileLogger
 
@@ -91,10 +91,10 @@ def main():
     check(logger.get_name() == "lg1_direct_console", "setName/getName 往返一致")
 
     # 四级别输出：级别标签 + [名] + 内容
-    out = capture(lambda: (logger.log(Log.eDebug, "", "lg1_dc_debug_marker"),
-                           logger.log(Log.eInfo, "", "lg1_dc_info_marker"),
-                           logger.log(Log.eWarn, "", "lg1_dc_warn_marker"),
-                           logger.log(Log.eError, "", "lg1_dc_error_marker")))
+    out = capture(lambda: (logger.log(LogOpts.eDebug, "", "lg1_dc_debug_marker"),
+                           logger.log(LogOpts.eInfo, "", "lg1_dc_info_marker"),
+                           logger.log(LogOpts.eWarn, "", "lg1_dc_warn_marker"),
+                           logger.log(LogOpts.eError, "", "lg1_dc_error_marker")))
     check("[DEBUG] [lg1_direct_console] lg1_dc_debug_marker" in out,
           "eDebug 输出行格式（[DEBUG] [名] 内容）")
     check("[INFO ] [lg1_direct_console] lg1_dc_info_marker" in out, "eInfo 输出行格式")
@@ -114,12 +114,12 @@ def main():
     long_name = "L" * 4096
     long_logger.set_name(long_name)
     check(long_logger.get_name() == long_name, "4096 字符超长名 setName/getName 一致")
-    out = capture(lambda: long_logger.log(Log.eInfo, "", ""))
+    out = capture(lambda: long_logger.log(LogOpts.eInfo, "", ""))
     check(("[INFO ] [" + long_name + "] ") in out, "超长名 + 空内容日志正常输出")
 
     # tag 显示语义：tag 非空显示 [tag]，空 tag 回退 [日志器名]
-    out = capture(lambda: (logger.log(Log.eInfo, "lg1_dc_tag", "lg1_dc_tagged_marker"),
-                           logger.log(Log.eInfo, "", "lg1_dc_fallback_marker")))
+    out = capture(lambda: (logger.log(LogOpts.eInfo, "lg1_dc_tag", "lg1_dc_tagged_marker"),
+                           logger.log(LogOpts.eInfo, "", "lg1_dc_fallback_marker")))
     check("[INFO ] [lg1_dc_tag] lg1_dc_tagged_marker" in out,
           "tag 非空显示 [tag]（tag 优先于日志器名）")
     check("[INFO ] [lg1_direct_console] lg1_dc_fallback_marker" in out,
@@ -128,42 +128,42 @@ def main():
     # 级别门控：默认全开 → 关断隔离 → 恢复 → unknown 按 Info 门控
     gate_logger = ConsoleLogger()
     gate_logger.set_name("lg1_dc_gate")
-    check(gate_logger.is_level_on(Log.eDebug) and
-          gate_logger.is_level_on(Log.eInfo) and
-          gate_logger.is_level_on(Log.eWarn) and
-          gate_logger.is_level_on(Log.eError),
+    check(gate_logger.is_level_on(LogOpts.eDebug) and
+          gate_logger.is_level_on(LogOpts.eInfo) and
+          gate_logger.is_level_on(LogOpts.eWarn) and
+          gate_logger.is_level_on(LogOpts.eError),
           "14a: 新实例四级门控默认全开")
 
     # 14b 关断隔离：Info 关断后自身无输出，其余级别不受影响
-    gate_logger.set_level_on(Log.eInfo, False)
-    check(not gate_logger.is_level_on(Log.eInfo),
+    gate_logger.set_level_on(LogOpts.eInfo, False)
+    check(not gate_logger.is_level_on(LogOpts.eInfo),
           "14b: is_level_on 反查 Info 关断生效")
-    check(gate_logger.is_level_on(Log.eWarn), "14b: 关断 Info 不影响其他级别")
+    check(gate_logger.is_level_on(LogOpts.eWarn), "14b: 关断 Info 不影响其他级别")
     # check 须在捕获作用域外（否则断言输出被重定向吞没，下同）
     out_gate_off = capture(lambda: (
-        gate_logger.log(Log.eInfo, "", "lg1_dc_gate_off_marker"),
-        gate_logger.log(Log.eWarn, "", "lg1_dc_gate_warn_marker")))
+        gate_logger.log(LogOpts.eInfo, "", "lg1_dc_gate_off_marker"),
+        gate_logger.log(LogOpts.eWarn, "", "lg1_dc_gate_warn_marker")))
     check("lg1_dc_gate_off_marker" not in out_gate_off, "14b: 关断级别无输出")
     check("[WARN ] [lg1_dc_gate] lg1_dc_gate_warn_marker" in out_gate_off,
           "14b: 未关断级别输出不受影响")
 
     # 14c 恢复：重开后输出恢复
-    gate_logger.set_level_on(Log.eInfo, True)
-    check(gate_logger.is_level_on(Log.eInfo), "14c: is_level_on 反查恢复生效")
+    gate_logger.set_level_on(LogOpts.eInfo, True)
+    check(gate_logger.is_level_on(LogOpts.eInfo), "14c: is_level_on 反查恢复生效")
     out_gate_on = capture(
-        lambda: gate_logger.log(Log.eInfo, "", "lg1_dc_gate_on_marker"))
+        lambda: gate_logger.log(LogOpts.eInfo, "", "lg1_dc_gate_on_marker"))
     check("[INFO ] [lg1_dc_gate] lg1_dc_gate_on_marker" in out_gate_on,
           "14c: 恢复后输出正常")
 
     # 14d unknown 级别按 Info 门控：关 Info 后 log(99) 在门控层直接丢弃
     # （不进入 default 降级分支，无 unknown level 提示）；恢复后降级行为回归
-    gate_logger.set_level_on(Log.eInfo, False)
+    gate_logger.set_level_on(LogOpts.eInfo, False)
     out_gate_bad = capture(
         lambda: gate_logger.log(99, "", "lg1_dc_gate_bad_marker"))
     check("lg1_dc_gate_bad_marker" not in out_gate_bad and
           "unknown log level" not in out_gate_bad,
           "14d: unknown 级别随 Info 门控直接丢弃（无降级提示）")
-    gate_logger.set_level_on(Log.eInfo, True)
+    gate_logger.set_level_on(LogOpts.eInfo, True)
     out_gate_bad2 = capture(
         lambda: gate_logger.log(99, "", "lg1_dc_gate_bad2_marker"))
     check("unknown log level 99, fallback to Info" in out_gate_bad2 and
@@ -187,10 +187,10 @@ def main():
           "init 建多级目录与空日志文件")
 
     # log 四级别：入缓冲不落盘
-    fl.log(Log.eDebug, "", "lg1_df_debug_marker")
-    fl.log(Log.eInfo, "", "lg1_df_info_marker")
-    fl.log(Log.eWarn, "", "lg1_df_warn_marker")
-    fl.log(Log.eError, "", "lg1_df_error_marker")
+    fl.log(LogOpts.eDebug, "", "lg1_df_debug_marker")
+    fl.log(LogOpts.eInfo, "", "lg1_df_info_marker")
+    fl.log(LogOpts.eWarn, "", "lg1_df_warn_marker")
+    fl.log(LogOpts.eError, "", "lg1_df_error_marker")
     # 非法级别 default 降级 Info 入缓冲（CHECK 在捕获作用域外）
     out_bad = capture(lambda: fl.log(99, "", "lg1_df_badlevel_marker"))
     check("unknown log level 99, fallback to Info" in out_bad,
@@ -216,7 +216,7 @@ def main():
           "二次 write 无重复内容（缓冲已清空）")
 
     # 空内容 log 仍成行（追加 1 行）
-    fl.log(Log.eInfo, "", "")
+    fl.log(LogOpts.eInfo, "", "")
     fl.write()
     content2 = read_file(log_file)
     check(len(content2) > size_after and "[INFO ] " in content2[size_after:],
@@ -224,14 +224,14 @@ def main():
 
     # 1MB 超长内容往返
     big = "B" * (1024 * 1024)
-    fl.log(Log.eInfo, "", big)
+    fl.log(LogOpts.eInfo, "", big)
     fl.write()
     content3 = read_file(log_file)
     check(big in content3, "1MB 超长内容完整落盘")
 
     # tag 前缀语义：tag 非空行内追加 [tag] 段，空 tag 不加前缀
-    fl.log(Log.eInfo, "lg1_df_tag", "lg1_df_tagged_marker")
-    fl.log(Log.eInfo, "", "lg1_df_untagged_marker")
+    fl.log(LogOpts.eInfo, "lg1_df_tag", "lg1_df_tagged_marker")
+    fl.log(LogOpts.eInfo, "", "lg1_df_untagged_marker")
     fl.write()
     content_tag = read_file(log_file)
     check("[INFO ] [lg1_df_tag] lg1_df_tagged_marker" in content_tag,
@@ -245,7 +245,7 @@ def main():
     fail_fl = FileLogger()
     fail_fl.set_name("lg1_writefail")
     fail_fl.set_dir(regular_file)   # <普通文件>/lg1_writefail.log 无法打开
-    fail_fl.log(Log.eInfo, "", "lg1_df_writefail_marker")
+    fail_fl.log(LogOpts.eInfo, "", "lg1_df_writefail_marker")
     out_fail = capture(fail_fl.write)
     check("open log file failed: " + regular_file + "/lg1_writefail.log" in out_fail,
           "write 打不开文件走错误提示分支")
@@ -266,7 +266,7 @@ def main():
     dtor_fl.set_name("lg1_dtor")
     dtor_fl.set_dir(dtor_dir)
     dtor_fl.init()
-    dtor_fl.log(Log.eInfo, "", "lg1_df_dtor_marker")
+    dtor_fl.log(LogOpts.eInfo, "", "lg1_df_dtor_marker")
     holder.append(dtor_fl)
     del dtor_fl           # 不显式 write，释放最后引用触发 __del__
     holder.clear()        # holder 同步释放，至此最后引用归零
@@ -311,16 +311,16 @@ def main():
     gate_log_file = os.path.join(gate_dir, "lg1_df_gate.log")
 
     # 15a 新实例四级门控默认全开
-    check(gate_fl.is_level_on(Log.eDebug) and gate_fl.is_level_on(Log.eInfo)
-          and gate_fl.is_level_on(Log.eWarn) and gate_fl.is_level_on(Log.eError),
+    check(gate_fl.is_level_on(LogOpts.eDebug) and gate_fl.is_level_on(LogOpts.eInfo)
+          and gate_fl.is_level_on(LogOpts.eWarn) and gate_fl.is_level_on(LogOpts.eError),
           "15a: 新实例四级门控默认全开")
 
     # 15b 关断隔离：Info 关断后 log 不入缓冲（write 落盘不增长），其余级别不受影响
-    gate_fl.set_level_on(Log.eInfo, False)
-    check(not gate_fl.is_level_on(Log.eInfo), "15b: is_level_on 反查 Info 关断生效")
-    check(gate_fl.is_level_on(Log.eWarn), "15b: 关断 Info 不影响其他级别")
-    gate_fl.log(Log.eInfo, "", "lg1_df_gate_off_marker")
-    gate_fl.log(Log.eWarn, "", "lg1_df_gate_warn_marker")
+    gate_fl.set_level_on(LogOpts.eInfo, False)
+    check(not gate_fl.is_level_on(LogOpts.eInfo), "15b: is_level_on 反查 Info 关断生效")
+    check(gate_fl.is_level_on(LogOpts.eWarn), "15b: 关断 Info 不影响其他级别")
+    gate_fl.log(LogOpts.eInfo, "", "lg1_df_gate_off_marker")
+    gate_fl.log(LogOpts.eWarn, "", "lg1_df_gate_warn_marker")
     gate_fl.write()
     gate_content = read_file(gate_log_file)
     check("lg1_df_gate_off_marker" not in gate_content, "15b: 关断级别不落盘")
@@ -328,16 +328,16 @@ def main():
           "15b: 未关断级别落盘不受影响")
 
     # 15c 恢复：重开后输出恢复
-    gate_fl.set_level_on(Log.eInfo, True)
-    check(gate_fl.is_level_on(Log.eInfo), "15c: is_level_on 反查恢复生效")
-    gate_fl.log(Log.eInfo, "", "lg1_df_gate_on_marker")
+    gate_fl.set_level_on(LogOpts.eInfo, True)
+    check(gate_fl.is_level_on(LogOpts.eInfo), "15c: is_level_on 反查恢复生效")
+    gate_fl.log(LogOpts.eInfo, "", "lg1_df_gate_on_marker")
     gate_fl.write()
     gate_content2 = read_file(gate_log_file)
     check("[INFO ] lg1_df_gate_on_marker" in gate_content2, "15c: 恢复后落盘正常")
 
     # 15d unknown 级别按 Info 门控：关 Info 后 log(99) 门控层直接丢弃
     # （不进入 default 降级分支，无 unknown level 提示）；恢复后降级行为回归
-    gate_fl.set_level_on(Log.eInfo, False)
+    gate_fl.set_level_on(LogOpts.eInfo, False)
     size_before_bad = os.path.getsize(gate_log_file)
     out_bad_gate = capture(lambda: gate_fl.log(
         99, "", "lg1_df_gate_bad_marker"))
@@ -346,7 +346,7 @@ def main():
           "15d: unknown 级别随 Info 门控直接丢弃（无降级提示）")
     check(os.path.getsize(gate_log_file) == size_before_bad,
           "15d: 关断期间 log(99) 不落盘（文件不增长）")
-    gate_fl.set_level_on(Log.eInfo, True)
+    gate_fl.set_level_on(LogOpts.eInfo, True)
     out_bad_gate2 = capture(lambda: gate_fl.log(
         99, "", "lg1_df_gate_bad2_marker"))
     gate_fl.write()

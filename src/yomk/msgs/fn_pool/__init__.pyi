@@ -1,6 +1,6 @@
-from yomk.msgs.fn_pool.FnPoolMsg import CallFunction as CallFunction
-from yomk.msgs.fn_pool.FnPoolMsg import FuncInfo as FuncInfo
-from yomk.msgs.fn_pool.FnPoolMsg import FuncInfoList as FuncInfoList
-from yomk.msgs.fn_pool.FnPoolMsg import Function as Function
+from yomk.msgs.fn_pool.FnPoolMsg import FunctionCaller as FunctionCaller
+from yomk.msgs.fn_pool.FnPoolMsg import FunctionEntryInfo as FunctionEntryInfo
+from yomk.msgs.fn_pool.FnPoolMsg import FunctionEntryInfoList as FunctionEntryInfoList
+from yomk.msgs.fn_pool.FnPoolMsg import FunctionOpts as FunctionOpts
 
 __all__: list[str]

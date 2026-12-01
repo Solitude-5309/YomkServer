@@ -4,7 +4,7 @@
 
 ## 四条铁律
 
-1. **定义**：消息类必须 `class Xxx(YomkMsg)`（`from yomk.msgs import YomkMsg`）。`TYPE_NAME` 自动生成（最近一级父包 + "." + `__qualname__`，如 `yomk.msgs.ctx.Context`），随重命名自动跟随，**禁止手写**——类体显式定义 `TYPE_NAME` 直接 `TypeError`（对齐 C++ 只能经 `YOMK_DEFINE_MSG` 生成）；生成后即只读常量，类与实例上赋值/删除均抛 `AttributeError`（对齐 C++ `static constexpr`）。
+1. **定义**：消息类必须 `class Xxx(YomkMsg)`（`from yomk.msgs import YomkMsg`）。`TYPE_NAME` 自动生成（最近一级父包 + "." + `__qualname__`，如 `yomk.msgs.ctx.ContextOpts`），随重命名自动跟随，**禁止手写**——类体显式定义 `TYPE_NAME` 直接 `TypeError`（对齐 C++ 只能经 `YOMK_DEFINE_MSG` 生成）；生成后即只读常量，类与实例上赋值/删除均抛 `AttributeError`（对齐 C++ `static constexpr`）。
 2. **声明**：`install_func` 第三参一律传 `Xxx.TYPE_NAME`（std 类同规，如 `String.TYPE_NAME`），**禁止手写报文串**（旧写法 `install_func("/x", fn, "Xxx")` 已废弃）。
 3. **校验**：端点体内 `r = unpack(msg, Xxx)` → `if not r: return Response(ResStatus.Failed, r.error)`，命中字段取 `r.msg.<field>`。**框架不做分发校验**（责任在端点作者）；失败文案由 `unpack` 内联生成——期望侧为 TYPE_NAME，实际侧体系内对象报自身 TYPE_NAME、体系外对象报宿主类名（如 `"str"`）。
 4. **载荷**：发送侧（`server().url().msg()` / `self.request()` / `fn_pool().msg()` / `event_loop().msg()` / `Event(...)`）**不设类型门槛**——任意对象（含 `None`、`dict`/`list`、体系外自定义类）原样直传，框架不做实例校验；**是否需要强类型由接收端自行决定**（`unpack` 判假 / `require_msg_instance` 守卫，或直接按原生对象使用）。**例外**：`ctx().value()` / `with_default()` 是强类型 K-V 存储，值仍须具体消息实例或 `None`（裸值 `TypeError`）。
@@ -43,7 +43,7 @@ Python 是动态类型的，框架**不在发送侧卡类型**；强类型是接
 ## std 类与 List
 
 - 标量 `String/Bool/Int/Float/Bytes`（字段 `value`），数组 `BoolArray/IntArray/FloatArray/StringArray`（字段 `items`），定义于 `yomk.msgs.std_msg`；
-- 结构化清单用各域 List msg（`ContextKeyInfoList`、`FuncInfoList` 等，字段 `items`）；
+- 结构化清单用各域 List msg（`ContextEntryInfoList`、`FunctionEntryInfoList` 等，字段 `items`）；
 - 内省端点（`/all` 等）返回 **List msg 实例**（裸链直调时）；链式门面读路径已解包、返回裸 list——两种形态不要混认。
 
 ## 实战陷阱（已发生，勿重蹈）

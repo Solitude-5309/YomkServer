@@ -176,7 +176,7 @@ Type Define
 统一存放常量定义、类型定义等可复用公共定义
 """
 
-# Context
+# ContextOpts
 CTX_CONFIG_PATH = "config_path"
 
 # 工程版本号（单一来源：本文件）
@@ -225,10 +225,10 @@ CFG_VERSION = "/ConfigService/version"
 # /ConfigService/* —— 内省描述常量（与上方 URL 常量按序一一对应）
 CFG_LOAD_DESC = """
 # Overview
-从 Context 指定路径加载配置文件（JSON），整体载入内存配置表。
+从 ContextOpts 指定路径加载配置文件（JSON），整体载入内存配置表。
 
 # Inputs
-无（不带请求包）；配置文件路径取自 Context 键 config_path（String 包，缺省空串）。
+无（不带请求包）；配置文件路径取自 ContextOpts 键 config_path（String 包，缺省空串）。
 
 # Outputs
 data 无负载，msg "ok"。
@@ -237,7 +237,7 @@ data 无负载，msg "ok"。
 同步执行：读取文件并 json 解析后整体替换内存表；dot-path 嵌套键在 /get 时逐段解析，本端点不做展平。
 
 # Notes
-Context 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed（msg 携带路径与异常），此时内存表保留旧值不清空。
+ContextOpts 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed（msg 携带路径与异常），此时内存表保留旧值不清空。
 """
 CFG_GET_DESC = """
 # Overview
@@ -273,10 +273,10 @@ data 无负载，msg "ok"。
 """
 CFG_RELOAD_DESC = """
 # Overview
-重新从 Context 指定路径读取配置文件，整体替换内存配置表。
+重新从 ContextOpts 指定路径读取配置文件，整体替换内存配置表。
 
 # Inputs
-无（不带请求包）；路径取自 Context 键 config_path。
+无（不带请求包）；路径取自 ContextOpts 键 config_path。
 
 # Outputs
 data 无负载，msg "ok"。
@@ -285,7 +285,7 @@ data 无负载，msg "ok"。
 同步执行：与 /load 同一读取逻辑；加载成功整体替换内存表，失败保留旧表（不清空后重试）。
 
 # Notes
-Context 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed 且旧表保留。
+ContextOpts 无路径键或值为空串 → Failed；文件打不开或 JSON 解析失败 → Failed 且旧表保留。
 """
 CFG_VERSION_DESC = """
 # Overview
@@ -489,7 +489,7 @@ TemplateProject/
 
 | 目录 | 职责 |
 |------|------|
-| `boot/` | 程序生命周期管理（before/start/after），路径推导、Context 创建、按需启动服务 |
+| `boot/` | 程序生命周期管理（before/start/after），路径推导、ContextOpts 创建、按需启动服务 |
 | `config/` | 配置文件目录 |
 | `interfaces/` | 工程对外接口声明集中管理：消息包（ProjectMsg.py）+ URL/语义描述常量（ConfigServiceUrl.py，按服务分子文件，install_func 第三/四参引用） |
 | `services/` | 所有服务实现，按业务类别分子目录存放 |
@@ -516,7 +516,7 @@ main.py → boot/MyBoot.py 一条线读完全部要素，启动运行即可在�
 | 服务与路由 | 派生 `YomkService`，`init()` 内 `install_func`；url = 服务名 + funcName | `ConfigService` |
 | 语义描述与内省 | DESC 五章节描述常量（`install_func` 第四参）+ `srv_info().functions()` 消费 | `interfaces/ConfigServiceUrl.py` / `MyBoot.after` |
 | 自定义消息收发 | 继承 `YomkMsg`（TYPE_NAME 自动全限定）、`unpack` 判真假 | `/get` `/set` |
-| Context 全局 K-V | `ctx().key(k).value(msg).create()` 写、`.msg(cls).with_default(d).get()` 读 | 配置文件路径 |
+| ContextOpts 全局 K-V | `ctx().key(k).value(msg).create()` 写、`.msg(cls).with_default(d).get()` 读 | 配置文件路径 |
 | 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async_cb(cb).msg(m).request()` | `MyBoot.after` |
 | EventLoop | `event_loop().loop(n).handle_fn(fn).start()` / `.msg(m).loop(n).post()` | `MyBoot.after` |
 | FunctionPool | `fn_pool().fn_name(n).fn(f).install()` / `.msg(m).call()` | `MyBoot.after` |
@@ -600,7 +600,7 @@ server().boot(MyBoot(["/ConfigService", "/UserService"])).run()
 
 ---
 
-## 示例2：Context Checker/Monitor
+## 示例2：ContextOpts Checker/Monitor
 
 ```python
 from yomk.msgs import String
@@ -715,7 +715,7 @@ resp = (event_loop().msg(String("task_4")).loop("worker_loop")
 if resp.status == ResStatus.Succeeded:
     log().info("event result: ", resp.msg)
 
-# 内省：单循环状态 + 队列头 n 条 tag 采样（EventLoopInfo：loop_name/running/pending/has_default_func/msg_name/next_tags）
+# 内省：单循环状态 + 队列头 n 条 tag 采样（EventLoopEntryInfo：loop_name/running/pending/has_default_func/msg_name/next_tags）
 event_loop().loop("worker_loop").tag_count(5).info()
 event_loop().loops()            # 全部循环名
 
@@ -769,7 +769,7 @@ resp = fn_pool().fn_name("validate_amount").msg(String("100.5")).call()
 # 同名重复 install = 运行时热替换（返回 Succeeded，无需先注销；诊断 WARN 与 Response.msg 同串 "function '<名>' already exists, hot-swap to current function"）
 fn_pool().fn_name("calc_sum").fn(calc_sum_v2).install()
 
-# 单函数内省：命中 msg 恒 "ok"，data 为 FuncInfo 包（func_name/msg_name/description）
+# 单函数内省：命中 msg 恒 "ok"，data 为 FunctionEntryInfo 包（func_name/msg_name/description）
 resp = fn_pool().fn_name("calc_sum").info()   # msg_name=IntArray.TYPE_NAME, description="对整数列表求和"
 
 # 注销与未命中口径（not-found 归 Failed 不归 Invalid）
@@ -837,26 +837,26 @@ server().init()
 resp = srv_info().services()
 # resp.data: ["/DemoService", "/YomkContext", "/YomkEventLoop", ...]
 
-# 指定服务的函数结构化清单（data 为 FuncInfo 列表，与单查同族；服务不存在返回空清单）
+# 指定服务的函数结构化清单（data 为 FunctionEntryInfo 列表，与单查同族；服务不存在返回空清单）
 resp = srv_info().srv_name("/DemoService").functions()
-# resp.data: [FuncInfo("/no_type"), FuncInfo("/with_type", "MyData"),
-#             FuncInfo("/with_desc", "MyData", WITH_DESC)]
+# resp.data: [FunctionEntryInfo("/no_type"), FunctionEntryInfo("/with_type", "MyData"),
+#             FunctionEntryInfo("/with_desc", "MyData", WITH_DESC)]
 
-# 单函数元信息（命中 msg 恒 "ok"，data 为 FuncInfo 包：func_name/msg_name/description）
+# 单函数元信息（命中 msg 恒 "ok"，data 为 FunctionEntryInfo 包：func_name/msg_name/description）
 srv_info().fn_url("/DemoService/with_desc").info()  # ok, msg_name="MyData", description=WITH_DESC
 srv_info().fn_url("/DemoService/with_type").info()  # ok, msg_name="MyData"
 srv_info().fn_url("/DemoService/no_type").info()    # ok, msg_name 空串（未声明）
 srv_info().fn_url("/DemoService/not_exist").info()  # Failed
 
-# 全量拓扑：ServerServiceInfo 层级列表（service_name 服务名 + funcs 函数元信息列表，与单查同族）
+# 全量拓扑：ServiceInfo 层级列表（service_name 服务名 + funcs 函数元信息列表，与单查同族）
 resp = srv_info().all()
 ```
 
-说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().loggers()/info()/status()/all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
+说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（ContextOpts 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().loggers()/info()/status()/all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
 
 ## 示例6：日志
 
-六级别 `debug/info/warn/error/trace/fatal`（枚举 `Log.eTrace=0 … eFatal=5`）；**tag 即控制台日志器名，首次使用惰性创建，缺省名 `main`**。
+六级别 `debug/info/warn/error/trace/fatal`（枚举 `LogOpts.eTrace=0 … eFatal=5`）；**tag 即控制台日志器名，首次使用惰性创建，缺省名 `main`**。
 
 ```python
 
@@ -873,14 +873,14 @@ log().error("failed to connect:", False)      # bool 输出 false
 
 # 级别门控两级主闸并联（AND）：无具名 = 全局主闸，具名 = 逐器门控（未命中 Failed 不惰性创建、不触碰主闸）；
 # 控制台与文件两套主闸/两套开关完全独立
-log_mgr().console().level(Log.eDebug).disable()             # 控制台主闸关 DEBUG
-log_mgr().console("biz").level(Log.eInfo).disable()         # 逐器：仅 biz 的 INFO 无输出
-log_mgr().console("biz").level(Log.eInfo).enable()          # 恢复（info_on 回归 true）
+log_mgr().console().level(LogOpts.eDebug).disable()             # 控制台主闸关 DEBUG
+log_mgr().console("biz").level(LogOpts.eInfo).disable()         # 逐器：仅 biz 的 INFO 无输出
+log_mgr().console("biz").level(LogOpts.eInfo).enable()          # 恢复（info_on 回归 true）
 
 # 内省：单查/清单/全局主闸（info/all 条目报逐器门控层真值；条目 on 但无输出 → 查 status() 主闸层归因）
-resp = log_mgr().console("main").info()    # LoggerInfo：logger_name/type/dir/logger_state
+resp = log_mgr().console("main").info()    # LoggerEntryInfo：logger_name/type/dir/logger_state
 resp = log_mgr().console().loggers()              # 控制台日志器名清单（字典序）
-resp = log_mgr().console().status()            # 全局主闸 LoggerState：trace_on…fatal_on 六开关 + proxy_on
+resp = log_mgr().console().status()            # 全局主闸 LoggerStatus：trace_on…fatal_on 六开关 + proxy_on
 resp = log_mgr().file().status()               # 文件侧主闸（proxy_on 报文件代理态；与控制台独立）
 resp = log_mgr().all()                         # 全部日志器及逐器门控状态
 
@@ -892,8 +892,8 @@ log_mgr().file("app").remove()                        # 删除（console+file �
 log_mgr().file("app").remove()                        # Failed（两表皆未命中）
 # 注：缺省 "main" 无特殊保护，删除后下次写控制台日志会惰性重建
 
-# 控制台代理：每条先过代理，收 Log 包（level/log/logger/tag），False 消费不再输出、True 穿透；None 卸载
-def my_log_proxy(log: Log) -> bool:
+# 控制台代理：每条先过代理，收 LogOpts 包（level/log/logger/tag），False 消费不再输出、True 穿透；None 卸载
+def my_log_proxy(log: LogOpts) -> bool:
     print(f"[{log.tag}] {log.log}")
     return False
 
@@ -901,7 +901,7 @@ log_mgr().console().proxy(my_log_proxy).apply()
 log_mgr().console().proxy(None).apply()      # 卸载；status()/all() 的 proxy_on 随之回到 False
 
 # 文件代理与控制台代理相互独立：False 该条不落盘、True 穿透默认落盘
-log_mgr().file().proxy(lambda log: log.level != Log.eDebug).apply()   # 拦 DEBUG
+log_mgr().file().proxy(lambda log: log.level != LogOpts.eDebug).apply()   # 拦 DEBUG
 log_mgr().file().proxy(None).apply()
 
 # 位置前缀三开关（进程级，控制台与文件同时生效；默认关/开/关 = 仅行号；apply() 恒 Succeeded）

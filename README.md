@@ -6,7 +6,7 @@ Python Modular Fast Development Framework (Cython)
 
 YomkServerPy 是 YomkServer 的 Python 版本：核心服务逻辑以 Cython 编译为 C 扩展加速，对外提供纯 Python API。遵循关注点分离、约定优于配置的设计哲学，沿用"一切皆服务，一切皆请求"的设计理念，通过标准化的通信接口和灵活的模块机制，实现系统组件的高度解耦和动态组合。
 
-- **进程内服务总线**：服务（`YomkService`）注册到服务器（`YomkServer`），通过 URL 格式 `"/服务名/功能函数名"` 进行同步或异步调用。两级模块化——`YomkService` 封装独立业务域或技术组件，`Function` 为服务内以唯一 URL 路径标识的功能单元
+- **进程内服务总线**：服务（`YomkService`）注册到服务器（`YomkServer`），通过 URL 格式 `"/服务名/功能函数名"` 进行同步或异步调用。两级模块化——`YomkService` 封装独立业务域或技术组件，`FunctionOpts` 为服务内以唯一 URL 路径标识的功能单元
 - **轻量消息包**：继承 `YomkMsg` 定义消息类，实例直接作为请求负载传入、经回包 `data` 返回，属性直接访问；发送侧载荷任意对象直传，需要强类型时端点自行 `unpack` / 守卫
 - **开箱即用内置能力**：`server().init()` 即自动装配共享上下文、线程隔离事件循环、动态函数池、分级日志与服务内省五个内置模块，无需额外配置
 - **链式域入口**：七个域入口——`server()` / `log()` / `log_mgr()` / `ctx()` / `event_loop()` / `fn_pool()` / `srv_info()`——以"前置累积 + 无参终结"的链式形态暴露全部能力，屏蔽底层 URL 路由；API 是壳而非墙，需要时可直接取 `server().instance()` 裸调 `request()`
@@ -17,7 +17,7 @@ YomkServerPy 是 YomkServer 的 Python 版本：核心服务逻辑以 Cython 编
 
 | 模块 | 简述 |
 |---|---|
-| [服务（`YomkService` / `Function`）](docs/YomkServer.md) | 两级模块化的载体：服务封装独立业务域或技术组件，`install_func()` 安装服务内功能函数（第三参期望类型、第四参五章节内省描述） |
+| [服务（`YomkService` / `FunctionOpts`）](docs/YomkServer.md) | 两级模块化的载体：服务封装独立业务域或技术组件，`install_func()` 安装服务内功能函数（第三参期望类型、第四参五章节内省描述） |
 | [共享上下文（`YomkContext`）](docs/YomkContext.md) | 全局键值状态增删改查，支持变更前校验门控（Checker）与变更监控（Monitor） |
 | [线程隔离事件循环（`YomkEventLoop`）](docs/YomkEventLoop.md) | 单线程 FIFO 执行队列：同循环内保序、跨循环并行，适配 I/O 密集与高并发调度 |
 | [动态函数池（`YomkFunctionPool`）](docs/YomkFunctionPool.md) | 函数统一注册与调度，支持同名热替换，面向过程范式快速迭代 |
@@ -66,7 +66,7 @@ class MyService(YomkService):
             return Response(ResStatus.Failed, r.error)
         return Response(ResStatus.Succeeded, f"hello {r.msg.value}")
 
-# 2. 初始化框架（自动启动内置服务：Context / FunctionPool / EventLoop / Logger / ServerInfo）
+# 2. 初始化框架（自动启动内置服务：ContextOpts / FunctionPool / EventLoop / Logger / ServerInfo）
 server().init()
 
 # 3. 注册自定义服务
@@ -184,9 +184,9 @@ ctx().all()                              # 跨组聚合：组 → 键元信息�
 ctx().key("speed_ratio").group("robot_a").value(Float(1.0)).create()
 ```
 
-组名约定：组名经 `.group(g)` 分面指定，缺省 `"main"`；键所属组随 `ContextKeyInfo.group` 一并内省返回。空组名返回 `Invalid` `"group name is empty"`；非 main 组首次寻址即自动创建，监控池每组自持（每组一个单线程池，随建组只增不减）。
+组名约定：组名经 `.group(g)` 分面指定，缺省 `"main"`；键所属组随 `ContextEntryInfo.group` 一并内省返回。空组名返回 `Invalid` `"group name is empty"`；非 main 组首次寻址即自动创建，监控池每组自持（每组一个单线程池，随建组只增不减）。
 
-内部结构：Context 功能承载在 `ContextGroup`（底层实例组，不继承 `YomkService`）上——键存储、checker/monitor 门控开关与单线程异步监控池均为每组自持，内省快照携带所属组名。`YomkContext` 服务持默认组成员 `_main`（组名 "main"，成员直取免查找）与自定义组表 `_custom_group`（dict + 读写锁），负责 14 个端点的装配与组路由：处理函数统一"解出组名 → `find_group` 定位 → 组实例委托"。`find_group` 三段式：空组名返回 `Invalid "group name is empty"`；main 成员直取；非 main 读锁快查自定义组表、未命中写锁内惰性自动创建（组不支持销毁，只增不减，同名寻址复用同组）。
+内部结构：ContextOpts 功能承载在 `ContextGroup`（底层实例组，不继承 `YomkService`）上——键存储、checker/monitor 门控开关与单线程异步监控池均为每组自持，内省快照携带所属组名。`YomkContext` 服务持默认组成员 `_main`（组名 "main"，成员直取免查找）与自定义组表 `_custom_group`（dict + 读写锁），负责 14 个端点的装配与组路由：处理函数统一"解出组名 → `find_group` 定位 → 组实例委托"。`find_group` 三段式：空组名返回 `Invalid "group name is empty"`；main 成员直取；非 main 读锁快查自定义组表、未命中写锁内惰性自动创建（组不支持销毁，只增不减，同名寻址复用同组）。
 
 完整可运行演示见 `examples/ExampleYomkContext.py`（创建/读取/更新/销毁、checker 拒绝/接受、异步监控）。
 
@@ -229,7 +229,7 @@ fn_pool().fn_name("greet").fn(greet).msg_name(String.TYPE_NAME).description("向
 # 调用（未注册的名字返回 Failed；阻塞至函数执行完成；载荷任意对象）
 resp = fn_pool().fn_name("calc").msg(String("data")).call()
 
-# 单函数内省：命中 msg 恒 "ok"，data 为 FuncInfo 包（func_name/msg_name/description）
+# 单函数内省：命中 msg 恒 "ok"，data 为 FunctionEntryInfo 包（func_name/msg_name/description）
 resp = fn_pool().fn_name("greet").get_info()
 
 # 同名重复 install 即运行时热替换，下一次调用执行新实现，无需重启
@@ -264,16 +264,16 @@ log().tag("biz").info("user login, id=", 7)   # 同族 warn/error/debug/trace/fa
 
 # 2. 级别开关两级主闸并联：console()/file() 空名 = 全局主闸，具名 = 逐器门控单个日志器，
 #    输出取两层 AND；控制台与文件两套主闸相互独立
-log_mgr().console().level(Log.eDebug).disable()      # 控制台主闸关 DEBUG
-log_mgr().console("biz").level(Log.eInfo).disable()  # 具名逐器关断：仅 biz 的 INFO 无输出（未命中 Failed 不惰性创建）
-resp = log_mgr().console().status()      # 查控制台主闸状态（LoggerState：六开关 + proxy_on）
+log_mgr().console().level(LogOpts.eDebug).disable()      # 控制台主闸关 DEBUG
+log_mgr().console("biz").level(LogOpts.eInfo).disable()  # 具名逐器关断：仅 biz 的 INFO 无输出（未命中 Failed 不惰性创建）
+resp = log_mgr().console().status()      # 查控制台主闸状态（LoggerStatus：六开关 + proxy_on）
 resp = log_mgr().file().status()         # 查文件主闸状态（逐器真值条目走 .get_info()/.all()）
-log_mgr().console("biz").level(Log.eInfo).enable()   # 具名恢复
-log_mgr().file().level(Log.eDebug).disable()         # 文件主闸关 DEBUG（与控制台独立）
+log_mgr().console("biz").level(LogOpts.eInfo).enable()   # 具名恢复
+log_mgr().file().level(LogOpts.eDebug).disable()         # 文件主闸关 DEBUG（与控制台独立）
 
 # 3. 日志代理：每条控制台日志先过代理，返回 False 消费该条（不再输出）；文件代理与之相互独立
 log_mgr().console().proxy(lambda log: False).apply()               # 传 None 卸载，恢复默认输出
-log_mgr().file().proxy(lambda log: log.level != Log.eDebug).apply()  # 文件代理拦 DEBUG（False 不落盘）
+log_mgr().file().proxy(lambda log: log.level != LogOpts.eDebug).apply()  # 文件代理拦 DEBUG（False 不落盘）
 
 # 4. 位置前缀三开关（进程级，控制台与文件同时生效；默认仅行号 [N]，apply() 恒 Succeeded）
 log_mgr().location().show_file(True).show_func(True).apply()
@@ -301,11 +301,11 @@ from yomk.srv_info import srv_info
 # 服务清单（data 为服务名列表）
 resp = srv_info().services()
 
-# 指定服务的功能函数结构化清单（data 为 FuncInfo 列表：func_name/msg_name/description，
+# 指定服务的功能函数结构化清单（data 为 FunctionEntryInfo 列表：func_name/msg_name/description，
 # 与单查、全量拓扑同族；不存在服务返回空表）
 resp = srv_info().srv_name("/MotionService").functions()
 
-# 单函数元信息：命中返回结构化 FuncInfo 包（msg 恒 "ok"，
+# 单函数元信息：命中返回结构化 FunctionEntryInfo 包（msg 恒 "ok"，
 # msg_name=期望消息类型名、description=函数说明）；不存在返回 Failed
 resp = srv_info().fn_url("/MotionService/move").get_info()
 
@@ -320,7 +320,7 @@ resp = srv_info().all()
 ### 9. 服务生命周期与弱绑定 (Weak Binding)
 
 - **deinit 的四个触发时机**：`server().srv_name(n).remove()` 删除单个服务、`server().shutdown()` 关闭全部服务、同名服务被 `add()` 热替换（旧服务先 deinit 再注册新服务）、忘记关闭时进程退出经 atexit 兜底。覆写 `deinit()` 用于停止线程、注销外部资源。
-- **弱绑定**：服务成员函数注册到**外部子系统**（函数池 / 事件循环 / Context checker·monitor / 异步响应回调）时必须经 `self.weak_func(方法)` 包装——服务删除后回调自动判活失效（按 `discard` 声明给出契约返回值），避免访问已注销服务的 `self`；`discard` 省略时由消费槽位按 API 形态自动填充缺省（checker→`"check"`、monitor→`"none"`、函数池/事件循环→`"response"`），显式声明与槽位不符注册期即诊断；`install_func()` 注册到本服务函数表已自动弱绑定，无需手动处理。
+- **弱绑定**：服务成员函数注册到**外部子系统**（函数池 / 事件循环 / ContextOpts checker·monitor / 异步响应回调）时必须经 `self.weak_func(方法)` 包装——服务删除后回调自动判活失效（按 `discard` 声明给出契约返回值），避免访问已注销服务的 `self`；`discard` 省略时由消费槽位按 API 形态自动填充缺省（checker→`"check"`、monitor→`"none"`、函数池/事件循环→`"response"`），显式声明与槽位不符注册期即诊断；`install_func()` 注册到本服务函数表已自动弱绑定，无需手动处理。
 
 详见 [服务总线 YomkServer.md](docs/YomkServer.md)。
 
@@ -517,10 +517,10 @@ L13 起旧伞门面已删除，按域显式导入替代：
 | `log()` / `log_mgr()` / `ConsoleLogger` / `FileLogger` | `from yomk.log import log, log_mgr`；`from yomk.log.ConsoleLogger import ConsoleLogger`、`from yomk.log.FileLogger import FileLogger`（包根不导出） |
 | `YomkServerInfo` | `from yomk.srv_info.YomkServerInfo import YomkServerInfo`（包根不导出） |
 | `ResStatus` / `Response` | `from yomk.msgs.server import ResStatus, Response`（旧 `YomkResponse` 更名 `Response`） |
-| `Context` 等 ctx 消息 | `from yomk.msgs.ctx import ...` |
-| `Function` 等 fn_pool 消息 | `from yomk.msgs.fn_pool import ...` |
-| `Log` 等 log 消息 | `from yomk.msgs.log import ...` |
-| `ServerServiceInfo` | `from yomk.msgs.srv_info import ServerServiceInfo` |
+| `ContextOpts` 等 ctx 消息 | `from yomk.msgs.ctx import ...` |
+| `FunctionOpts` 等 fn_pool 消息 | `from yomk.msgs.fn_pool import ...` |
+| `LogOpts` 等 log 消息 | `from yomk.msgs.log import ...` |
+| `ServiceInfo` | `from yomk.msgs.srv_info import ServiceInfo` |
 | `server().services()/functions()/fn_url()/get_info()/all()` | 改道 `from yomk.srv_info import srv_info`：`srv_info().services()` 等（服务内省自 server 域移至 srv_info 域） |
 | `YomkApi._yomk_*` 诊断开关 | `from yomk.log._logSourceLoc import ...`（共享六级诊断在 `yomk._diag`） |
 | `__version__` | `from yomk.server import __version__` 或 `yomk.<域>.__version__` |

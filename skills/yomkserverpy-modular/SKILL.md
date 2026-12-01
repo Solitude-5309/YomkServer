@@ -63,7 +63,7 @@ TemplateProject/
 
 ### 关键约定
 
-1. `MyBoot.before()`：输出 starting 提示，通过 `Path(__file__)` 推导配置路径，以消息实例存入 Context（`ctx().key(CTX_CONFIG_PATH).value(String(path)).create()`）
+1. `MyBoot.before()`：输出 starting 提示，通过 `Path(__file__)` 推导配置路径，以消息实例存入 ContextOpts（`ctx().key(CTX_CONFIG_PATH).value(String(path)).create()`）
 2. `MyBoot.start()`：服务创建器映射表（lambda 惰性创建 `XxxService(server().instance())`）+ `srv_names` 按需启动，`server().srv(cls, name).create()` 失败返回 -1
 3. `MyBoot.after()`：请求链一律引用 URL 常量（`interfaces/ConfigServiceUrl.py`）——调用 `/load` 加载配置，随后请求 `/get`（name、description）与 `/version`（工程版本号）并输出；末尾四段极简演示内省消费（`srv_info().functions()`）/异步请求（`async_cb(cb)`）/EventLoop（post）/FunctionPool（call），各带一行注释
 4. 消息类继承 `YomkMsg`（`TYPE_NAME` 自动生成），集中定义在 `interfaces/ProjectMsg.py`；URL/内省描述常量集中在 `interfaces/ConfigServiceUrl.py`（URL 在前、DESC 在后按序对应）；业务载荷推荐用消息实例承载，强类型需求由接收端自行 `unpack` / 守卫
@@ -175,12 +175,12 @@ def init(self):
     return 0
 
 srv_info().services()                              # 服务列表（data 为服务名列表）
-srv_info().srv_name("/XxxService").functions()     # 函数结构化清单（data 为 FuncInfo 列表：func_name/msg_name/description）
-srv_info().fn_url("/XxxService/my_desc").info()  # 单函数元信息（结构化 FuncInfo 包，msg 恒 "ok"；未命中 Failed）
-srv_info().all()                                   # 全量拓扑（ServerServiceInfo 层级列表：service_name + funcs）
+srv_info().srv_name("/XxxService").functions()     # 函数结构化清单（data 为 FunctionEntryInfo 列表：func_name/msg_name/description）
+srv_info().fn_url("/XxxService/my_desc").info()  # 单函数元信息（结构化 FunctionEntryInfo 包，msg 恒 "ok"；未命中 Failed）
+srv_info().all()                                   # 全量拓扑（ServiceInfo 层级列表：service_name + funcs）
 ```
 
-服务器层内省之外，四个内置模块均提供模块内层内省链（Context 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().loggers()/info()/status()` 与 `log_mgr().all()`——`.all()` 仅 `log_mgr()` 直调可达），见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
+服务器层内省之外，四个内置模块均提供模块内层内省链（ContextOpts 的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().loggers()/info()/status()` 与 `log_mgr().all()`——`.all()` 仅 `log_mgr()` 直调可达），见 [reference.md](reference.md) 对应小节与 [examples.md](examples.md) 示例5。
 
 ## 任务三：创建扩展库
 
@@ -250,7 +250,7 @@ class MyService(YomkService):
     def init(self):
         # 1) 函数池：服务删除后 call() 得 Failed + 契约消息
         fn_pool().fn_name("my_work").fn(self.weak_func(self.my_work)).install()
-        # 2) Context checker/monitor：前提是键已存在（先 create 再注册）
+        # 2) ContextOpts checker/monitor：前提是键已存在（先 create 再注册）
         ctx().key("k").value(String("v")).create()
         ctx().key("k").checker_fn(self.weak_func(self.my_check, discard="check")).apply()
         ctx().key("k").monitor_fn(self.weak_func(self.my_monitor, discard="none")).apply()
@@ -290,15 +290,15 @@ class MyService(YomkService):
 
 1. 每个 Service 只负责单一业务域
 2. 服务间通过 `server().url(u).msg(msg).request()` 通信，不直接引用
-3. 共享状态用 Context，耗时操作用 EventLoop，公共函数用 FunctionPool
+3. 共享状态用 ContextOpts，耗时操作用 EventLoop，公共函数用 FunctionPool
 4. 消息定义集中 `interfaces/ProjectMsg.py`，URL/描述常量集中 `interfaces/ConfigServiceUrl.py`，服务实现放 `services/`
-5. 配置路径通过 Context 传递，不用构造参数
-6. **注册到外部子系统（函数池 / 事件循环 / Context checker·monitor / 异步响应回调）的服务成员函数必须 `self.weak_func(...)`**——服务删除或 shutdown 后回调自动失效，不得访问已注销服务的 `self`
+5. 配置路径通过 ContextOpts 传递，不用构造参数
+6. **注册到外部子系统（函数池 / 事件循环 / ContextOpts checker·monitor / 异步响应回调）的服务成员函数必须 `self.weak_func(...)`**——服务删除或 shutdown 后回调自动失效，不得访问已注销服务的 `self`
 7. **状态码口径**：成功 `Succeeded`；存在性未命中（服务/键/函数/循环不存在）用 `Failed`（`Failed`）归 not-found；入参非法用 `Invalid`（`Invalid`）——三态口径全框架一致，not-found 不得归 Invalid
 
 ### 日志
 
-- 业务体内日志用发射链：`log().tag(tag).info(*args)`（六级别 `debug/info/warn/error/trace/fatal`，级别枚举 `Log.eTrace=0..eFatal=5`），位置前缀 `[行号]` 自动注入调用处
+- 业务体内日志用发射链：`log().tag(tag).info(*args)`（六级别 `debug/info/warn/error/trace/fatal`，级别枚举 `LogOpts.eTrace=0..eFatal=5`），位置前缀 `[行号]` 自动注入调用处
 - 无独立 tag 需求时省略 `.tag()`（缺省日志器名 `"main"`；tag 即日志器名，首次使用惰性创建）
 - 文件日志先注册再发射：`log_mgr().dir(d).file(name).create()` → `log().to_file(name).tag(tag).info(*args)`（`to_file` 未知名 `Failed`、不惰性创建）
 - 输出行格式：`[YYYY-MM-DD HH:MM:SS.mmm] [INFO ] [tag] [行号] 内容`

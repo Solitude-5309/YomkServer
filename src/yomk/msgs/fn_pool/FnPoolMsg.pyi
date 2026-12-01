@@ -2,7 +2,7 @@ from typing import Any, Callable, Optional
 from yomk.msgs.YomkMsg import YomkMsg
 
 
-class FuncInfo(YomkMsg):
+class FunctionEntryInfo(YomkMsg):
     func_name: str
     msg_name: str
     description: str
@@ -15,7 +15,7 @@ class FuncInfo(YomkMsg):
     ) -> None: ...
 
 
-class Function(YomkMsg):
+class FunctionOpts(YomkMsg):
     name: str
     func: Optional[Callable[[Any], Any]]
     msg_name: str
@@ -25,14 +25,14 @@ class Function(YomkMsg):
                  msg_name: str = "", description: str = "") -> None: ...
 
 
-class CallFunction(YomkMsg):
+class FunctionCaller(YomkMsg):
     name: str
     msg: Optional[YomkMsg]
 
     def __init__(self, name: str, msg: Optional[YomkMsg]) -> None: ...
 
 
-class FuncInfoList(YomkMsg):
-    items: list[FuncInfo]
+class FunctionEntryInfoList(YomkMsg):
+    items: list[FunctionEntryInfo]
 
-    def __init__(self, items: list[FuncInfo] | None = None) -> None: ...
+    def __init__(self, items: list[FunctionEntryInfo] | None = None) -> None: ...

@@ -270,7 +270,7 @@ def main():
             fn_pool().fn_name(name).uninstall()
 
     def introspect_worker():
-        # 内省线程：轮询 INFO_ALL 并记录快照（解包 FuncInfoList 取列表长度）
+        # 内省线程：轮询 INFO_ALL 并记录快照（解包 FunctionEntryInfoList 取列表长度）
         for _ in range(k_introspect_rounds):
             resp = fn_pool().all()
             if resp.status == ResStatus.Succeeded and isinstance(resp.data, list):

@@ -34,7 +34,7 @@ import contextlib
 import sys
 
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs.ctx import CheckStatus, Context
+from yomk.msgs.ctx import CheckStatus, ContextOpts
 from yomk.server import YomkServer, YomkService
 from yomk.ctx.builder import ContextBuilder  # 白盒：直用内部 builder 验证槽位适配
 from yomk.fn_pool.builder import FnPoolBuilder
@@ -101,7 +101,7 @@ def test_alive_callbacks(server):
     cb_macro = srv.make_macro_cb()
 
     cb_void()
-    ctx = Context("key", None)
+    ctx = ContextOpts("key", None)
     resp = cb_resp(None)
     status = cb_check(ctx)
     int_ret = cb_int(None)
@@ -140,7 +140,7 @@ def test_destroy_discard(server):
 
     gc.collect()
     cb_void()
-    ctx = Context("key", None)
+    ctx = ContextOpts("key", None)
     resp = cb_resp(None)
     status = cb_check(ctx)
     int_ret = cb_int(None)

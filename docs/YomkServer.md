@@ -27,7 +27,7 @@ Python 链对象按值持有、无悬垂风险，但 `log()` 域入口在调用�
 
 | 链 | 终结与返回 |
 |---|---|
-| `server().async_thread(n)` | `.init()`：初始化单例并自动启动内置服务（Logger / Context / EventLoop / FunctionPool / ServerInfo），无返回值；`n` 为异步请求线程池大小（省略 = 0 自动检测），仅首次生效；进程内幂等，并挂 atexit 兜底销毁。派生服务的 `init()` 建议显式 `return 0` 表示初始化成功 |
+| `server().async_thread(n)` | `.init()`：初始化单例并自动启动内置服务（Logger / ContextOpts / EventLoop / FunctionPool / ServerInfo），无返回值；`n` 为异步请求线程池大小（省略 = 0 自动检测），仅首次生效；进程内幂等，并挂 atexit 兜底销毁。派生服务的 `init()` 建议显式 `return 0` 表示初始化成功 |
 | — | `.version()`：版本字符串，免初始化可用。C++ 与 Python 双侧实现为独立分包，各自维护版本号、独立演进（字符串仅作展示识别，不承载跨侧兼容语义） |
 | — | `.instance()`：全局单例 `YomkServer`；未初始化返回 `None`（`shutdown()` 后亦为 `None`，见"注意事项"） |
 | — | `.shutdown()`：关闭服务器（见"注意事项"）；未初始化空转 |
@@ -110,7 +110,7 @@ server().shutdown()                              # 优雅关闭
 - **字段名按 Python 实际**：消息属性为无前缀 snake_case 名词（如 `logger`、`tag`、`event_loop_name`），跨语言移植描述时不得照抄 C++ 字段名；
 - **失败归因写在 Notes**：按框架三态归因（Invalid=入参非法，Failed=业务未命中/冲突），并写清哪种失败走哪一态。
 
-文案必须与实现相符（依据处理函数真实分支写，不确定的分支不写）。内省数据的消费入口为 `srv_info()`（`services` / `functions` / `fn_url(...).info()` / `all()`），`FuncInfo.description` 原样透出。
+文案必须与实现相符（依据处理函数真实分支写，不确定的分支不写）。内省数据的消费入口为 `srv_info()`（`services` / `functions` / `fn_url(...).info()` / `all()`），`FunctionEntryInfo.description` 原样透出。
 
 ```python
 # src/yomk/url/ctx/__init__.py —— URL 先集中、描述后集中（自描述路由表）
@@ -122,14 +122,14 @@ CTX_CREATE_DESC = """
 在指定组（缺省 main）创建上下文键并写入值包；create 是键的唯一创建入口，set 只能更新已存在的键。
 
 # Inputs
-Context 包：key 键名；value 值包（非空）；group 组名（缺省 "main"）。
+ContextOpts 包：key 键名；value 值包（非空）；group 组名（缺省 "main"）。
 ...
 """
 ```
 
 ## 弱绑定（防失效回调）
 
-服务成员函数注册到**外部子系统**（函数池 / 事件循环 / Context checker·monitor / 异步响应回调）时必须用 `self.weak_func(方法)` 弱绑定——服务删除后回调自动判活失效，避免访问已注销服务的 `self`。`install_func("/x", self.method)` 注册到本服务函数表已自动弱绑定，无需手动处理：
+服务成员函数注册到**外部子系统**（函数池 / 事件循环 / ContextOpts checker·monitor / 异步响应回调）时必须用 `self.weak_func(方法)` 弱绑定——服务删除后回调自动判活失效，避免访问已注销服务的 `self`。`install_func("/x", self.method)` 注册到本服务函数表已自动弱绑定，无需手动处理：
 
 ```python
 class MyService(YomkService):

@@ -1,4 +1,4 @@
-"""Log domain payloads.
+"""LogOpts domain payloads.
 
 日志域消息：六级级别、代理回调与内省快照。
 """
@@ -6,7 +6,7 @@
 from yomk.msgs.YomkMsg import YomkMsg
 
 
-class LogFile(YomkMsg):
+class LogFileOpts(YomkMsg):
     """File logger creation payload: logger name and directory.
 
     文件日志器创建载荷：日志器名与目录。
@@ -17,8 +17,8 @@ class LogFile(YomkMsg):
         self.dir = dir
 
 
-class Log(YomkMsg):
-    """Log record payload; level constants run Trace=0 to Fatal=5.
+class LogOpts(YomkMsg):
+    """LogOpts record payload; level constants run Trace=0 to Fatal=5.
 
     日志记录载荷；级别常量 Trace=0..Fatal=5。
     """
@@ -40,7 +40,7 @@ class Log(YomkMsg):
 class ConsoleLogProxy(YomkMsg):
     """Console proxy callback payload; None uninstalls it.
 
-    控制台代理回调载荷；回调签名为 func(Log) -> bool，None 表示卸载。
+    控制台代理回调载荷；回调签名为 func(LogOpts) -> bool，None 表示卸载。
     """
 
     def __init__(self, console_log_proxy_func=None):
@@ -50,14 +50,14 @@ class ConsoleLogProxy(YomkMsg):
 class FileLogProxy(YomkMsg):
     """File proxy callback payload; None uninstalls it.
 
-    文件代理回调载荷；回调签名为 func(Log) -> bool，None 表示卸载，与控制台代理相互独立。
+    文件代理回调载荷；回调签名为 func(LogOpts) -> bool，None 表示卸载，与控制台代理相互独立。
     """
 
     def __init__(self, file_log_proxy_func=None):
         self.file_log_proxy_func = file_log_proxy_func
 
 
-class LoggerQuery(YomkMsg):
+class LoggerLocator(YomkMsg):
     """Single logger query; name plus type because both tables may share names.
 
     单个日志器查询载荷：名+类型，控制台与文件两表允许同名。
@@ -68,7 +68,7 @@ class LoggerQuery(YomkMsg):
         self.type = type  # "console" 或 "file"
 
 
-class LoggerInfo(YomkMsg):
+class LoggerEntryInfo(YomkMsg):
     """Logger introspection entry: name, type, directory and state.
 
     日志器内省条目：名、类型、目录与逐器门控状态。
@@ -80,10 +80,10 @@ class LoggerInfo(YomkMsg):
         self.dir = dir                  # file 类型的日志目录，console 为空串
         # 逐器门控真值；全局主闸经 /console_global_state 或 /file_global_state 查询
         self.logger_state = (logger_state if logger_state is not None
-                             else LoggerState())
+                             else LoggerStatus())
 
 
-class LoggerState(YomkMsg):
+class LoggerStatus(YomkMsg):
     """Per-logger switch state: six levels plus the proxy flag.
 
     逐器门控状态：六个级别开关与代理标志；控制台与文件两套代理相互独立。
@@ -101,10 +101,10 @@ class LoggerState(YomkMsg):
         self.proxy_on = proxy_on
 
 
-class LoggerInfoList(YomkMsg):
-    """List payload of LoggerInfo.
+class LoggerEntryInfoList(YomkMsg):
+    """List payload of LoggerEntryInfo.
 
-    LoggerInfo 清单载荷。
+    LoggerEntryInfo 清单载荷。
     """
 
     def __init__(self, items=None):
