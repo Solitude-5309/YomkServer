@@ -121,6 +121,7 @@ class ContextLocator:                       # 组寻址载体（/destroy 与 /ke
 
 class ContextGroupInfo:                      # /YomkContext/all 元素：组 → 键元信息清单
     group_name: str; keys: list[ContextEntryInfo]   # 键按字典序
+    checker_enabled: bool; monitor_enabled: bool    # 组级门控总闸读数
 
 class FunctionOpts:                              # 函数池条目
     def __init__(self, name, func, msg_name="", description="")  # func: (Any) -> Response

@@ -92,7 +92,7 @@ EventOpts 包：loop_name 目标循环；msg 事件负载；handle_func 处理�
 同步阻塞：入队后等待执行完成；在目标 worker 线程内调用会被识别为自锁，改为就地执行该事件并 ERROR 留痕（结果就地返回）；非幂等。
 
 # Notes
-循环不存在或未运行 → Failed（未入队未执行）；循环被 /destroy 丢弃时等待者收 Failed "event loop destroyed, pending_count event discarded"；msg 非 EventOpts → Failed。
+循环不存在或未运行 → Failed（未入队未执行）；循环被 /destroy 丢弃时等待者收 Failed "event loop destroyed, pending event discarded"；msg 非 EventOpts → Failed。
 """
 LOOP_DESTROY_DESC = """
 # Overview

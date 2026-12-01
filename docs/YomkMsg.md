@@ -137,7 +137,7 @@ rsp = unpack(res.data, RegisterResp)      # 判真取 rsp.msg、判假取 rsp.er
 
 - **声明与内省**：`install_func` 第三参、`fn_pool().msg_name(m)`、`event_loop().msg_name(m)` 的值存入 `FunctionEntryInfo.msg_name` 供内省读取（值为全限定 TYPE_NAME），运行期不做拦截（责任模型见上）。
 - 上下文类型化读 `ctx().key(k).msg(cls).with_default(d).get()`：`cls` 必填且须为具体消息类（省略或传体系外类 → `TypeError`）；`d` 必须是同 `TYPE_NAME` 的消息实例或 `None`（违例 → `TypeError`）。`get()` 按 TYPE_NAME 比对，不符记 WARN 并回退 `d`。
-- 事件循环 `post_wait` 返回处理函数的执行结果 Response（语义同 request，无包装层）；`post()` 的执行结果经 `.on_done_func(cb)` 回调交付。
+- 事件循环 `post_wait` 返回处理函数的执行结果 Response（语义同 request，无包装层）；`post()` 的执行结果经 `.on_done(cb)` 回调交付。
 - 内省端点返回 List msg（如 `/all` 返 `FunctionEntryInfoList`），链式门面读路径已解包、仍返回裸 list；裸链直调时先 `r = unpack(res.data, XxxList)`，再取 `r.msg.items`（判假取 `r.error`）。
 
 ## 完整示例

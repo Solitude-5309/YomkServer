@@ -319,10 +319,12 @@ class YomkContext(YomkService):
     def list_all(self, msg):
         # 跨组聚合：组 → 键元信息两层结构（与服务全量内省同构的拓扑范式）；
         # main 组条目恒在首位，自定义组按字典序追加（锁内拷出、锁外取快照）
-        groups = [ContextGroupInfo(self._main.name(), self._main.list_all())]
+        groups = [ContextGroupInfo(self._main.name(), self._main.list_all(),
+                            self._main.checker_enabled, self._main.monitor_enabled)]
         with self._custom_group_mutex.gen_rlock():
             customGroups = [self._custom_group[name]
                             for name in sorted(self._custom_group.keys())]
         for group in customGroups:
-            groups.append(ContextGroupInfo(group.name(), group.list_all()))
+            groups.append(ContextGroupInfo(group.name(), group.list_all(),
+                               group.checker_enabled, group.monitor_enabled))
         return Response(ResStatus.Succeeded, "ok", ContextGroupInfoList(groups))

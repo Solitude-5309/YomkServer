@@ -264,7 +264,7 @@ CTX_ALL_DESC = """
 无（不带请求包）。
 
 # Outputs
-data 为 ContextGroupInfoList 包（每项 group_name + keys），msg "ok"。
+data 为 ContextGroupInfoList 包（每项 group_name + keys + checker_enabled + monitor_enabled；keys 元素为 ContextEntryInfo），msg "ok"。
 
 # Behavior
 同步执行：先取 main 组快照，再锁内拷贝自定义组指针、锁外逐组取快照；幂等。

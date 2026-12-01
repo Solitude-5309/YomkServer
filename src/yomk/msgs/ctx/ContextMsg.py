@@ -84,14 +84,17 @@ class ContextLocator(YomkMsg):
 
 
 class ContextGroupInfo(YomkMsg):
-    """One group with all its key introspection entries.
+    """One group with all its key introspection entries: gating switches and per-key entries.
 
-    单个组及其全部键的内省条目。
+    单个组及其全部键的内省条目：组级门控开关与逐键条目（元素 ContextEntryInfo）。
     """
 
-    def __init__(self, group_name="", keys=None):
+    def __init__(self, group_name="", keys=None, checker_enabled=False,
+                 monitor_enabled=False):
         self.group_name = group_name
-        self.keys = keys if keys is not None else []  # 字典序
+        self.keys = keys if keys is not None else []  # 元素 ContextEntryInfo；键表 map 迭代序（字典序）
+        self.checker_enabled = checker_enabled  # 组级 checker 总闸态
+        self.monitor_enabled = monitor_enabled  # 组级 monitor 总闸态
 
 
 class ContextEntryInfoList(YomkMsg):

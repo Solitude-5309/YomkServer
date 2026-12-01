@@ -42,6 +42,16 @@ class ContextGroup:
     def name(self):
         return self._name
 
+    @property
+    def checker_enabled(self):
+        # 组级 checker 总闸读数（内省用；写路径经 enable()/disable()）
+        return self._checker_enabled
+
+    @property
+    def monitor_enabled(self):
+        # 组级 monitor 总闸读数（内省用；写路径经 enable()/disable()）
+        return self._monitor_enabled
+
     def stop(self):
         # 排空式停止监控池（拒新 -> 排空 -> join）：返回前存量异步监控任务已全部执行；
         # shutdown 幂等，重复调用安全

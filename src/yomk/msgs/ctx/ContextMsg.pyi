@@ -63,9 +63,13 @@ class ContextLocator(YomkMsg):
 class ContextGroupInfo(YomkMsg):
     group_name: str
     keys: List[ContextEntryInfo]
+    checker_enabled: bool
+    monitor_enabled: bool
 
     def __init__(self, group_name: str = "",
-                 keys: Optional[List[ContextEntryInfo]] = None) -> None: ...
+                 keys: Optional[List[ContextEntryInfo]] = None,
+                 checker_enabled: bool = False,
+                 monitor_enabled: bool = False) -> None: ...
 
 
 class ContextEntryInfoList(YomkMsg):
