@@ -9,27 +9,27 @@
 #include "yomk/msg/YomkStdMsg.h"
 #include "yomk/server/YomkServerApi.h"
 #include "yomk/server/YomkServerPayload.h"
-#include "yomk/srv_info/YomkServerInfoMsg.h"  // FuncInfo/FuncInfoList:fn_pool().get_info()/all() 返回数据
+#include "yomk/srv_info/YomkServerInfoMsg.h"  // FuncInfo/FuncInfoList:fn_pool().info()/all() 返回数据
 
 /**
- * @brief Function pool chained builder: registration, call and introspection
+ * @brief Function pool chained builder: install/uninstall, call and introspection
  *
- * @par Registration
+ * @par Install
  * yomk::fn_pool().fn_name(name).fn(fn).msg_name(msgName).description(desc).install()
  * @li fn_name(name) carries the function name; omitting msg_name / description means default ("")
  * @li install() terminates the chain with no argument and returns a tri-state ResStatus; returns Invalid if uninitialized
  *
- * @par Unregistration
+ * @par Uninstall
  * yomk::fn_pool().fn_name(name).uninstall()
- * @li Unregisters the function
+ * @li Uninstalls the function
  *
  * @par Call
  * yomk::fn_pool().fn_name(name).msg(data).call()
  * @li msg(data) carries the call data; call() returns a Response (the function execution result)
  *
  * @par Introspection
- * @li yomk::fn_pool().list(): list of all function names (StringArray)
- * @li yomk::fn_pool().fn_name(name).get_info(): metadata of the given function
+ * @li yomk::fn_pool().fn_names(): list of all function names (StringArray)
+ * @li yomk::fn_pool().fn_name(name).info(): metadata of the given function
  * @li yomk::fn_pool().all(): metadata of all functions
  *
  * @par Version
@@ -46,8 +46,8 @@
 // @zh: par 调用
 // @zh: li msg(data) 承载调用数据；call() 返回 Response（函数执行结果）
 // @zh: par 内省
-// @zh: li yomk::fn_pool().list()：全部函数名清单（StringArray）
-// @zh: li yomk::fn_pool().fn_name(name).get_info()：指定函数元信息
+// @zh: li yomk::fn_pool().fn_names()：全部函数名清单（StringArray）
+// @zh: li yomk::fn_pool().fn_name(name).info()：指定函数元信息
 // @zh: li yomk::fn_pool().all()：全部函数元信息
 // @zh: par 版本
 // @zh: li yomk::fn_pool().version()：fn_pool 模块版本号（编译期常量，不经请求通道）
@@ -151,7 +151,7 @@ public:
         return *this;
     }
     /**
-     * @brief Terminate the chain by registering the function into the global function pool (reads fn_name / fn / msg_name / description accumulations)
+     * @brief Terminate the chain by installing the function into the global function pool (reads fn_name / fn / msg_name / description accumulations)
      * @return Tri-state ResStatus; returns Invalid if uninitialized
      * @note The terminator is named install (register is a C++ reserved word); a function with the same name is overwritten and updated, returning Succeeded
      */
@@ -163,7 +163,7 @@ public:
         return yomk::server().url(yomk::url::kFpRegister).msg(yomk::msgs::Function::shared(yomk::payload::Function{m_name, m_fn, m_msgName, m_desc})).status();
     }
     /**
-     * @brief Terminate the chain by unregistering the function from the function pool
+     * @brief Terminate the chain by uninstalling the function from the function pool
      * @return Tri-state ResStatus; returns Failed if the function does not exist
      */
     // @zh: 从函数池注销函数终结
@@ -173,7 +173,7 @@ public:
         return yomk::server().url(yomk::url::kFpUnregister).msg(yomk::msgs::String::shared(m_name)).status();
     }
     /**
-     * @brief Terminate the chain by calling a function registered in the function pool (reads fn_name / msg accumulations)
+     * @brief Terminate the chain by calling a function installed in the function pool (reads fn_name / msg accumulations)
      * @return Response carrying the function execution result; returns Invalid if uninitialized
      * @note Blocks until the function execution completes; returns Failed if the function does not exist
      */
@@ -194,7 +194,7 @@ public:
      */
     // @zh: 查询全部函数名清单
     // @zh: return Response 携带 StringArray；未初始化返回 Invalid
-    yomk::payload::Response list()
+    yomk::payload::Response fn_names()
     {
         if (!detail::requireServer())
         {
@@ -208,13 +208,13 @@ public:
      */
     // @zh: 查询指定函数元信息
     // @zh: return Response；未初始化返回 Invalid
-    yomk::payload::Response get_info()
+    yomk::payload::Response info()
     {
         if (!detail::requireServer())
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::kFpName).msg(yomk::msgs::String::shared(m_name)).request();
+        return yomk::server().url(yomk::url::kFpEntryInfo).msg(yomk::msgs::String::shared(m_name)).request();
     }
     /**
      * @brief Query the metadata of all functions

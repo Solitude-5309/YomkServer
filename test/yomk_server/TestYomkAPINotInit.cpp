@@ -250,11 +250,11 @@ int main()
                 yomk::payload::ResStatus::Invalid,
             "fn_pool().call() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::fn_pool().list().status == yomk::payload::ResStatus::Invalid,
-            "fn_pool().list() 未初始化返回 ResStatus::Invalid");
+            yomk::fn_pool().fn_names().status == yomk::payload::ResStatus::Invalid,
+            "fn_pool().fn_names() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::fn_pool().fn_name("/guard_func").get_info().status == yomk::payload::ResStatus::Invalid,
-            "fn_pool().get_info() 未初始化返回 ResStatus::Invalid");
+            yomk::fn_pool().fn_name("/guard_func").info().status == yomk::payload::ResStatus::Invalid,
+            "fn_pool().info() 未初始化返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
             yomk::fn_pool().all().status == yomk::payload::ResStatus::Invalid,
             "fn_pool().all() 未初始化返回 ResStatus::Invalid");

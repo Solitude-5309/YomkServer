@@ -14,17 +14,17 @@ YomkFunctionPool::YomkFunctionPool(YomkServer* server) : YomkService(server)
 
 int YomkFunctionPool::init()
 {
-    installFunc("/register", &YomkFunctionPool::registerFunction, yomk::msgs::Function::kTypeName, yomk::url::kFpRegisterDesc);
-    installFunc("/unregister", &YomkFunctionPool::unRegisterFunction, yomk::msgs::String::kTypeName, yomk::url::kFpUnregisterDesc);
+    installFunc("/install", &YomkFunctionPool::installFunction, yomk::msgs::Function::kTypeName, yomk::url::kFpRegisterDesc);
+    installFunc("/uninstall", &YomkFunctionPool::uninstallFunction, yomk::msgs::String::kTypeName, yomk::url::kFpUnregisterDesc);
     installFunc("/call", &YomkFunctionPool::callFunction, yomk::msgs::CallFunction::kTypeName, yomk::url::kFpCallDesc);
     // 调试内省接口,端点挂在本服务 funcMap
     installFunc("/names", &YomkFunctionPool::funcNames, "", yomk::url::kFpNamesDesc);
-    installFunc("/name", &YomkFunctionPool::funcInfo, yomk::msgs::String::kTypeName, yomk::url::kFpNameDesc);
+    installFunc("/entry_info", &YomkFunctionPool::entryInfo, yomk::msgs::String::kTypeName, yomk::url::kFpEntryInfoDesc);
     installFunc("/all", &YomkFunctionPool::listAll, "", yomk::url::kFpAllDesc);
     return 0;
 }
 
-yomk::payload::Response YomkFunctionPool::registerFunction(YomkConstMsgPtr msg)
+yomk::payload::Response YomkFunctionPool::installFunction(YomkConstMsgPtr msg)
 {
     auto yFunc = yomk::msgs::unpack<yomk::msgs::Function>(msg);
     if (!yFunc)
@@ -50,10 +50,10 @@ yomk::payload::Response YomkFunctionPool::registerFunction(YomkConstMsgPtr msg)
         return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "function '" + yFunc->d.funcName + "' already exists, hot-swap to current function");
     }
     m_functions.emplace(yFunc->d.funcName, PoolFuncInfo{yFunc->d.func, yFunc->d.msgName, yFunc->d.description});
-    return {yomk::payload::ResStatus::Succeeded, "register function success"};
+    return {yomk::payload::ResStatus::Succeeded, "install function success"};
 }
 
-yomk::payload::Response YomkFunctionPool::unRegisterFunction(YomkConstMsgPtr msg)
+yomk::payload::Response YomkFunctionPool::uninstallFunction(YomkConstMsgPtr msg)
 {
     auto yFuncName = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!yFuncName)
@@ -69,11 +69,11 @@ yomk::payload::Response YomkFunctionPool::unRegisterFunction(YomkConstMsgPtr msg
     auto itFunc = m_functions.find(yFuncName->d);
     if (itFunc == m_functions.end())
     {
-        // 名字有效但未注册:ResStatus::Failed(与 funcInfo/Context/EventLoop 的 not-found 惯例一致;ResStatus::Invalid 仅用于参数无效)
+        // 名字有效但未注册:ResStatus::Failed(与 entryInfo/Context/EventLoop 的 not-found 惯例一致;ResStatus::Invalid 仅用于参数无效)
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "function '" + yFuncName->d + "' is not registered");
     }
     m_functions.erase(itFunc);
-    return {yomk::payload::ResStatus::Succeeded, "unregister function success"};
+    return {yomk::payload::ResStatus::Succeeded, "uninstall function success"};
 }
 
 yomk::payload::Response YomkFunctionPool::callFunction(YomkConstMsgPtr msg)
@@ -94,7 +94,7 @@ yomk::payload::Response YomkFunctionPool::callFunction(YomkConstMsgPtr msg)
         auto itFunc = m_functions.find(yCallFunc->d.funcName);
         if (itFunc == m_functions.end())
         {
-            // 未注册同 unregister:ResStatus::Failed(not-found 框架惯例;Invalid 仅用于参数无效)
+            // 未注册同 uninstall:ResStatus::Failed(not-found 框架惯例;Invalid 仅用于参数无效)
             return yomk::payload::Response(yomk::payload::ResStatus::Failed, "function '" + yCallFunc->d.funcName + "' is not registered");
         }
         copyFunc = itFunc->second.m_func;
@@ -118,7 +118,7 @@ yomk::payload::Response YomkFunctionPool::funcNames(YomkConstMsgPtr msg)
 }
 
 // 内省:单个函数元信息查询,命中返回结构化 FuncInfo 包
-yomk::payload::Response YomkFunctionPool::funcInfo(YomkConstMsgPtr msg)
+yomk::payload::Response YomkFunctionPool::entryInfo(YomkConstMsgPtr msg)
 {
     auto yFuncName = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!yFuncName)

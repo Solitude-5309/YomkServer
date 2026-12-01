@@ -205,7 +205,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 | 注册 | `.fn_name(name).fn(f).msg_name(m).description(d)` | `.install()` → `ResStatus`；`msg_name/description` 可省略；**同名重复 install 即运行时热替换**（返回 `Succeeded`，无需先注销） |
 | 注销 | `.fn_name(name)` | `.uninstall()` → `ResStatus`（名字不存在 `Failed`） |
 | 调用 | `.fn_name(name).msg(msg)` | `.call()` → `Response`（即函数返回值，`data` 携带结果；**阻塞**；msg 省略 = 空消息；名字不存在 `Failed`） |
-| 内省 | `.fn_name(name)` / — | `.get_info()` / `.list()` / `.all()`，均 → `Response` |
+| 内省 | `.fn_name(name)` / — | `.info()` / `.fn_names()` / `.all()`，均 → `Response` |
 
 ## Logger 域
 

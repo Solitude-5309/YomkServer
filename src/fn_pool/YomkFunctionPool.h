@@ -16,11 +16,11 @@ public:
     virtual int init() override;
 
 private:
-    yomk::payload::Response registerFunction(YomkConstMsgPtr msg);
-    yomk::payload::Response unRegisterFunction(YomkConstMsgPtr msg);
+    yomk::payload::Response installFunction(YomkConstMsgPtr msg);
+    yomk::payload::Response uninstallFunction(YomkConstMsgPtr msg);
     yomk::payload::Response callFunction(YomkConstMsgPtr msg);
     yomk::payload::Response funcNames(YomkConstMsgPtr msg);
-    yomk::payload::Response funcInfo(YomkConstMsgPtr msg);
+    yomk::payload::Response entryInfo(YomkConstMsgPtr msg);
     yomk::payload::Response listAll(YomkConstMsgPtr msg);
 
 private:

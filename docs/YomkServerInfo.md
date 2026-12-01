@@ -43,7 +43,7 @@ yomk::srv_info().all();                                        // 全量服务�
 ## 说明
 
 - 期望消息类型名通过声明处元数据进入内省：`installFunc("/x", &C::m, yomk::msgs::Msg::kTypeName)` 第三参、`yomk::fn_pool().msg_name(m)`、`yomk::event_loop().msg_name(m)`，一律引用 `T::kTypeName`（禁止手写字符串），仅作内省元数据，不影响调用。
-- 函数说明通过 `installFunc` 第四参或 `yomk::fn_pool().description(d)` 声明（自由字符串，内容使用者自定义，框架透传不解析）；`fn_url(...).get_info()` 与函数池单查 `fn_pool().fn_name(name).get_info()` 命中均返回结构化 FuncInfo 包。
+- 函数说明通过 `installFunc` 第四参或 `yomk::fn_pool().description(d)` 声明（自由字符串，内容使用者自定义，框架透传不解析）；`fn_url(...).get_info()` 与函数池单查 `fn_pool().fn_name(name).info()` 命中均返回结构化 FuncInfo 包。
 - 各内置模块另有模块级自省链：
 
 | 模块 | 自省链 |
@@ -51,7 +51,7 @@ yomk::srv_info().all();                                        // 全量服务�
 | 日志 | `yomk::log_mgr().console()/file().list()`、`.console(name)/.file(name).get_info()`、`.status()`、`yomk::log_mgr().all()`（见 [YomkLogger.md](YomkLogger.md)） |
 | 上下文 | `yomk::ctx().keys()`、`.key(k).info()`、`.groups()`、`.all()`（见 [YomkContext.md](YomkContext.md)） |
 | 事件循环 | `yomk::event_loop().loops()`、`.loop(name).info()`、`.all()`（见 [YomkEventLoop.md](YomkEventLoop.md)） |
-| 函数池 | `yomk::fn_pool().list()`、`.fn_name(name).get_info()`、`.all()`（见 [YomkFunctionPool.md](YomkFunctionPool.md)） |
+| 函数池 | `yomk::fn_pool().fn_names()`、`.fn_name(name).info()`、`.all()`（见 [YomkFunctionPool.md](YomkFunctionPool.md)） |
 
 ## 常见问题 FAQ
 

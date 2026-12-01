@@ -1009,11 +1009,11 @@ yomk::fn_pool().fn_name("func_desc").fn(funcA).msg_name(yomk::msgs::String::kTyp
 yomk::fn_pool().fn_name("func_b").fn(funcB).install();
 
 // 注册函数名清单（StringArray）
-yomk::payload::Response resp = yomk::fn_pool().list();     // arr->d: ["func_a", "func_b", "func_desc"]
+yomk::payload::Response resp = yomk::fn_pool().fn_names();     // arr->d: ["func_a", "func_b", "func_desc"]
 
 // 单函数元信息（结构化 FuncInfo 包，msg 恒 "ok"；未注册 Failed）
-resp = yomk::fn_pool().fn_name("func_a").get_info();       // funcName="func_a" msgName="String"
-resp = yomk::fn_pool().fn_name("not_exist").get_info();    // Failed
+resp = yomk::fn_pool().fn_name("func_a").info();       // funcName="func_a" msgName="String"
+resp = yomk::fn_pool().fn_name("not_exist").info();    // Failed
 
 // 全量函数元信息（FuncInfoList）
 resp = yomk::fn_pool().all();

@@ -5,13 +5,13 @@
 // 2. 注册边界：空函数名 / null func 均 ResStatus::Invalid；重复注册为"更新"语义（call() 走新函数）
 // 3. 注销边界：空名 ResStatus::Invalid / 未注册名 ResStatus::Invalid（现状契约）
 // 4. 调用边界：空名 ResStatus::Invalid / 未注册 ResStatus::Invalid/ CallFunction.msg=nullptr 原样透传给函数
-// 5. 内省：list() 存活列表包含注册名（空表陷阱教训）/ get_info() 命中 "名 [类型]" 与
+// 5. 内省：fn_names() 存活列表包含注册名（空表陷阱教训）/ info() 命中 "名 [类型]" 与
 // 无类型两种格式、未注册 ResStatus::Failed、空名 ResStatus::Invalid / all() FuncInfoList 相对计数与字段断言
 // 6. 注册形态：fn_name+fn 两步（无类型）/ +msg_name 三步（声明期望消息类型名）/
-// +description 四步（追加函数说明，get_info() msg 契约保持 + 数据段可读）与同名热替换覆盖语义
+// +description 四步（追加函数说明，info() msg 契约保持 + 数据段可读）与同名热替换覆盖语义
 // 7. 异常契约：call() 链（request→invoke→callFunction→用户函数）无任何 try/catch，
 // 用户函数抛 std::exception 异常穿透直达调用方——测试侧捕获 what 验证；随后正常 call() 验证池存活
-// 8. 超长名：65536 字符函数名全生命周期（install()/call()/get_info()/uninstall()）ResStatus::Succeeded 且完整回显
+// 8. 超长名：65536 字符函数名全生命周期（install()/call()/info()/uninstall()）ResStatus::Succeeded 且完整回显
 //
 // 说明：YomkFunctionPool 是 YomkService 子类（构造绑定 server->weak_from_this()），无法脱离
 // yomk::server().init() 单例白盒直连；全部经 API 接口测试，同时覆盖 invoke 路由链，无覆盖损失。
@@ -142,7 +142,7 @@ int main()
     {
         YOMK_TEST_CHECK(yomk::fn_pool().fn_name("").uninstall() == yomk::payload::ResStatus::Invalid, "uninstall() 空函数名返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::fn_pool().fn_name("fp_never_registered").uninstall() == yomk::payload::ResStatus::Failed,
+            yomk::fn_pool().fn_name("fp_never_installed").uninstall() == yomk::payload::ResStatus::Failed,
             "uninstall() 未注册名返回 ResStatus::Failed（FPC2 契约：not-found 统一 ResStatus::Failed）");
     }
 
@@ -152,7 +152,7 @@ int main()
             yomk::fn_pool().fn_name("").msg(yomk::msgs::String::shared(std::string("x"))).call().status == yomk::payload::ResStatus::Invalid,
             "call() 空函数名返回 ResStatus::Invalid");
         YOMK_TEST_CHECK(
-            yomk::fn_pool().fn_name("fp_never_registered").msg(yomk::msgs::String::shared(std::string("x"))).call().status ==
+            yomk::fn_pool().fn_name("fp_never_installed").msg(yomk::msgs::String::shared(std::string("x"))).call().status ==
                 yomk::payload::ResStatus::Failed,
             "call() 未注册名返回 ResStatus::Failed（FPC2 契约：not-found 统一 ResStatus::Failed）");
 
@@ -172,9 +172,9 @@ int main()
             yomk::fn_pool().fn_name("fp_plain").fn(aliveFunc).install() == yomk::payload::ResStatus::Succeeded,
             "install() 无类型函数 fp_plain");
 
-        // list()：存活列表包含已注册名（空表陷阱教训：必须有存活条目时调用）
-        auto namesResp = yomk::fn_pool().list();
-        YOMK_TEST_CHECK(namesResp.status == yomk::payload::ResStatus::Succeeded, "list() 返回 ResStatus::Succeeded");
+        // fn_names()：存活列表包含已注册名（空表陷阱教训：必须有存活条目时调用）
+        auto namesResp = yomk::fn_pool().fn_names();
+        YOMK_TEST_CHECK(namesResp.status == yomk::payload::ResStatus::Succeeded, "fn_names() 返回 ResStatus::Succeeded");
         auto namesArr = yomk::msgs::unpack<yomk::msgs::StringArray>(namesResp.data);
         bool namesFound = false;
         if (namesArr)
@@ -187,21 +187,21 @@ int main()
                 }
             }
         }
-        YOMK_TEST_CHECK(namesArr && namesFound, "list() 列表包含 fp_plain");
+        YOMK_TEST_CHECK(namesArr && namesFound, "fn_names() 列表包含 fp_plain");
 
-        // get_info()：结构化返回（FuncInfo 包恒挂）与未注册/空名
-        auto infoResp = yomk::fn_pool().fn_name("fp_plain").get_info();
-        YOMK_TEST_CHECK(infoResp.status == yomk::payload::ResStatus::Succeeded, "get_info() 已注册名返回 ResStatus::Succeeded");
-        YOMK_TEST_CHECK(infoResp.msg == "ok", "get_info() 命中 msg 恒为 ok");
+        // info()：结构化返回（FuncInfo 包恒挂）与未注册/空名
+        auto infoResp = yomk::fn_pool().fn_name("fp_plain").info();
+        YOMK_TEST_CHECK(infoResp.status == yomk::payload::ResStatus::Succeeded, "info() 已注册名返回 ResStatus::Succeeded");
+        YOMK_TEST_CHECK(infoResp.msg == "ok", "info() 命中 msg 恒为 ok");
         auto infoPlainResp = yomk::msgs::unpack<yomk::msgs::FuncInfo>(infoResp.data);
-        YOMK_TEST_CHECK(infoPlainResp, "get_info() 数据为 FuncInfo 包");
-        YOMK_TEST_CHECK(infoPlainResp && infoPlainResp->d.funcName == "fp_plain", "get_info() 字段 funcName 一致");
+        YOMK_TEST_CHECK(infoPlainResp, "info() 数据为 FuncInfo 包");
+        YOMK_TEST_CHECK(infoPlainResp && infoPlainResp->d.funcName == "fp_plain", "info() 字段 funcName 一致");
         YOMK_TEST_CHECK(infoPlainResp && infoPlainResp->d.msgName.empty() && infoPlainResp->d.description.empty(),
               "2 参注册 msgName/description 均为空");
         YOMK_TEST_CHECK(
-            yomk::fn_pool().fn_name("fp_never_registered").get_info().status == yomk::payload::ResStatus::Failed,
-            "get_info() 未注册名返回 ResStatus::Failed（与 unregister/call 一致——FPC2 后全接口统一）");
-        YOMK_TEST_CHECK(yomk::fn_pool().fn_name("").get_info().status == yomk::payload::ResStatus::Invalid, "get_info() 空函数名返回 ResStatus::Invalid");
+            yomk::fn_pool().fn_name("fp_never_installed").info().status == yomk::payload::ResStatus::Failed,
+            "info() 未注册名返回 ResStatus::Failed（与 uninstall/call 一致——FPC2 后全接口统一）");
+        YOMK_TEST_CHECK(yomk::fn_pool().fn_name("").info().status == yomk::payload::ResStatus::Invalid, "info() 空函数名返回 ResStatus::Invalid");
 
         // all()：结构化 FuncInfoList 相对计数（新注册一个 → size +1）与字段断言
         size_t before = poolCount();
@@ -235,41 +235,41 @@ int main()
         YOMK_TEST_CHECK(
             yomk::fn_pool().fn_name("fp_two").fn(aliveFunc).install() == yomk::payload::ResStatus::Succeeded,
             "install() 2 参（无类型）返回 ResStatus::Succeeded");
-        auto twoResp = yomk::fn_pool().fn_name("fp_two").get_info();
+        auto twoResp = yomk::fn_pool().fn_name("fp_two").info();
         auto twoInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(twoResp.data);
         YOMK_TEST_CHECK(twoResp.msg == "ok" && twoInfo && twoInfo->d.funcName == "fp_two" &&
                   twoInfo->d.msgName.empty() && twoInfo->d.description.empty(),
-              "2 参注册 get_info() 结构化字段（纯名无类型无说明）");
+              "2 参注册 info() 结构化字段（纯名无类型无说明）");
 
-        // 3 参：声明期望消息类型名，get_info() 显示 [类型]
+        // 3 参：声明期望消息类型名，info() 显示 [类型]
         YOMK_TEST_CHECK(
             yomk::fn_pool().fn_name("fp_three").fn(echoFunc).msg_name(yomk::msgs::String::kTypeName).install() == yomk::payload::ResStatus::Succeeded,
             "install() 3 参（String 类型）返回 ResStatus::Succeeded");
-        auto threeResp = yomk::fn_pool().fn_name("fp_three").get_info();
+        auto threeResp = yomk::fn_pool().fn_name("fp_three").info();
         auto threeInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(threeResp.data);
         YOMK_TEST_CHECK(threeResp.msg == "ok" && threeInfo && threeInfo->d.funcName == "fp_three" &&
                   threeInfo->d.msgName == yomk::msgs::String::kTypeName,
-              "3 参注册 get_info() 字段 msgName == \"String\"");
+              "3 参注册 info() 字段 msgName == \"String\"");
 
-        // 4 参：追加函数说明，get_info() msg 契约保持、说明挂数据段
+        // 4 参：追加函数说明，info() msg 契约保持、说明挂数据段
         YOMK_TEST_CHECK(yomk::fn_pool().fn_name("fp_desc").fn(echoFunc).msg_name(yomk::msgs::String::kTypeName).description("fp description").install() == yomk::payload::ResStatus::Succeeded,
               "install() 4 参（String 类型 + 说明）返回 ResStatus::Succeeded");
-        auto infoDesc = yomk::fn_pool().fn_name("fp_desc").get_info();
+        auto infoDesc = yomk::fn_pool().fn_name("fp_desc").info();
         YOMK_TEST_CHECK(infoDesc.status == yomk::payload::ResStatus::Succeeded && infoDesc.msg == "ok",
-              "4 参注册 get_info() 命中 msg 恒为 ok");
+              "4 参注册 info() 命中 msg 恒为 ok");
         auto descInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(infoDesc.data);
-        YOMK_TEST_CHECK(descInfo, "4 参注册 get_info() 结构化包恒挂");
+        YOMK_TEST_CHECK(descInfo, "4 参注册 info() 结构化包恒挂");
         YOMK_TEST_CHECK(descInfo && descInfo->d.funcName == "fp_desc" && descInfo->d.msgName == yomk::msgs::String::kTypeName,
               "4 参注册字段 funcName/msgName 一致");
         YOMK_TEST_CHECK(descInfo && descInfo->d.description == "fp description", "字段 description 承载函数说明");
-        auto threeData = yomk::fn_pool().fn_name("fp_three").get_info();
+        auto threeData = yomk::fn_pool().fn_name("fp_three").info();
         auto threeDescInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(threeData.data);
         YOMK_TEST_CHECK(threeDescInfo && threeDescInfo->d.description.empty(),
               "3 参注册（无说明）description 为空（结构化包恒挂）");
 
         // 覆盖语义：4 参后接 2 参同名热替换 → 类型后缀与说明均清除
         YOMK_TEST_CHECK(yomk::fn_pool().fn_name("fp_desc").fn(echoFunc).install() == yomk::payload::ResStatus::Succeeded, "2 参覆盖 4 参注册返回 ResStatus::Succeeded");
-        auto infoPlain = yomk::fn_pool().fn_name("fp_desc").get_info();
+        auto infoPlain = yomk::fn_pool().fn_name("fp_desc").info();
         auto plainInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(infoPlain.data);
         YOMK_TEST_CHECK(infoPlain.status == yomk::payload::ResStatus::Succeeded && infoPlain.msg == "ok" && plainInfo &&
                   plainInfo->d.funcName == "fp_desc" && plainInfo->d.msgName.empty() &&
@@ -319,10 +319,10 @@ int main()
             yomk::fn_pool().fn_name(longName).fn(aliveFunc).install() == yomk::payload::ResStatus::Succeeded,
             "install() 65536 字节函数名返回 ResStatus::Succeeded");
         YOMK_TEST_CHECK(yomk::fn_pool().fn_name(longName).msg(nullptr).call().status == yomk::payload::ResStatus::Succeeded, "call() 超长函数名返回 ResStatus::Succeeded");
-        auto longInfo = yomk::fn_pool().fn_name(longName).get_info();
-        YOMK_TEST_CHECK(longInfo.status == yomk::payload::ResStatus::Succeeded, "get_info() 超长函数名返回 ResStatus::Succeeded");
+        auto longInfo = yomk::fn_pool().fn_name(longName).info();
+        YOMK_TEST_CHECK(longInfo.status == yomk::payload::ResStatus::Succeeded, "info() 超长函数名返回 ResStatus::Succeeded");
         auto longFuncInfo = yomk::msgs::unpack<yomk::msgs::FuncInfo>(longInfo.data);
-        YOMK_TEST_CHECK(longFuncInfo && longFuncInfo->d.funcName == longName, "get_info() 完整回显超长函数名");
+        YOMK_TEST_CHECK(longFuncInfo && longFuncInfo->d.funcName == longName, "info() 完整回显超长函数名");
         YOMK_TEST_CHECK(yomk::fn_pool().fn_name(longName).uninstall() == yomk::payload::ResStatus::Succeeded, "uninstall() 超长函数名返回 ResStatus::Succeeded");
     }
 

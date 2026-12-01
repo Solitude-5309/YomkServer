@@ -1,11 +1,11 @@
 // YomkFunctionPool 压力测试
 //
 // 覆盖测试要求第 7 类（压力/吞吐/大数据量）：
-// - S1：单线程 register + call 热路径 + unregister 吞吐
+// - S1：单线程 install + call 热路径 + uninstall 吞吐
 // - S2：多线程并发 call 吞吐（8 线程，shared_lock 争用观察）
-// - S3：全生命周期 churn（register→call→unregister→call(ResStatus::Failed) × N）
+// - S3：全生命周期 churn（install→call→uninstall→call(ResStatus::Failed) × N）
 // - S4：超大函数名压力（65536 字节）
-// - S5：API 端到端混合负载（register+call+introspect+unregister 交错）
+// - S5：API 端到端混合负载（install+call+introspect+uninstall 交错）
 //
 // 规模经 YOMK_TEST_STRESS_SCALE 环境变量参数化（缺省 100000，clamp 下限 1000）。
 // 每 Section 记录 [BASELINE] 吞吐（ops/s）但不断言 timing（环境相关），仅断言守恒与正确性。
@@ -102,11 +102,11 @@ int main(int /*argc*/, char** /*argv*/)
     yomk::server().async_thread(1).init();
 
     // ========================================================================
-    // Section 1：单线程 register + call 热路径 + unregister 吞吐
+    // Section 1：单线程 install + call 热路径 + uninstall 吞吐
     // ========================================================================
-    std::cout << "\n--- S1: 单线程 register/call/unregister 吞吐 ---" << std::endl;
+    std::cout << "\n--- S1: 单线程 install/call/uninstall 吞吐 ---" << std::endl;
     {
-        // Phase A: register N unique names
+        // Phase A: install N unique names
         uint64_t regOk = 0;
         auto t0 = std::chrono::steady_clock::now();
         for (uint64_t i = 0; i < N; ++i)
@@ -116,11 +116,11 @@ int main(int /*argc*/, char** /*argv*/)
         }
         auto t1 = std::chrono::steady_clock::now();
         double regMs = std::chrono::duration<double, std::milli>(t1 - t0).count();
-        recordBaseline("S1_register", N, regMs);
+        recordBaseline("S1_install", N, regMs);
 
-        YOMK_TEST_CHECK(regOk == N, "S1: register 守恒 " + std::to_string(regOk) + "/" + std::to_string(N));
+        YOMK_TEST_CHECK(regOk == N, "S1: install 守恒 " + std::to_string(regOk) + "/" + std::to_string(N));
 
-        // Phase B: call one pre-registered hot function N times
+        // Phase B: call one pre-installed hot function N times
         uint64_t callOk = 0;
         auto t2 = std::chrono::steady_clock::now();
         for (uint64_t i = 0; i < N; ++i)
@@ -135,7 +135,7 @@ int main(int /*argc*/, char** /*argv*/)
 
         YOMK_TEST_CHECK(callOk == N, "S1: call 热路径守恒 " + std::to_string(callOk) + "/" + std::to_string(N));
 
-        // Phase C: unregister N unique names
+        // Phase C: uninstall N unique names
         uint64_t unregOk = 0;
         auto t4 = std::chrono::steady_clock::now();
         for (uint64_t i = 0; i < N; ++i)
@@ -145,9 +145,9 @@ int main(int /*argc*/, char** /*argv*/)
         }
         auto t5 = std::chrono::steady_clock::now();
         double unregMs = std::chrono::duration<double, std::milli>(t5 - t4).count();
-        recordBaseline("S1_unregister", N, unregMs);
+        recordBaseline("S1_uninstall", N, unregMs);
 
-        YOMK_TEST_CHECK(unregOk == N, "S1: unregister 守恒 " + std::to_string(unregOk) + "/" + std::to_string(N));
+        YOMK_TEST_CHECK(unregOk == N, "S1: uninstall 守恒 " + std::to_string(unregOk) + "/" + std::to_string(N));
     }
 
     // ========================================================================
@@ -190,7 +190,7 @@ int main(int /*argc*/, char** /*argv*/)
     }
 
     // ========================================================================
-    // Section 3：全生命周期 churn（register→call→unregister→call(ResStatus::Failed) × N）
+    // Section 3：全生命周期 churn（install→call→uninstall→call(ResStatus::Failed) × N）
     // ========================================================================
     std::cout << "\n--- S3: 全生命周期 churn ---" << std::endl;
     {
@@ -213,10 +213,10 @@ int main(int /*argc*/, char** /*argv*/)
         double elapsed = std::chrono::duration<double, std::milli>(t1 - t0).count();
         recordBaseline("S3_churn_4ops", N * 4, elapsed);
 
-        YOMK_TEST_CHECK(regOk == N, "S3: churn register 守恒 " + std::to_string(regOk) + "/" + std::to_string(N));
+        YOMK_TEST_CHECK(regOk == N, "S3: churn install 守恒 " + std::to_string(regOk) + "/" + std::to_string(N));
         YOMK_TEST_CHECK(callOk == N, "S3: churn call 守恒 " + std::to_string(callOk) + "/" + std::to_string(N));
-        YOMK_TEST_CHECK(unregOk == N, "S3: churn unregister 守恒 " + std::to_string(unregOk) + "/" + std::to_string(N));
-        YOMK_TEST_CHECK(postNo == N, "S3: churn post-unregister ResStatus::Failed 守恒 " + std::to_string(postNo) + "/" + std::to_string(N));
+        YOMK_TEST_CHECK(unregOk == N, "S3: churn uninstall 守恒 " + std::to_string(unregOk) + "/" + std::to_string(N));
+        YOMK_TEST_CHECK(postNo == N, "S3: churn post-uninstall ResStatus::Failed 守恒 " + std::to_string(postNo) + "/" + std::to_string(N));
     }
 
     // ========================================================================
@@ -243,9 +243,9 @@ int main(int /*argc*/, char** /*argv*/)
         double elapsed = std::chrono::duration<double, std::milli>(t1 - t0).count();
         recordBaseline("S4_bigname_3ops", rounds * 3, elapsed);
 
-        YOMK_TEST_CHECK(regOk == rounds, "S4: 大名 register 守恒 " + std::to_string(regOk) + "/" + std::to_string(rounds));
+        YOMK_TEST_CHECK(regOk == rounds, "S4: 大名 install 守恒 " + std::to_string(regOk) + "/" + std::to_string(rounds));
         YOMK_TEST_CHECK(callOk == rounds, "S4: 大名 call 守恒 " + std::to_string(callOk) + "/" + std::to_string(rounds));
-        YOMK_TEST_CHECK(unregOk == rounds, "S4: 大名 unregister 守恒 " + std::to_string(unregOk) + "/" + std::to_string(rounds));
+        YOMK_TEST_CHECK(unregOk == rounds, "S4: 大名 uninstall 守恒 " + std::to_string(unregOk) + "/" + std::to_string(rounds));
 
         // 最终确认已清理
         YOMK_TEST_CHECK(yomk::fn_pool().fn_name(bigName).msg(nullptr).call().status == yomk::payload::ResStatus::Failed, "S4: 大名最终已注销（ResStatus::Failed）");
@@ -264,7 +264,7 @@ int main(int /*argc*/, char** /*argv*/)
         auto t0 = std::chrono::steady_clock::now();
         for (uint64_t g = 0; g < groups; ++g)
         {
-            // register 10
+            // install 10
             for (int k = 0; k < kGroupSize; ++k)
             {
                 if (yomk::fn_pool().fn_name(makeName("s5_mix_", g * kGroupSize + k)).fn(stressNoopFunc).install() ==
@@ -279,11 +279,11 @@ int main(int /*argc*/, char** /*argv*/)
                     ++callOk;
             }
             // introspect
-            if (yomk::fn_pool().list().status == yomk::payload::ResStatus::Succeeded)
+            if (yomk::fn_pool().fn_names().status == yomk::payload::ResStatus::Succeeded)
                 ++infoNamesOk;
             if (yomk::fn_pool().all().status == yomk::payload::ResStatus::Succeeded)
                 ++infoAllOk;
-            // unregister 10
+            // uninstall 10
             for (int k = 0; k < kGroupSize; ++k)
             {
                 if (yomk::fn_pool().fn_name(makeName("s5_mix_", g * kGroupSize + k)).uninstall() == yomk::payload::ResStatus::Succeeded)
@@ -298,16 +298,16 @@ int main(int /*argc*/, char** /*argv*/)
         const uint64_t expectedPerType = groups * kGroupSize;
         YOMK_TEST_CHECK(
             regOk == expectedPerType,
-            "S5: 混合 register 守恒 " + std::to_string(regOk) + "/" + std::to_string(expectedPerType));
+            "S5: 混合 install 守恒 " + std::to_string(regOk) + "/" + std::to_string(expectedPerType));
         YOMK_TEST_CHECK(
             callOk == expectedPerType,
             "S5: 混合 call 守恒 " + std::to_string(callOk) + "/" + std::to_string(expectedPerType));
         YOMK_TEST_CHECK(
-            infoNamesOk == groups, "S5: list() 守恒 " + std::to_string(infoNamesOk) + "/" + std::to_string(groups));
+            infoNamesOk == groups, "S5: fn_names() 守恒 " + std::to_string(infoNamesOk) + "/" + std::to_string(groups));
         YOMK_TEST_CHECK(infoAllOk == groups, "S5: all() 守恒 " + std::to_string(infoAllOk) + "/" + std::to_string(groups));
         YOMK_TEST_CHECK(
             unregOk == expectedPerType,
-            "S5: 混合 unregister 守恒 " + std::to_string(unregOk) + "/" + std::to_string(expectedPerType));
+            "S5: 混合 uninstall 守恒 " + std::to_string(unregOk) + "/" + std::to_string(expectedPerType));
     }
 
     // ========================================================================

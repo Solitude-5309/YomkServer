@@ -5,7 +5,7 @@
 // - S2：并发 install() 更新 × call()（unique_lock 写 vs shared_lock 读交错，无 torn std::function）
 // - S3：并发 uninstall() × call()（锁外调用安全性——erase 后在途调用仍完成）
 // - S4：并发内省 × 变更（all() 结构化快照持续可解包）
-// - S5：全量 churn 混合守恒（register/update/unregister/call/introspect 全并发）
+// - S5：全量 churn 混合守恒（install/update/uninstall/call/introspect 全并发）
 //
 // 装置：文件级原子计数/自旋门（TSan-clean），yomk::server().init() 单例，段尾清理共享池。
 
@@ -125,7 +125,7 @@ static yomk::payload::Response s3GatedFunc(YomkConstMsgPtr /*msg*/)
     g_s3ExecCount.fetch_add(1, std::memory_order_relaxed);
     g_s3GateStarted.store(true, std::memory_order_release);
     // 自旋等待主线程释放 gate（此时 callFunction 的 shared_lock 已释放，
-    // 本函数在锁外执行——主线程可安全获取 unique_lock 做 unregister）
+    // 本函数在锁外执行——主线程可安全获取 unique_lock 做 uninstall）
     while (!g_s3GateRelease.load(std::memory_order_acquire))
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -442,11 +442,11 @@ int main(int /*argc*/, char** /*argv*/)
         g_s5RegOk.store(0);
         g_s5IntrospectCount.store(0);
 
-        // 2 registerer 线程：反复注册/更新同名（最大互斥争用）
-        std::vector<std::thread> registerers;
+        // 2 installer 线程：反复注册/更新同名（最大互斥争用）
+        std::vector<std::thread> installers;
         for (int t = 0; t < 2; ++t)
         {
-            registerers.emplace_back(
+            installers.emplace_back(
                 []()
                 {
                     for (int i = 0; i < kRounds; ++i)
@@ -457,7 +457,7 @@ int main(int /*argc*/, char** /*argv*/)
                 });
         }
 
-        // 2 caller 线程：call() 同名（可能 ResStatus::Succeeded 或 ResStatus::Failed 取决于 unregister 时序）
+        // 2 caller 线程：call() 同名（可能 ResStatus::Succeeded 或 ResStatus::Failed 取决于 uninstall 时序）
         std::vector<std::thread> callers;
         for (int t = 0; t < 2; ++t)
         {
@@ -476,8 +476,8 @@ int main(int /*argc*/, char** /*argv*/)
                 });
         }
 
-        // 1 unregistrer 线程：反复注销同名
-        std::thread unregistrer(
+        // 1 uninstaller 线程：反复注销同名
+        std::thread uninstaller(
             []()
             {
                 for (int i = 0; i < kRounds; ++i)
@@ -487,29 +487,29 @@ int main(int /*argc*/, char** /*argv*/)
                         g_s5UnregOk.fetch_add(1, std::memory_order_relaxed);
                     else if (resp == yomk::payload::ResStatus::Failed)
                         g_s5UnregNo.fetch_add(1, std::memory_order_relaxed);
-                    // 短暂让步让 registerer 有机会重新注册
+                    // 短暂让步让 installer 有机会重新注册
                     std::this_thread::sleep_for(std::chrono::microseconds(50));
                 }
             });
 
-        // 1 introspector 线程：list() 轮询
+        // 1 introspector 线程：fn_names() 轮询
         std::thread introspector(
             []()
             {
                 for (int i = 0; i < kRounds; ++i)
                 {
-                    auto resp = yomk::fn_pool().list();
+                    auto resp = yomk::fn_pool().fn_names();
                     if (resp.status == yomk::payload::ResStatus::Succeeded)
                         g_s5IntrospectCount.fetch_add(1, std::memory_order_relaxed);
                     std::this_thread::sleep_for(std::chrono::microseconds(100));
                 }
             });
 
-        for (auto& th : registerers)
+        for (auto& th : installers)
             th.join();
         for (auto& th : callers)
             th.join();
-        unregistrer.join();
+        uninstaller.join();
         introspector.join();
 
         uint64_t callerOk = g_s5CallerOk.load();
@@ -522,12 +522,12 @@ int main(int /*argc*/, char** /*argv*/)
             "S5: caller 守恒 ok(" + std::to_string(callerOk) + ") + no(" + std::to_string(callerNo) + ") == total(" +
                 std::to_string(callerTotal) + ")");
         YOMK_TEST_CHECK(callerTotal == expectedTotal, "S5: caller 总尝试 == " + std::to_string(expectedTotal));
-        YOMK_TEST_CHECK(g_s5RegOk.load() == 2 * kRounds, "S5: registerer 全部成功（注册/更新幂等）");
+        YOMK_TEST_CHECK(g_s5RegOk.load() == 2 * kRounds, "S5: installer 全部成功（注册/更新幂等）");
         YOMK_TEST_CHECK(
             g_s5UnregOk.load() + g_s5UnregNo.load() == kRounds,
-            "S5: unregistrer 守恒 ok+no == " + std::to_string(kRounds));
-        YOMK_TEST_CHECK(g_s5IntrospectCount.load() > 0, "S5: introspector 成功观测到 list()（无崩溃）");
-        YOMK_TEST_CHECK(callerOk > 0, "S5: 至少部分 call() 成功（registerer 在 unregistrer 间隙注册了函数）");
+            "S5: uninstaller 守恒 ok+no == " + std::to_string(kRounds));
+        YOMK_TEST_CHECK(g_s5IntrospectCount.load() > 0, "S5: introspector 成功观测到 fn_names()（无崩溃）");
+        YOMK_TEST_CHECK(callerOk > 0, "S5: 至少部分 call() 成功（installer 在 uninstaller 间隙注册了函数）");
 
         // 清理
         yomk::fn_pool().fn_name("c5_probe").uninstall();

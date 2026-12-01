@@ -16,19 +16,19 @@
 //
 // 小示例清单（场景 / 函数 / 展示的接口 / 设计思路）：
 //
-// 场景 1 showArmToolRegister  [install()(name+fn 二步) / call()]
+// 场景 1 showArmToolInstall  [install()(name+fn 二步) / call()]
 // 开班建工具柜：登记"负载合计"工具后按名调用，入参流进函数、结果流回
 // 调用方（msg 与 data 双份）——跨模块共享的最小闭环。
-// 场景 2 showArmToolMeta      [install()(四步带元数据) / get_info() / call()]
+// 场景 2 showArmToolMeta      [install()(四步带元数据) / info() / call()]
 // 带元数据登记班次握手工具：MsgName 与说明仅作内省元数据，调用时框架
-// 不做类型校验；get_info() 单查逐字段确认。
+// 不做类型校验；info() 单查逐字段确认。
 // 场景 3 showArmToolNullGuard [msg(nullptr).call()]
 // 空参守卫：call() 传 nullptr，函数内解包宏判空自动返回 ResStatus::Failed——统一契约
 // 无需函数自己写 if；arm.tool 无日志自证函数体未执行。
-// 场景 4 showArmToolHotSwap   [install()(三步) / get_info() / call()]
+// 场景 4 showArmToolHotSwap   [install()(三步) / info() / call()]
 // 班中工具升级：同名再注册即热替换（无需注销），call() 走新实现；MsgName
 // 与说明元数据随新注册整体刷新（未传说明则清空）。
-// 场景 5 showArmToolDashboard [list() / get_info() / all()]
+// 场景 5 showArmToolDashboard [fn_names() / info() / all()]
 // 运维面板：函数名清单（字典序）、单查未注册名字演示 ResStatus::Failed not-found、
 // 全量逐字段导出——框架只回结构化数据，展示格式由用户定义。
 // 场景 6 showArmToolCleanup   [uninstall() / call() / all()]
@@ -122,7 +122,7 @@ static auto logAction(const std::string& op, const std::string& api, F&& call)
     return resp;
 }
 
-// 操作开始行（返回值需要定制展开的动作，如 list()/get_info()/all()）：
+// 操作开始行（返回值需要定制展开的动作，如 fn_names()/info()/all()）：
 // 由调用处随后打结果行
 static void logAction(const std::string& op)
 {
@@ -130,7 +130,7 @@ static void logAction(const std::string& op)
 }
 
 // 自省结果展开：单个函数 FuncInfo 的全部字段逐行展示（函数名行 + 字段行），
-// get_info() 与 all() 共用；紧随其结果行输出，函数名行以 "-" 起头、字段行缩进对齐
+// info() 与 all() 共用；紧随其结果行输出，函数名行以 "-" 起头、字段行缩进对齐
 static void logFuncInfo(const std::string& api, const yomk::payload::FuncInfo& info)
 {
     std::ostringstream oss;
@@ -146,7 +146,7 @@ static void logFuncInfo(const std::string& api, const yomk::payload::FuncInfo& i
     yomk::log().tag("arm.demo").info(oss.str());
 }
 
-// list() 清单行：函数名列表逐行展示（" - " 无序列表风格）
+// fn_names() 清单行：函数名列表逐行展示（" - " 无序列表风格）
 static void logFuncLine(const std::string& api, const std::string& funcName)
 {
     yomk::log().tag("arm.demo").info("[" + api + "] - " + funcName);
@@ -212,7 +212,7 @@ yomk::payload::Response handshake(YomkConstMsgPtr msg)
 // ---------------------------------------------------------------------------
 
 // 场景 1：开班建工具柜，主控模块登记负载合计工具并完成首次调用
-static void showArmToolRegister()
+static void showArmToolInstall()
 {
     logScene(
         1,
@@ -238,21 +238,21 @@ static void showArmToolMeta()
     logScene(
         2,
         "带元数据登记工具",
-        "install()(四步带元数据) / get_info() / call()",
+        "install()(四步带元数据) / info() / call()",
         "班次握手工具登记时声明期望消息类型与用途说明：MsgName 与说明仅作内省"
-        "元数据，调用时框架不做类型校验；get_info() 单查可逐字段读取元信息。");
+        "元数据，调用时框架不做类型校验；info() 单查可逐字段读取元信息。");
 
     logAction(
         "登记班次握手工具 tool.handshake（带元数据）", "install() tool.handshake (4参)",
         [&] { return yomk::fn_pool().fn_name("tool.handshake").fn(handshake).msg_name(yomk::msgs::String::kTypeName).description("班次握手：向指定操作工回执问候").install(); });
 
     logAction("查看握手工具元信息");
-    yomk::payload::Response resp = yomk::fn_pool().fn_name("tool.handshake").get_info();
-    logResp("get_info() tool.handshake", resp);
+    yomk::payload::Response resp = yomk::fn_pool().fn_name("tool.handshake").info();
+    logResp("info() tool.handshake", resp);
     auto info = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
     if (info)
     {
-        logFuncInfo("get_info()", info->d);
+        logFuncInfo("info()", info->d);
     }
     logVerify("msgName=String、description 随行：元数据仅供内省读阅，call() 时框架不做类型校验");
 
@@ -283,7 +283,7 @@ static void showArmToolHotSwap()
     logScene(
         4,
         "工具函数热升级",
-        "install()(三步) / get_info() / call()",
+        "install()(三步) / info() / call()",
         "班中问候口径升级：对已注册名字再次 install() 即热替换函数本体，无需先"
         "注销；MsgName 与说明元数据随新注册整体刷新，随后调用走新实现。");
 
@@ -308,12 +308,12 @@ static void showArmToolHotSwap()
     logVerify("already exist 提示 + ResStatus::Succeeded：同名重复注册即运行时热替换，无需先注销");
 
     logAction("复查握手工具元信息");
-    yomk::payload::Response resp = yomk::fn_pool().fn_name("tool.handshake").get_info();
-    logResp("get_info() tool.handshake", resp);
+    yomk::payload::Response resp = yomk::fn_pool().fn_name("tool.handshake").info();
+    logResp("info() tool.handshake", resp);
     auto info = yomk::msgs::unpack<yomk::msgs::FuncInfo>(resp.data);
     if (info)
     {
-        logFuncInfo("get_info()", info->d);
+        logFuncInfo("info()", info->d);
     }
     logVerify("msgName 保持 String、说明未传被清空为(未指定)：元数据随新注册整体替换而非合并");
 
@@ -329,28 +329,28 @@ static void showArmToolDashboard()
     logScene(
         5,
         "工具柜运维面板",
-        "list() / get_info() / all()",
-        "运维面板巡检：list() 拉取函数名清单；get_info() 单查工具元信息"
+        "fn_names() / info() / all()",
+        "运维面板巡检：fn_names() 拉取函数名清单；info() 单查工具元信息"
         "（未注册名字演示 ResStatus::Failed）；all() 全量导出——框架只回结构化数据，"
         "展示格式由用户定义。");
 
     logAction("巡检函数名清单");
-    yomk::payload::Response namesResp = yomk::fn_pool().list();
-    logResp("list()", namesResp);
+    yomk::payload::Response namesResp = yomk::fn_pool().fn_names();
+    logResp("fn_names()", namesResp);
     auto nameArr = yomk::msgs::unpack<yomk::msgs::StringArray>(namesResp.data);
     if (nameArr)
     {
         for (const auto& funcName : nameArr->d)
         {
-            logFuncLine("list()", funcName);
+            logFuncLine("fn_names()", funcName);
         }
     }
     logVerify("tool.handshake 与 tool.payloadSum 在列：清单按函数名字典序排列");
 
     logAction("单查未注册工具 tool.ghost");
-    yomk::payload::Response resp = yomk::fn_pool().fn_name("tool.ghost").get_info();
-    logResp("get_info() tool.ghost", resp);
-    logVerify("未注册名字 -> ResStatus::Failed(funcName is not register)：not-found 是框架统一惯例");
+    yomk::payload::Response resp = yomk::fn_pool().fn_name("tool.ghost").info();
+    logResp("info() tool.ghost", resp);
+    logVerify("未注册名字 -> ResStatus::Failed(funcName 未注册)：not-found 是框架统一惯例");
 
     logAction("全量导出工具元信息");
     resp = yomk::fn_pool().all();
@@ -382,7 +382,7 @@ static void showArmToolCleanup()
     logAction(
         "调用已注销工具 tool.payloadSum", "call() tool.payloadSum (已注销)",
         [&] { return yomk::fn_pool().fn_name("tool.payloadSum").msg(nullptr).call(); });
-    logVerify("已注销名字 -> ResStatus::Failed(funcName is not register)：开始行与结果行之间无 arm.tool 日志，函数已不在池中");
+    logVerify("已注销名字 -> ResStatus::Failed(funcName 未注册)：开始行与结果行之间无 arm.tool 日志，函数已不在池中");
 
     logAction(
         "重复注销负载合计工具 tool.payloadSum", "uninstall() tool.payloadSum (重复)",
@@ -408,7 +408,7 @@ int main(int argc, char* argv[])
     yomk::log().tag("arm.demo").info("机械臂产线 x YomkFunctionPool 示例：一次班次贯穿 6 个场景，覆盖全部函数池 API");
     yomk::log().tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.tool=工具函数体（调用方线程同步执行）");
 
-    showArmToolRegister();
+    showArmToolInstall();
     showArmToolMeta();
     showArmToolNullGuard();
     showArmToolHotSwap();

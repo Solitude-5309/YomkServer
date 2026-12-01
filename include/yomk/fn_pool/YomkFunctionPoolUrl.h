@@ -8,11 +8,11 @@
 namespace yomk::url
 {
 // /YomkFunctionPool/*
-inline constexpr std::string_view kFpRegister = "/YomkFunctionPool/register";
-inline constexpr std::string_view kFpUnregister = "/YomkFunctionPool/unregister";
+inline constexpr std::string_view kFpRegister = "/YomkFunctionPool/install";
+inline constexpr std::string_view kFpUnregister = "/YomkFunctionPool/uninstall";
 inline constexpr std::string_view kFpCall = "/YomkFunctionPool/call";
 inline constexpr std::string_view kFpNames = "/YomkFunctionPool/names";
-inline constexpr std::string_view kFpName = "/YomkFunctionPool/name";
+inline constexpr std::string_view kFpEntryInfo = "/YomkFunctionPool/entry_info";
 inline constexpr std::string_view kFpAll = "/YomkFunctionPool/all";
 
 // 语义描述常量：与上方 URL 常量按序一一对应（installFunc 第四参引用；格式惯例见 docs/YomkServer.md「内省描述惯例」）
@@ -24,7 +24,7 @@ inline constexpr const char* kFpRegisterDesc = R"(
 Function 包：funcName 函数名；func 处理函数；msgName 期望消息类型名（仅元数据，可空）；description 函数说明（仅元数据，可空）。
 
 # Outputs
-data 无负载；首次注册 msg "register function success"，同名热替换 msg "function '<名>' already exists, hot-swap to current function"（status 仍为 Succeeded）。
+data 无负载；首次注册 msg "install function success"，同名热替换 msg "function '<名>' already exists, hot-swap to current function"（status 仍为 Succeeded）。
 
 # Behavior
 同步执行，写函数表；注册后即可经 /call 或统一请求通道调用；热替换时 WARN 留痕。
@@ -40,13 +40,13 @@ inline constexpr const char* kFpUnregisterDesc = R"(
 String 包，d 为函数名。
 
 # Outputs
-data 无负载，msg "unregister function success"。
+data 无负载，msg "uninstall function success"。
 
 # Behavior
 同步执行，从函数表移除；未注册时 Failed（非幂等）。
 
 # Notes
-Invalid=函数名为空；注销后 /call 与 /name 均不再命中；请求消息非 String → Failed。
+Invalid=函数名为空；注销后 /call 与 /entry_info 均不再命中；请求消息非 String → Failed。
 )";
 inline constexpr const char* kFpCallDesc = R"(
 # Overview
@@ -80,7 +80,7 @@ data 为 StringArray 包（map 字典序），msg "ok"。
 # Notes
 空池返回空表而非 Failed。
 )";
-inline constexpr const char* kFpNameDesc = R"(
+inline constexpr const char* kFpEntryInfoDesc = R"(
 # Overview
 查询单函数元信息：期望消息类型名与函数说明。
 
