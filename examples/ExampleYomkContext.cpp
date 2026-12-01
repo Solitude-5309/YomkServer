@@ -188,7 +188,7 @@ static void logKeyInfo(const std::string& api, const yomk::payload::ContextEntry
     yomk::log().tag("arm.demo").info(oss.str());
 
     oss.str("");
-    oss << "[" << api << "]     checker: " << (info.checkerOn ? "on" : "off");
+    oss << "[" << api << "]     checker: " << (info.enableChecker ? "on" : "off");
     yomk::log().tag("arm.demo").info(oss.str());
 
     oss.str("");

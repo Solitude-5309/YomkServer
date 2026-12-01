@@ -145,11 +145,11 @@ static void logLoopInfo(const std::string& api, const yomk::payload::EventLoopEn
     yomk::log().tag("arm.demo").info(oss.str());
 
     oss.str("");
-    oss << "[" << api << "]     pending: " << info.pending;
+    oss << "[" << api << "]     pendingCount: " << info.pendingCount;
     yomk::log().tag("arm.demo").info(oss.str());
 
     oss.str("");
-    oss << "[" << api << "]     defaultFunc: " << (info.hasDefaultFunc ? "on" : "off");
+    oss << "[" << api << "]     defaultFunc: " << (info.hasDefaultHandleFunc ? "on" : "off");
     yomk::log().tag("arm.demo").info(oss.str());
 
     oss.str("");
@@ -293,7 +293,7 @@ static void showArmMotionQueue()
     {
         logLoopInfo("info()", backlog->d);
     }
-    logVerify("正在执行的事件不计入 pending，nextTags 列出待处理指令的 tag——POST 已返回而指令仍在排队");
+    logVerify("正在执行的事件不计入 pendingCount，nextTags 列出待处理指令的 tag——POST 已返回而指令仍在排队");
 
     yomk::log().tag("arm.demo").info("等待队列排空，观察 arm.motion 日志的消费顺序：mv2..mv5 之后才是 fine1..fine3...");
     std::this_thread::sleep_for(std::chrono::milliseconds(1800));
@@ -469,7 +469,7 @@ static void showArmLinePause()
     {
         logLoopInfo("info()", resumed->d);
     }
-    logVerify("续跑后保留事件按 FIFO 消化完毕，pending 归零：stop()/start() 不丢事件");
+    logVerify("续跑后保留事件按 FIFO 消化完毕，pendingCount 归零：stop()/start() 不丢事件");
 }
 
 // 场景 8：产线运维面板巡检

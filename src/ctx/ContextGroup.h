@@ -22,7 +22,7 @@ class ContextGroup
 public:
     struct ContextMonitor
     {
-        bool asyncMonitor = false;
+        bool enableAsync = false;
         YomkContextMonitorFunc contextMonitorFunc;
     };
     struct ContextOpts

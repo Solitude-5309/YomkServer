@@ -225,14 +225,14 @@ std::string buildLogContent(const YomkSourceLoc& loc, Args&&... args)
     (YomkLogFmt::appendLogArg(content, std::forward<Args>(args)), ...);
     return content;
 }
-// 控制台 emit 核心: LogOpts 的 name 与 tag 字段均为 tag
+// 控制台 emit 核心: LogOpts 的 loggerName 与 tag 字段均为 tag
 template <typename... Args>
 yomk::payload::ResStatus emitConsoleLog(yomk::payload::LogLevel lv,
     const std::string& tag, const YomkSourceLoc& loc, Args&&... args)
 {
     return yomk::server().url(yomk::url::kLoggerConsoleLog).msg(yomk::msgs::LogOpts::shared(yomk::payload::LogOpts{lv, buildLogContent(loc, std::forward<Args>(args)...), tag, tag})).status();
 }
-// 文件 emit 核心: LogOpts 的 name 字段为 logFile
+// 文件 emit 核心: LogOpts 的 loggerName 字段为 logFile
 template <typename... Args>
 yomk::payload::ResStatus emitFileLog(yomk::payload::LogLevel lv,
     const std::string& logFile, const std::string& tag, const YomkSourceLoc& loc, Args&&... args)

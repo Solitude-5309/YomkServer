@@ -64,14 +64,14 @@ using YomkResponseFunc = std::function<void(yomk::payload::Response response)>;
 ```cpp
 namespace yomk {
     struct EventOpts {              // 事件投递用户输入面（内部执行单元 Event 另含 eventId/handler，见 src/event_loop/Event.h）
-        std::string eventLoopName; YomkConstMsgPtr msg;
-        YomkServiceFunc serviceFunc;    // 单次处理器，空则回落循环默认处理函数
+        std::string loopName; YomkConstMsgPtr msg;
+        YomkServiceFunc handleFunc;     // 单次处理器，空则回落循环默认处理函数
         std::string tag;                // 用户事件标记，post 时可选，仅内省采样展示
-        YomkResponseFunc onDone;        // 异步完成回调，可空；仅 post 生效，与 post_wait 互斥
+        YomkResponseFunc onDoneFunc;    // 异步完成回调，可空；仅 post 生效，与 post_wait 互斥
     };
-    // logger=日志器名（服务端按其选择/惰性创建）；tag=记录标签（随记录显示 [tag]）
+    // loggerName=日志器名（服务端按其选择/惰性创建）；tag=记录标签（随记录显示 [tag]）
     // LogLevel 为命名空间级 enum class（见 YomkLoggerPayload.h），非 LogOpts 内嵌枚举
-    struct LogOpts { payload::LogLevel level; std::string log; std::string logger; std::string tag; };
+    struct LogOpts { payload::LogLevel level; std::string content; std::string loggerName; std::string tag; };
     struct ContextOpts { std::string key; YomkConstMsgPtr value; std::string group = "main"; };  // group=key 所属组名（缺省 main）
     enum class CheckStatus{Accept, Reject};   // checker 门控结论（定义见 YomkContextPayload.h）
 }
@@ -187,7 +187,7 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 - 投递事件未带 `handle_fn` 时回落循环默认处理函数；两者皆空则以 `Failed` "event has no handler bound" 终结（`.on_done()` / `post_wait()` 都能收到）。
 - 失败契约：循环不存在 `Failed` "event loop '{n}' does not exist"；已停止未销毁时投递 `Failed` "event loop '{n}' not running, post rejected"（post_wait 同款 "...post wait rejected"）；`destroy()` 丢弃在队事件时等待者 / 回调收到 `Failed` "event loop destroyed, pending event discarded"。
 - 处理函数抛出的异常由框架收敛为 `Failed` "event handler threw: <what>"（记错误日志），循环继续存活、后续事件照常执行。
-- `EventLoopEntryInfo`：`loopName/running/pending/hasDefaultFunc/msgName/nextTags`。
+- `EventLoopEntryInfo`：`loopName/running/pendingCount/hasDefaultHandleFunc/msgName/nextTags`。
 
 **`.on_done(cb)` 四条硬约束（必须遵守）**：
 

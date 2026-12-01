@@ -23,7 +23,7 @@ inline constexpr const char* kLoopStartDesc = R"(
 创建事件循环并启动专用消费线程；同名循环已存在则复用既有实例并再次触发启动。
 
 # Inputs
-EventLoopOpts 包：eventLoopName 循环名；defaultServiceFunc 默认处理函数（事件未携带 serviceFunc 时使用）；msgName 期望消息类型名（仅内省元数据，可空）。
+EventLoopOpts 包：loopName 循环名；defaultHandleFunc 默认处理函数（事件未携带 handleFunc 时使用）；msgName 期望消息类型名（仅内省元数据，可空）。
 
 # Outputs
 data 无负载，msg "event loop start success"。
@@ -32,7 +32,7 @@ data 无负载，msg "event loop start success"。
 同步执行：新名创建实例、绑定默认处理函数、启动 worker 线程并登记；同名复用既有实例并 start；已在运行则幂等早退。
 
 # Notes
-循环名不做非空校验（空名会创建空名循环）；同名复用时本次携带的 defaultServiceFunc/msgName 不生效；请求消息非 EventLoopOpts → Failed。
+循环名不做非空校验（空名会创建空名循环）；同名复用时本次携带的 defaultHandleFunc/msgName 不生效；请求消息非 EventLoopOpts → Failed。
 )";
 inline constexpr const char* kLoopStopDesc = R"(
 # Overview
@@ -55,23 +55,23 @@ inline constexpr const char* kLoopPostDesc = R"(
 向事件循环投递事件：FIFO 入队后立即返回，由消费线程异步执行。
 
 # Inputs
-EventOpts 包：eventLoopName 目标循环；msg 事件负载；serviceFunc 处理函数（空则用循环默认处理函数）；tag 标签（内省采样用）；onDone 可选完成回调（空 = 丢弃执行结果）。
+EventOpts 包：loopName 目标循环；msg 事件负载；handleFunc 处理函数（空则用循环默认处理函数）；tag 标签（内省采样用）；onDoneFunc 可选完成回调（空 = 丢弃执行结果）。
 
 # Outputs
 data 无负载，msg "event loop post success"。
 
 # Behavior
-异步非阻塞：入队即返回；事件由 worker 线程按 FIFO 顺序执行，每次投递各执行一次（非幂等）；onDone 非空时在 worker 线程回调一次。
+异步非阻塞：入队即返回；事件由 worker 线程按 FIFO 顺序执行，每次投递各执行一次（非幂等）；onDoneFunc 非空时在 worker 线程回调一次。
 
 # Notes
-循环不存在或未运行 → Failed（未入队）；执行结果不回传，需要结果请用 /post_wait 或 onDone；onDone 回调内禁止阻塞、禁止同步等待同一循环（会自锁），回调异常由框架捕获记日志，捕获对象生命周期须覆盖回调执行（成员函数用 weakFunc 弱绑定），事件被丢弃时回调同样收到 Failed；请求消息非 EventOpts → Failed。
+循环不存在或未运行 → Failed（未入队）；执行结果不回传，需要结果请用 /post_wait 或 onDoneFunc；onDoneFunc 回调内禁止阻塞、禁止同步等待同一循环（会自锁），回调异常由框架捕获记日志，捕获对象生命周期须覆盖回调执行（成员函数用 weakFunc 弱绑定），事件被丢弃时回调同样收到 Failed；请求消息非 EventOpts → Failed。
 )";
 inline constexpr const char* kLoopPostWaitDesc = R"(
 # Overview
 投递事件并阻塞调用线程，直到该事件在消费线程执行完毕。
 
 # Inputs
-EventOpts 包：eventLoopName 目标循环；msg 事件负载；serviceFunc 处理函数（空则用循环默认处理函数）；tag 标签；onDone 不参与本端点（同步结果经返回值回传，builder 层与 .on_done() 同用直接返回 Invalid）。
+EventOpts 包：loopName 目标循环；msg 事件负载；handleFunc 处理函数（空则用循环默认处理函数）；tag 标签；onDoneFunc 不参与本端点（同步结果经返回值回传，builder 层与 .on_done() 同用直接返回 Invalid）。
 
 # Outputs
 status/msg/data 即处理函数的执行结果（原样透传）；受理失败时为端点自身文案（循环不存在/未运行）。
@@ -93,7 +93,7 @@ String 包，d 为循环名。
 data 无负载，msg "event loop destroy success"。
 
 # Behavior
-同步执行：先 stop 并 join worker，再清空队列；被丢弃事件以 Failed 终结各自的完成回调（释放 /post_wait 等待者与 onDone 回调）。
+同步执行：先 stop 并 join worker，再清空队列；被丢弃事件以 Failed 终结各自的完成回调（释放 /post_wait 等待者与 onDoneFunc 回调）。
 
 # Notes
 循环不存在 → Failed；销毁后同名需重新 /start 创建新实例；请求消息非 String → Failed。
@@ -122,7 +122,7 @@ inline constexpr const char* kLoopEntryInfoDesc = R"(
 EventLoopLocator 包：loopName 循环名（按字面量精确匹配，不做切分）；tagCount 队列头采样条数（缺省 3）。
 
 # Outputs
-data 为 EventLoopEntryInfo 包（loopName/running/pending/hasDefaultFunc/msgName/nextTags），msg "ok"。
+data 为 EventLoopEntryInfo 包（loopName/running/pendingCount/hasDefaultHandleFunc/msgName/nextTags），msg "ok"。
 
 # Behavior
 同步快照读取，持队列锁拷贝后逐项填充；幂等。

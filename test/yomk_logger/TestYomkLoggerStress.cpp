@@ -484,7 +484,7 @@ static const yomk::payload::LoggerStatus* firstConsoleState(yomk::msgs::LoggerEn
     {
         if (li.type == "console")
         {
-            return &li.loggerState;
+            return &li.loggerStatus;
         }
     }
     return nullptr;

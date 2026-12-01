@@ -1,7 +1,7 @@
 // EventLoop 三段语义（start 重启续跑 / stop 保留队列 / destroy 停后清空）白盒回归测试
 //
 // 覆盖内容（12 个 Section）：
-// 1. stop 保留性：停止仅退出工作线程，未执行事件保留在队列（不执行、pending 不减）
+// 1. stop 保留性：停止仅退出工作线程，未执行事件保留在队列（不执行、pendingCount 不减）
 // 2. start 续跑性：对已停止未销毁的循环再次 start，积压按原 FIFO 顺序续跑（事件不丢失）
 // 3. destroy 清空性：销毁先停止退出线程再清空队列——排队事件永不执行、重启后无任何执行（不可续跑）
 // 4. start 幂等性：运行中再次 start 不新建线程（事件仍在原工作线程执行）
@@ -218,7 +218,7 @@ int main()
         YOMK_TEST_CHECK(orderSnapshot().empty(), "停止后排队事件 e2/e3 未被执行");
         auto stopSnap = loopSnap(loop);
         YOMK_TEST_CHECK(!stopSnap.running, "停止后 running==false");
-        YOMK_TEST_CHECK(stopSnap.pending == 2, "停止后 pending==2（未执行事件保留在队列）");
+        YOMK_TEST_CHECK(stopSnap.pendingCount == 2, "停止后 pendingCount==2（未执行事件保留在队列）");
 
         // 续跑：对已停止未销毁的循环再次 start，积压按原 FIFO 顺序执行
         YOMK_TEST_CHECK(loop.start() == 0, "再次 start 返回 0（重启）");
@@ -230,8 +230,8 @@ int main()
             },
             2000);
         YOMK_TEST_CHECK(drained, "重启后积压按 FIFO 顺序续跑完成（e2 -> e3，事件不丢失）");
-        bool idle = waitUntil([&loop] { return loopSnap(loop).pending == 0; }, 2000);
-        YOMK_TEST_CHECK(idle, "续跑完成后 pending==0");
+        bool idle = waitUntil([&loop] { return loopSnap(loop).pendingCount == 0; }, 2000);
+        YOMK_TEST_CHECK(idle, "续跑完成后 pendingCount==0");
 
         loop.destroy();  // 显式销毁收尾；析构将再次进入 destroy（幂等，无害）
     }
@@ -265,7 +265,7 @@ int main()
         YOMK_TEST_CHECK(orderSnapshot().empty(), "销毁后排队事件 c1/c2 永不执行");
         auto destroySnap = loopSnap(loop);
         YOMK_TEST_CHECK(!destroySnap.running, "销毁后 running==false");
-        YOMK_TEST_CHECK(destroySnap.pending == 0, "销毁后 pending==0（队列已清空）");
+        YOMK_TEST_CHECK(destroySnap.pendingCount == 0, "销毁后 pendingCount==0（队列已清空）");
 
         // 不可续跑：destroy 后再 start，无任何事件执行
         YOMK_TEST_CHECK(loop.start() == 0, "destroy 后再 start 返回 0（空转循环）");
@@ -319,7 +319,7 @@ int main()
         YOMK_TEST_CHECK(resp.status == yomk::payload::ResStatus::Succeeded && resp.msg == "counted: pw1",
                         "postWait 返回时 handler 执行结果原样透传");
         YOMK_TEST_CHECK(eventId > 0, "postWait 事件已赋递增 eventId");
-        YOMK_TEST_CHECK(loopSnap(loop).pending == 0, "postWait 完成后 pending==0");
+        YOMK_TEST_CHECK(loopSnap(loop).pendingCount == 0, "postWait 完成后 pendingCount==0");
 
         loop.destroy();
     }
@@ -354,7 +354,7 @@ int main()
             },
             3000);
         YOMK_TEST_CHECK(done, "worker 内 postWait 防护路径依序完成（inner -> outer，不挂起）");
-        YOMK_TEST_CHECK(loopSnap(loop).pending == 0, "防护路径完成后 pending==0");
+        YOMK_TEST_CHECK(loopSnap(loop).pendingCount == 0, "防护路径完成后 pendingCount==0");
 
         loop.destroy();
     }
@@ -384,7 +384,7 @@ int main()
         YOMK_TEST_CHECK(
             waitUntil([] { return !orderSnapshot().empty() && orderSnapshot().back() == "alive"; }, 2000),
             "异常吞噬后循环存活（后续事件正常执行）");
-        YOMK_TEST_CHECK(loopSnap(loop).pending == 0, "异常用例后 pending==0");
+        YOMK_TEST_CHECK(loopSnap(loop).pendingCount == 0, "异常用例后 pendingCount==0");
 
         loop.destroy();
     }
@@ -411,13 +411,13 @@ int main()
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         YOMK_TEST_CHECK(orderSnapshot().empty(), "停止态投递的事件重启后仍未执行（停止期间投递被拒）");
 
-        // 默认处理函数：事件无 serviceFunc 时由 setDefaultServiceFunc 兜底
+        // 默认处理函数：事件无 handleFunc 时由 setDefaultServiceFunc 兜底
         loop.setDefaultServiceFunc(countingHandler("dflt"), "MsgX");
         yomk::payload::EventOpts noFunc{"wb", nullptr, nullptr, ""};
-        YOMK_TEST_CHECK(loop.post(noFunc) == 0, "post 无 serviceFunc 事件返回 0");
+        YOMK_TEST_CHECK(loop.post(noFunc) == 0, "post 无 handleFunc 事件返回 0");
         YOMK_TEST_CHECK(
             waitUntil([] { return !orderSnapshot().empty() && orderSnapshot().back() == "dflt"; }, 2000),
-            "无 serviceFunc 事件由默认处理函数执行");
+            "无 handleFunc 事件由默认处理函数执行");
 
         // infoSnapshot 分支：defaultFunc 标记与期望类型名 MsgX、空 tag 原值保留、tagCount=0 与超队列长度
         yomk::payload::EventOpts blocker{"wb", nullptr, gateHandler(), "blk"};
@@ -432,7 +432,7 @@ int main()
         // 花括号初始化列表的逗号对预处理器不可见，期望集先落局部变量再入宏
         const std::vector<std::string> expectTags{"t2", ""};
         auto s8Snap = loopSnap(loop);
-        YOMK_TEST_CHECK(s8Snap.hasDefaultFunc, "快照显示已挂默认处理函数");
+        YOMK_TEST_CHECK(s8Snap.hasDefaultHandleFunc, "快照显示已挂默认处理函数");
         YOMK_TEST_CHECK(s8Snap.msgName == "MsgX", "快照携带默认函数期望类型名 MsgX");
         YOMK_TEST_CHECK(s8Snap.nextTags == expectTags, "空 tag 以原值保留（t2, 空串）");
         YOMK_TEST_CHECK(loopSnap(loop, 0).nextTags.empty(), "tagCount=0 采集空 tag 集");
@@ -486,7 +486,7 @@ int main()
         YOMK_TEST_CHECK(orderSnapshot().empty(), "API 停止后排队事件未执行");
         auto infoStopped = infoOf();
         YOMK_TEST_CHECK(infoStopped && !infoStopped->d.running, "API 停止后 running==false");
-        YOMK_TEST_CHECK(infoStopped && infoStopped->d.pending == 2, "API 停止后 pending==2（未执行事件保留）");
+        YOMK_TEST_CHECK(infoStopped && infoStopped->d.pendingCount == 2, "API 停止后 pendingCount==2（未执行事件保留）");
 
         // 停止态投递被拒（契约回归）：服务层映射 ResStatus::Failed，调用方可区分"已入队"与"被拒"
         YOMK_TEST_CHECK(
@@ -498,7 +498,7 @@ int main()
                 yomk::payload::ResStatus::Failed,
             "停止态 post_wait() 返回 ResStatus::Failed（被拒且不等待）");
         auto infoRejected = infoOf();
-        YOMK_TEST_CHECK(infoRejected && infoRejected->d.pending == 2, "被拒投递未入队（pending 仍为 2）");
+        YOMK_TEST_CHECK(infoRejected && infoRejected->d.pendingCount == 2, "被拒投递未入队（pendingCount 仍为 2）");
 
         // 类型化 tagCount：size_t 传参（1e18 在合法范围内），无越界回退路径；
         // 冻结窗口队列 2 条（c1/c2），大 tagCount >= 2 截断不生效全部列出
@@ -507,7 +507,7 @@ int main()
         YOMK_TEST_CHECK(oob.msg == "ok", "越界数字 tagCount 命中 msg 恒为 ok");
         auto oobInfo = yomk::msgs::unpack<yomk::msgs::EventLoopEntryInfo>(oob.data);
         YOMK_TEST_CHECK(oobInfo, "越界数字 tagCount 解包 EventLoopEntryInfo 成功");
-        YOMK_TEST_CHECK(oobInfo && oobInfo->d.pending == 2, "越界数字串不影响循环状态（pending 仍为 2）");
+        YOMK_TEST_CHECK(oobInfo && oobInfo->d.pendingCount == 2, "越界数字串不影响循环状态（pendingCount 仍为 2）");
         YOMK_TEST_CHECK(oobInfo && oobInfo->d.nextTags.size() == 2, "越界数字 tagCount 回退默认 3（队列 2 条全部列出）");
         YOMK_TEST_CHECK(oobInfo && oobInfo->d.nextTags[0] == "c1" && oobInfo->d.nextTags[1] == "c2",
               "越界数字 tagCount 快照 tag 原值一致（c1/c2）");
@@ -536,7 +536,7 @@ int main()
                         "post_wait() 返回 handler 执行结果（status/msg 透传）");
         YOMK_TEST_CHECK(!orderSnapshot().empty() && orderSnapshot().back() == "pw1", "post_wait() 返回即事件已执行（同步性）");
 
-        // on_done 与 post_wait 互斥：同时设置返回 Invalid 且不发请求（pending 不变、回调零次）
+        // on_done 与 post_wait 互斥：同时设置返回 Invalid 且不发请求（pendingCount 不变、回调零次）
         std::atomic<int> conflictHits{0};
         auto conflictResp = yomk::event_loop().msg(yomk::msgs::String::shared(std::string("cx"))).loop("api_loop").handle_fn(countingHandler("cx")).tag("cx")
                                 .on_done([&conflictHits](yomk::payload::Response) { conflictHits.fetch_add(1); })
@@ -544,7 +544,7 @@ int main()
         YOMK_TEST_CHECK(conflictResp.status == yomk::payload::ResStatus::Invalid, "on_done+post_wait 互斥：返回 Invalid");
         YOMK_TEST_CHECK(conflictHits.load() == 0, "互斥拦截不发请求：on_done 回调未被调用");
         auto infoConflict = infoOf();
-        YOMK_TEST_CHECK(infoConflict && infoConflict->d.pending == 0, "互斥拦截不发请求：pending 保持 0");
+        YOMK_TEST_CHECK(infoConflict && infoConflict->d.pendingCount == 0, "互斥拦截不发请求：pendingCount 保持 0");
 
         // on_done 异步完成通知：正常执行回调一次并收到 handler 的 Succeeded
         std::atomic<int> doneHits{0};
@@ -711,8 +711,8 @@ int main()
                 t1done = true;
             });
         YOMK_TEST_CHECK(
-            waitUntil([&loop] { return loopSnap(loop).pending == 1; }, 2000),
-            "e2 已入队（pending==1，T1 进入等待）");
+            waitUntil([&loop] { return loopSnap(loop).pendingCount == 1; }, 2000),
+            "e2 已入队（pendingCount==1，T1 进入等待）");
         std::this_thread::sleep_for(std::chrono::milliseconds(
             100));  // 确保 T1 已进入 wait（谓词式 wait 对早触发亦免疫，此处确定性覆盖"唤醒"分支）
 
@@ -743,7 +743,7 @@ int main()
             }
         }
         YOMK_TEST_CHECK(!e2executed, "被丢弃事件 e2 未执行");
-        YOMK_TEST_CHECK(loopSnap(loop).pending == 0, "destroy 后 pending==0（队列已清空）");
+        YOMK_TEST_CHECK(loopSnap(loop).pendingCount == 0, "destroy 后 pendingCount==0（队列已清空）");
 
         loop.destroy();  // 幂等收尾（空队列再清一次无害）
     }
@@ -777,8 +777,8 @@ int main()
                 t1done = true;
             });
         YOMK_TEST_CHECK(
-            waitUntil([raw] { return loopSnap(*raw).pending == 1; }, 2000),
-            "e2 已入队（pending==1，T1 进入等待）");
+            waitUntil([raw] { return loopSnap(*raw).pendingCount == 1; }, 2000),
+            "e2 已入队（pendingCount==1，T1 进入等待）");
         std::this_thread::sleep_for(std::chrono::milliseconds(
             100));  // 确保 T1 已进入 wait（谓词式 wait 对早触发亦免疫，此处确定性覆盖"唤醒"分支）
 
@@ -824,7 +824,7 @@ int main()
         std::atomic<int> exThrew{0};
         yomk::payload::EventOpts boom{
             "wb", nullptr, [](YomkConstMsgPtr) -> yomk::payload::Response { throw std::runtime_error("boom-cb"); }, "od2"};
-        boom.onDone = [&exHits, &exStatus, &exThrew](yomk::payload::Response r)
+        boom.onDoneFunc = [&exHits, &exStatus, &exThrew](yomk::payload::Response r)
         {
             exStatus.store(static_cast<int>(r.status));
             exThrew.store(r.msg.find("threw") != std::string::npos ? 1 : 0);
@@ -845,14 +845,14 @@ int main()
         std::atomic<int> dropStatus{-99};
         std::atomic<int> dropDiscarded{0};
         yomk::payload::EventOpts dropped{"wb", nullptr, countingHandler("od3"), "od3"};
-        dropped.onDone = [&dropHits, &dropStatus, &dropDiscarded](yomk::payload::Response r)
+        dropped.onDoneFunc = [&dropHits, &dropStatus, &dropDiscarded](yomk::payload::Response r)
         {
             dropStatus.store(static_cast<int>(r.status));
             dropDiscarded.store(r.msg.find("discarded") != std::string::npos ? 1 : 0);
             dropHits.fetch_add(1);
         };
         YOMK_TEST_CHECK(loop.post(dropped) == 0, "post 带回调排队事件返回 0");
-        YOMK_TEST_CHECK(waitUntil([&loop] { return loopSnap(loop).pending == 1; }, 2000), "od3 已入队（pending==1）");
+        YOMK_TEST_CHECK(waitUntil([&loop] { return loopSnap(loop).pendingCount == 1; }, 2000), "od3 已入队（pendingCount==1）");
 
         std::thread destroyer([&loop] { loop.destroy(); });
         YOMK_TEST_CHECK(waitUntil([&loop] { return !loopSnap(loop).running; }, 2000), "destroy 过程中观察到 running==false");

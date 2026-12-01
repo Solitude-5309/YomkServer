@@ -184,7 +184,7 @@ int main()
         YOMK_TEST_CHECK(info, "keyInfo 数据为 ContextEntryInfo 包");
         YOMK_TEST_CHECK(info && info->d.key == "str_key", "keyInfo 字段 key 一致");
         YOMK_TEST_CHECK(info && info->d.typeName == yomk::msgs::String::kTypeName, "keyInfo 字段 typeName 一致");
-        YOMK_TEST_CHECK(info && !info->d.checkerOn, "keyInfo 字段 checkerOn 为 false");
+        YOMK_TEST_CHECK(info && !info->d.enableChecker, "keyInfo 字段 enableChecker 为 false");
         YOMK_TEST_CHECK(info && info->d.monitorCount == 0 && info->d.asyncMonitorCount == 0,
               "keyInfo 字段 monitor 计数为 0");
         YOMK_TEST_CHECK(info && info->d.group == "main", "keyInfo 字段 group 一致");
@@ -221,7 +221,7 @@ int main()
               "listAll 类型名一致");
         YOMK_TEST_CHECK(arr && arr->d[0].keys[0].group == "main" && arr->d[0].keys[1].group == "main",
               "listAll 键所属组一致");
-        YOMK_TEST_CHECK(arr && !arr->d[0].keys[0].checkerOn && !arr->d[0].keys[1].checkerOn,
+        YOMK_TEST_CHECK(arr && !arr->d[0].keys[0].enableChecker && !arr->d[0].keys[1].enableChecker,
               "listAll checker 状态为关");
         YOMK_TEST_CHECK(arr && arr->d[0].keys[0].monitorCount == 0 && arr->d[0].keys[1].monitorCount == 0,
               "listAll monitor 计数为 0");

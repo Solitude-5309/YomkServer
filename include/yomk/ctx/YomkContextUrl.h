@@ -157,7 +157,7 @@ inline constexpr const char* kCtxSetMonitorDesc = R"(
 为已存在的键安装写后监视回调；该键每次 set 成功后触发。
 
 # Inputs
-ContextMonitor 包：key 键名；contextMonitorFunc 回调（非空）；asyncMonitor 是否异步；group 组名（缺省 "main"）。
+ContextMonitor 包：key 键名；contextMonitorFunc 回调（非空）；enableAsync 是否异步；group 组名（缺省 "main"）。
 
 # Outputs
 data 无负载，成功 msg "set context monitor success"。
@@ -208,13 +208,13 @@ inline constexpr const char* kCtxEntryInfoDesc = R"(
 ContextLocator 包：group 组名；key 键名。
 
 # Outputs
-data 为 ContextEntryInfo 包（key/typeName/checkerOn/monitorCount/asyncMonitorCount/group），msg "ok"。
+data 为 ContextEntryInfo 包（key/typeName/enableChecker/monitorCount/asyncMonitorCount/group），msg "ok"。
 
 # Behavior
 同步快照读取，持组读锁构造；幂等。
 
 # Notes
-checkerOn 报该键是否已装 checker（非组总闸态）；typeName 为值消息包类型名；Invalid=键名为空；Failed=键不存在；请求消息非 ContextLocator → Failed。
+enableChecker 报该键是否已装 checker（非组总闸态）；typeName 为值消息包类型名；Invalid=键名为空；Failed=键不存在；请求消息非 ContextLocator → Failed。
 )";
 inline constexpr const char* kCtxGroupsDesc = R"(
 # Overview

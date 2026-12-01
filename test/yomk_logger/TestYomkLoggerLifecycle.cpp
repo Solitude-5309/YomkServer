@@ -174,7 +174,7 @@ static const yomk::payload::LoggerStatus* firstConsoleState(yomk::msgs::LoggerEn
     {
         if (li.type == "console")
         {
-            return &li.loggerState;
+            return &li.loggerStatus;
         }
     }
     return nullptr;
@@ -1151,7 +1151,7 @@ int main()
         auto liResp = yomk::log_mgr().console(tagA).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(liResp.data);
         YOMK_TEST_CHECK(
-            lp && lp->d.loggerState.infoOn,
+            lp && lp->d.loggerStatus.infoOn,
             "S9d: 条目报逐器 infoOn（与主闸态相反，两层归因唯一）");
         YOMK_TEST_CHECK(yomk::log_mgr().console().level(yomk::payload::LogLevel::Info).enable() == yomk::payload::ResStatus::Succeeded, "S9d: 无参 ON（全局主闸）恢复 ResStatus::Succeeded");
         {
@@ -1169,11 +1169,11 @@ int main()
     {
         auto liAResp = yomk::log_mgr().console(tagA).info();
         auto la = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(liAResp.data);
-        YOMK_TEST_CHECK(la && la->d.loggerState.infoOn, "S9e: tagA 条目 infoOn（具名恢复后逐器态）");
+        YOMK_TEST_CHECK(la && la->d.loggerStatus.infoOn, "S9e: tagA 条目 infoOn（具名恢复后逐器态）");
         auto liBResp = yomk::log_mgr().console(tagB).info();
         auto lb = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(liBResp.data);
         YOMK_TEST_CHECK(
-            lb && lb->d.loggerState.infoOn,
+            lb && lb->d.loggerStatus.infoOn,
             "S9e: tagB 条目 infoOn（未被具名触碰恒 true）");
         YOMK_TEST_CHECK(yomk::log_mgr().console(tagA).level(yomk::payload::LogLevel::Info).disable() == yomk::payload::ResStatus::Succeeded, "S9e: 再次具名关断 tagA 返回 ResStatus::Succeeded");
         auto gResp = yomk::log_mgr().console().status();
@@ -1182,7 +1182,7 @@ int main()
         auto liA2Resp = yomk::log_mgr().console(tagA).info();
         auto la2 = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(liA2Resp.data);
         YOMK_TEST_CHECK(
-            la2 && !la2->d.loggerState.infoOn,
+            la2 && !la2->d.loggerStatus.infoOn,
             "S9e: tagA 条目报逐器 infoOff（具名关断直接反映）");
         YOMK_TEST_CHECK(yomk::log_mgr().console(tagA).level(yomk::payload::LogLevel::Info).enable() == yomk::payload::ResStatus::Succeeded, "S9e: 具名恢复 tagA 返回 ResStatus::Succeeded（状态复原）");
     }
@@ -1236,7 +1236,7 @@ int main()
         }
         auto liResp = yomk::log_mgr().console(tagA).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(liResp.data);
-        YOMK_TEST_CHECK(lp && !lp->d.loggerState.traceOn, "S9g: 条目报逐器 traceOff（具名关断直接反映）");
+        YOMK_TEST_CHECK(lp && !lp->d.loggerStatus.traceOn, "S9g: 条目报逐器 traceOff（具名关断直接反映）");
         YOMK_TEST_CHECK(
             yomk::log_mgr().console(tagA).level(yomk::payload::LogLevel::Trace).enable() == yomk::payload::ResStatus::Succeeded,
             "S9g: 具名 console(tagA).level(Trace).enable() 恢复 ResStatus::Succeeded");
@@ -1266,7 +1266,7 @@ int main()
         auto liResp = yomk::log_mgr().file(flName).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(liResp.data);
         YOMK_TEST_CHECK(
-            lp && !lp->d.loggerState.infoOn && lp->d.loggerState.warnOn,
+            lp && !lp->d.loggerStatus.infoOn && lp->d.loggerStatus.warnOn,
             "S10a: 单查条目 infoOff 且 warnOn（文件逐器门控真值）");
     }
     YOMK_TEST_CHECK(
@@ -1294,7 +1294,7 @@ int main()
     {
         auto liResp = yomk::log_mgr().file(flName).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(liResp.data);
-        YOMK_TEST_CHECK(lp && lp->d.loggerState.infoOn, "S10b: 条目 infoOn 恢复");
+        YOMK_TEST_CHECK(lp && lp->d.loggerStatus.infoOn, "S10b: 条目 infoOn 恢复");
     }
     YOMK_TEST_CHECK(
         yomk::log().to_file(flName).tag("lg1s10").info("lg1_s10b_on_marker") == yomk::payload::ResStatus::Succeeded,
@@ -1341,7 +1341,7 @@ int main()
         auto liResp = yomk::log_mgr().file(flName).info();
         auto lp = yomk::msgs::unpack<yomk::msgs::LoggerEntryInfo>(liResp.data);
         YOMK_TEST_CHECK(
-            lp && lp->d.loggerState.infoOn,
+            lp && lp->d.loggerStatus.infoOn,
             "S10d: 条目报逐器 infoOn（与文件主闸态相反，两层归因唯一）");
         YOMK_TEST_CHECK(
             yomk::log().to_file(flName).tag("lg1s10").info("lg1_s10d_gate_marker") == yomk::payload::ResStatus::Succeeded,

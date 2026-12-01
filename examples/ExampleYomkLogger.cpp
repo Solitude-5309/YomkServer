@@ -149,7 +149,7 @@ static void logLoggerInfo(const std::string& api, const yomk::payload::LoggerEnt
         yomk::log().tag("arm.demo").info(oss.str());
         return;
     }
-    const yomk::payload::LoggerStatus& state = info.loggerState;
+    const yomk::payload::LoggerStatus& state = info.loggerStatus;
     oss.str("");
     oss << "[" << api << "]     state: debug=" << (state.debugOn ? "on" : "off")
         << " info=" << (state.infoOn ? "on" : "off") << " warn=" << (state.warnOn ? "on" : "off")
@@ -192,7 +192,7 @@ bool blackboxProxy(const yomk::payload::LogOpts& log)
     if (log.level == yomk::payload::LogLevel::Warn || log.level == yomk::payload::LogLevel::Error)
     {
         std::ostringstream oss;
-        oss << log.log << " (tag: " << log.tag << ")";
+        oss << log.content << " (tag: " << log.tag << ")";
         if (log.level == yomk::payload::LogLevel::Warn)
         {
             yomk::log().to_file("blackbox").warn(oss.str());

@@ -204,7 +204,7 @@ int main()
         YOMK_TEST_CHECK(postOk.load() == 320, "S1 并发 post 全部返回 0（320/320）");
 
         YOMK_TEST_CHECK(
-            waitUntil([&loop] { return loopSnap(loop, 0).pending == 0; }, 5000),
+            waitUntil([&loop] { return loopSnap(loop, 0).pendingCount == 0; }, 5000),
             "S1 队列排空（drain 完成）");
 
         auto ids = execIdsSnapshot();
@@ -307,7 +307,7 @@ int main()
         YOMK_TEST_CHECK(waitRcOk.load() == 80, "S3 全部 postWait 返回 0（80/80）");
         YOMK_TEST_CHECK(waitRespOk.load() == 80, "S3 全部返回时响应已填充 ResStatus::Succeeded（80/80）");
         YOMK_TEST_CHECK(g_execCount.load() == 80, "S3 总执行数守恒（80/80）");
-        YOMK_TEST_CHECK(loopSnap(loop, 0).pending == 0, "S3 完成后 pending==0");
+        YOMK_TEST_CHECK(loopSnap(loop, 0).pendingCount == 0, "S3 完成后 pendingCount==0");
 
         loop.destroy();
     }
@@ -372,7 +372,7 @@ int main()
             waitUntil(
                 [&loop, expected] {
                     return g_execCount.load() == expected &&
-                           loopSnap(loop, 0).pending == 0;
+                           loopSnap(loop, 0).pendingCount == 0;
                 },
                 5000),
             "S4 churn 后队列排空（drain 完成）");

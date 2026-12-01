@@ -65,10 +65,10 @@ yomk::payload::Response YomkLogger::consoleLog(YomkConstMsgPtr msg)
     }
     // 请求消息只读：需要补默认值时先拷出值副本，再在副本上改写
     yomk::payload::LogOpts logData = logMsg->d;
-    if (logData.logger.empty())
+    if (logData.loggerName.empty())
     {
         YOMK_DIAG_WARN("console logger name is empty, use main");
-        logData.logger = "main";
+        logData.loggerName = "main";
     }
 
     // 锁内拷贝 proxy 快照,锁外调用回调(避免用户回调持锁重入)
@@ -88,7 +88,7 @@ yomk::payload::Response YomkLogger::consoleLog(YomkConstMsgPtr msg)
     ConsoleLoggerPtr consoleLogger;
     {
         std::shared_lock<std::shared_mutex> lock(m_consoleLoggersMutex);
-        auto itLogger = m_consoleLoggers.find(logData.logger);
+        auto itLogger = m_consoleLoggers.find(logData.loggerName);
         if (itLogger != m_consoleLoggers.end())
         {
             consoleLogger = itLogger->second;
@@ -97,12 +97,12 @@ yomk::payload::Response YomkLogger::consoleLog(YomkConstMsgPtr msg)
     if (!consoleLogger)
     {
         std::unique_lock<std::shared_mutex> lock(m_consoleLoggersMutex);
-        auto itLogger = m_consoleLoggers.find(logData.logger);
+        auto itLogger = m_consoleLoggers.find(logData.loggerName);
         if (itLogger == m_consoleLoggers.end())
         {
             std::shared_ptr<ConsoleLogger> newLogger = std::make_shared<ConsoleLogger>();
-            newLogger->setName(logData.logger);
-            itLogger = m_consoleLoggers.emplace(logData.logger, newLogger).first;
+            newLogger->setName(logData.loggerName);
+            itLogger = m_consoleLoggers.emplace(logData.loggerName, newLogger).first;
         }
         consoleLogger = itLogger->second;
     }
@@ -111,32 +111,32 @@ yomk::payload::Response YomkLogger::consoleLog(YomkConstMsgPtr msg)
     {
         case LogLevel::Trace:
             if (m_showConsoleTraceLog.load())
-                consoleLogger->log(ConsoleLogger::LogLevel::Trace, logData.tag, logData.log);
+                consoleLogger->log(ConsoleLogger::LogLevel::Trace, logData.tag, logData.content);
             break;
         case LogLevel::Info:
             if (m_showConsoleInfoLog.load())
-                consoleLogger->log(ConsoleLogger::LogLevel::Info, logData.tag, logData.log);
+                consoleLogger->log(ConsoleLogger::LogLevel::Info, logData.tag, logData.content);
             break;
         case LogLevel::Warn:
             if (m_showConsoleWarningLog.load())
-                consoleLogger->log(ConsoleLogger::LogLevel::Warn, logData.tag, logData.log);
+                consoleLogger->log(ConsoleLogger::LogLevel::Warn, logData.tag, logData.content);
             break;
         case LogLevel::Error:
             if (m_showConsoleErrorLog.load())
-                consoleLogger->log(ConsoleLogger::LogLevel::Error, logData.tag, logData.log);
+                consoleLogger->log(ConsoleLogger::LogLevel::Error, logData.tag, logData.content);
             break;
         case LogLevel::Debug:
             if (m_showConsoleDebugLog.load())
-                consoleLogger->log(ConsoleLogger::LogLevel::Debug, logData.tag, logData.log);
+                consoleLogger->log(ConsoleLogger::LogLevel::Debug, logData.tag, logData.content);
             break;
         case LogLevel::Fatal:
             if (m_showConsoleFatalLog.load())
-                consoleLogger->log(ConsoleLogger::LogLevel::Fatal, logData.tag, logData.log);
+                consoleLogger->log(ConsoleLogger::LogLevel::Fatal, logData.tag, logData.content);
             break;
         default:
             YOMK_DIAG_WARN("unknown log level " + std::to_string(static_cast<int>(logData.level)) + ", fallback to Info");
             if (m_showConsoleInfoLog.load())
-                consoleLogger->log(ConsoleLogger::LogLevel::Info, logData.tag, logData.log);
+                consoleLogger->log(ConsoleLogger::LogLevel::Info, logData.tag, logData.content);
             break;
     }
 
@@ -182,7 +182,7 @@ yomk::payload::Response YomkLogger::createFileLogger(YomkConstMsgPtr msg)
     }
 
     // 空名/空目录拒绝:ResStatus::Invalid(参数无效惯例)
-    if (logFile->d.logger.empty())
+    if (logFile->d.loggerName.empty())
     {
         return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "logger name is empty");
     }
@@ -192,20 +192,20 @@ yomk::payload::Response YomkLogger::createFileLogger(YomkConstMsgPtr msg)
     }
 
     std::unique_lock<std::shared_mutex> lock(m_fileLoggersMutex);
-    if (m_fileLoggers.find(logFile->d.logger) != m_fileLoggers.end())
+    if (m_fileLoggers.find(logFile->d.loggerName) != m_fileLoggers.end())
     {
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "logger '" + logFile->d.logger + "' already exists");
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "logger '" + logFile->d.loggerName + "' already exists");
     }
 
     std::shared_ptr<FileLogger> fileLogger = std::make_shared<FileLogger>();
-    fileLogger->setName(logFile->d.logger);
+    fileLogger->setName(logFile->d.loggerName);
     fileLogger->setDir(logFile->d.dir);
     if (!fileLogger->init())
     {
-        YOMK_DIAG_ERROR("init file logger '" + logFile->d.logger + "' failed");
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "init file logger '" + logFile->d.logger + "' failed");
+        YOMK_DIAG_ERROR("init file logger '" + logFile->d.loggerName + "' failed");
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "init file logger '" + logFile->d.loggerName + "' failed");
     }
-    m_fileLoggers.emplace(logFile->d.logger, fileLogger);
+    m_fileLoggers.emplace(logFile->d.loggerName, fileLogger);
 
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "success");
 }
@@ -218,7 +218,7 @@ yomk::payload::Response YomkLogger::fileLog(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, logMsg.error()};
     }
 
-    if (logMsg->d.logger.empty())
+    if (logMsg->d.loggerName.empty())
     {
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "file logger name is empty");
     }
@@ -239,42 +239,42 @@ yomk::payload::Response YomkLogger::fileLog(YomkConstMsgPtr msg)
 
     std::shared_lock<std::shared_mutex> lock(m_fileLoggersMutex);
 
-    auto itLogger = m_fileLoggers.find(logMsg->d.logger);
+    auto itLogger = m_fileLoggers.find(logMsg->d.loggerName);
     if (itLogger == m_fileLoggers.end())
     {
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "file logger '" + logMsg->d.logger + "' not found");
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "file logger '" + logMsg->d.loggerName + "' not found");
     }
 
     switch (logMsg->d.level)
     {
         case LogLevel::Trace:
             if (m_showFileTraceLog.load())
-                itLogger->second->log(FileLogger::LogLevel::Trace, logMsg->d.tag, logMsg->d.log);
+                itLogger->second->log(FileLogger::LogLevel::Trace, logMsg->d.tag, logMsg->d.content);
             break;
         case LogLevel::Info:
             if (m_showFileInfoLog.load())
-                itLogger->second->log(FileLogger::LogLevel::Info, logMsg->d.tag, logMsg->d.log);
+                itLogger->second->log(FileLogger::LogLevel::Info, logMsg->d.tag, logMsg->d.content);
             break;
         case LogLevel::Warn:
             if (m_showFileWarningLog.load())
-                itLogger->second->log(FileLogger::LogLevel::Warn, logMsg->d.tag, logMsg->d.log);
+                itLogger->second->log(FileLogger::LogLevel::Warn, logMsg->d.tag, logMsg->d.content);
             break;
         case LogLevel::Error:
             if (m_showFileErrorLog.load())
-                itLogger->second->log(FileLogger::LogLevel::Error, logMsg->d.tag, logMsg->d.log);
+                itLogger->second->log(FileLogger::LogLevel::Error, logMsg->d.tag, logMsg->d.content);
             break;
         case LogLevel::Debug:
             if (m_showFileDebugLog.load())
-                itLogger->second->log(FileLogger::LogLevel::Debug, logMsg->d.tag, logMsg->d.log);
+                itLogger->second->log(FileLogger::LogLevel::Debug, logMsg->d.tag, logMsg->d.content);
             break;
         case LogLevel::Fatal:
             if (m_showFileFatalLog.load())
-                itLogger->second->log(FileLogger::LogLevel::Fatal, logMsg->d.tag, logMsg->d.log);
+                itLogger->second->log(FileLogger::LogLevel::Fatal, logMsg->d.tag, logMsg->d.content);
             break;
         default:
             YOMK_DIAG_WARN("unknown log level " + std::to_string(static_cast<int>(logMsg->d.level)) + ", fallback to Info");
             if (m_showFileInfoLog.load())
-                itLogger->second->log(FileLogger::LogLevel::Info, logMsg->d.tag, logMsg->d.log);
+                itLogger->second->log(FileLogger::LogLevel::Info, logMsg->d.tag, logMsg->d.content);
             break;
     }
 
@@ -354,9 +354,9 @@ yomk::payload::Response YomkLogger::disableConsoleLogByLevel(YomkConstMsgPtr msg
     }
 
     // 具名请求:逐器门控路径(写第二层,不触碰全局主闸;未命中 ResStatus::Failed 不惰性创建)
-    if (!logMsg->d.logger.empty())
+    if (!logMsg->d.loggerName.empty())
     {
-        return setNamedConsoleLevel(logMsg->d.logger, logMsg->d.level, false);
+        return setNamedConsoleLevel(logMsg->d.loggerName, logMsg->d.level, false);
     }
 
     // 空名 = 全局主闸路径(与既有语义一致)
@@ -397,9 +397,9 @@ yomk::payload::Response YomkLogger::enableConsoleLogByLevel(YomkConstMsgPtr msg)
     }
 
     // 具名请求:逐器门控路径(同 disableConsoleLogByLevel)
-    if (!logMsg->d.logger.empty())
+    if (!logMsg->d.loggerName.empty())
     {
-        return setNamedConsoleLevel(logMsg->d.logger, logMsg->d.level, true);
+        return setNamedConsoleLevel(logMsg->d.loggerName, logMsg->d.level, true);
     }
 
     // 空名 = 全局主闸路径(同上)
@@ -480,9 +480,9 @@ yomk::payload::Response YomkLogger::disableFileLogByLevel(YomkConstMsgPtr msg)
     }
 
     // 具名请求:逐器门控路径(同 disableConsoleLogByLevel)
-    if (!logMsg->d.logger.empty())
+    if (!logMsg->d.loggerName.empty())
     {
-        return setNamedFileLevel(logMsg->d.logger, logMsg->d.level, false);
+        return setNamedFileLevel(logMsg->d.loggerName, logMsg->d.level, false);
     }
 
     // 空名 = 全局主闸路径(与控制台侧对称)
@@ -523,9 +523,9 @@ yomk::payload::Response YomkLogger::enableFileLogByLevel(YomkConstMsgPtr msg)
     }
 
     // 具名请求:逐器门控路径(同 disableConsoleLogByLevel)
-    if (!logMsg->d.logger.empty())
+    if (!logMsg->d.loggerName.empty())
     {
-        return setNamedFileLevel(logMsg->d.logger, logMsg->d.level, true);
+        return setNamedFileLevel(logMsg->d.loggerName, logMsg->d.level, true);
     }
 
     // 空名 = 全局主闸路径(与控制台侧对称)
@@ -657,7 +657,7 @@ yomk::payload::Response YomkLogger::entryInfo(YomkConstMsgPtr msg)
             proxyOn = m_consoleLogProxy;
         }
         info.type = "console";
-        info.loggerState = namedConsoleState(consoleLogger, proxyOn);
+        info.loggerStatus = namedConsoleState(consoleLogger, proxyOn);
         return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerEntryInfo::shared(std::move(info))};
     }
     if (query->d.type == "file")
@@ -681,7 +681,7 @@ yomk::payload::Response YomkLogger::entryInfo(YomkConstMsgPtr msg)
         }
         info.type = "file";
         info.dir = fileLogger->getDir();
-        info.loggerState = namedFileState(fileLogger, proxyOn);
+        info.loggerStatus = namedFileState(fileLogger, proxyOn);
         return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerEntryInfo::shared(std::move(info))};
     }
     return yomk::payload::Response(yomk::payload::ResStatus::Failed, "unknown logger type '" + query->d.type + "'");
@@ -778,7 +778,7 @@ yomk::payload::Response YomkLogger::listAll(YomkConstMsgPtr msg)
             yomk::payload::LoggerEntryInfo info;
             info.loggerName = iter.first;
             info.type = "console";
-            info.loggerState = namedConsoleState(iter.second, proxyOn);
+            info.loggerStatus = namedConsoleState(iter.second, proxyOn);
             loggers.push_back(std::move(info));
         }
         for (auto& iter : m_fileLoggers)
@@ -787,7 +787,7 @@ yomk::payload::Response YomkLogger::listAll(YomkConstMsgPtr msg)
             info.loggerName = iter.first;
             info.type = "file";
             info.dir = iter.second->getDir();
-            info.loggerState = namedFileState(iter.second, fileProxyOn);
+            info.loggerStatus = namedFileState(iter.second, fileProxyOn);
             loggers.push_back(std::move(info));
         }
     }

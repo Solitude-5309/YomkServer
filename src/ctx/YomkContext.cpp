@@ -316,7 +316,7 @@ yomk::payload::Response YomkContext::setMonitor(YomkConstMsgPtr msg)
 
     // 返回码映射(约定见 ContextGroup::setMonitor):0 成功 / 1 key 为空 / 2 monitorFunc 为空 / 3 key 不存在
     // 三态约定:入参非法(键空/回调空)= Invalid
-    int rc = group->setMonitor(monitor->d.key, monitor->d.contextMonitorFunc, monitor->d.asyncMonitor);
+    int rc = group->setMonitor(monitor->d.key, monitor->d.contextMonitorFunc, monitor->d.enableAsync);
     if (rc == 1 || rc == 2)
     {
         return yomk::payload::Response(yomk::payload::ResStatus::Invalid,

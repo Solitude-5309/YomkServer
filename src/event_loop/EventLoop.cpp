@@ -81,9 +81,9 @@ int EventLoop::destroy()
 EventPtr EventLoop::makeEvent(const yomk::payload::EventOpts& opts) const
 {
     EventPtr event = std::make_shared<Event>();
-    event->loopName = opts.eventLoopName;
+    event->loopName = opts.loopName;
     event->msg = opts.msg;
-    event->handler = opts.serviceFunc;
+    event->handler = opts.handleFunc;
     event->tag = opts.tag;
     return event;
 }
@@ -126,7 +126,7 @@ int EventLoop::post(const yomk::payload::EventOpts& opts, std::uint64_t* outEven
     }
 
     EventPtr event = makeEvent(opts);
-    event->onDone = opts.onDone;  // 异步:搬运用户完成回调(可空=丢弃结果)
+    event->onDone = opts.onDoneFunc;  // 异步:搬运用户完成回调(可空=丢弃结果)
     return enqueue(std::move(event), outEventId);
 }
 
@@ -160,7 +160,7 @@ int EventLoop::postWait(const yomk::payload::EventOpts& opts, yomk::payload::Res
         return 0;
     }
 
-    // 同步结果槽:onDone 改绑内部闭包(不搬 opts.onDone),写栈上结果并唤醒等待者;
+    // 同步结果槽:onDone 改绑内部闭包(不搬 opts.onDoneFunc),写栈上结果并唤醒等待者;
     // 捕获的引用在 wait 期间始终有效(事件必被 execute+finish 或 destroy 丢弃终结,两条路径都会调 onDone)
     struct WaitSlot
     {
@@ -208,8 +208,8 @@ void EventLoop::infoSnapshot(yomk::payload::EventLoopEntryInfo& info, size_t tag
 {
     std::lock_guard<std::mutex> lock(m_queueMutex);
     info.running = m_running.load();
-    info.pending = m_eventQueue.size();
-    info.hasDefaultFunc = static_cast<bool>(m_defaultServiceFunc);
+    info.pendingCount = m_eventQueue.size();
+    info.hasDefaultHandleFunc = static_cast<bool>(m_defaultServiceFunc);
     info.msgName = m_defaultMsgName;
     std::queue<EventPtr> queueCopy = m_eventQueue;
     while (!queueCopy.empty() && info.nextTags.size() < tagCount)

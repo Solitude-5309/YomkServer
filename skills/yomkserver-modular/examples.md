@@ -962,7 +962,7 @@ yomk::ctx().key("str_key").monitor_fn(myMonitor).async(true).apply();
 // 键名清单（StringArray；末位可选组名，缺省 main）
 yomk::payload::Response resp = yomk::ctx().keys();                // arr->d: ["str_key"]
 
-// 单键元信息：结构化 ContextEntryInfo 包（key/typeName/checkerOn/monitorCount/asyncMonitorCount/group，msg 恒 "ok"）
+// 单键元信息：结构化 ContextEntryInfo 包（key/typeName/enableChecker/monitorCount/asyncMonitorCount/group，msg 恒 "ok"）
 resp = yomk::ctx().key("str_key").info();     // Succeeded
 resp = yomk::ctx().key("not_exist").info();   // Failed
 
@@ -987,7 +987,7 @@ yomk::event_loop().msg(yomk::msgs::String::shared("data")).loop("loop_a").handle
 // 循环名清单（StringArray 字典序）
 yomk::payload::Response resp = yomk::event_loop().loops();   // arr->d: ["loop_a", "loop_b"]
 
-// 单循环元信息：EventLoopEntryInfo（loopName/running/pending/hasDefaultFunc/msgName/nextTags）
+// 单循环元信息：EventLoopEntryInfo（loopName/running/pendingCount/hasDefaultHandleFunc/msgName/nextTags）
 // nextTags 存原值取 n 条（队列不足 n 时全部列出），n 缺省 3；msg 恒 "ok"
 resp = yomk::event_loop().loop("loop_a").info();
 resp = yomk::event_loop().loop("loop_a").tag_count(5).info();
@@ -1073,7 +1073,7 @@ yomk::log_mgr().file("app").remove();                                 // Failed,
 // 控制台日志代理
 bool myLogProxy(const yomk::payload::LogOpts& log)
 {
-    std::cout << "[" << log.logger << "] " << log.log << std::endl;
+    std::cout << "[" << log.loggerName << "] " << log.content << std::endl;
     return false;   // 消费该条，不再走框架默认输出
 }
 yomk::log_mgr().console().proxy(myLogProxy).apply();

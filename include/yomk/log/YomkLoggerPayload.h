@@ -26,16 +26,16 @@ enum class LogLevel : int
 struct LogOpts
 {
     LogLevel level;
-    std::string log;
-    std::string logger;  // 日志器名:服务端按其查找/惰性创建日志器实例
-    std::string tag;  // 日志标签:随记录显示 [tag] 段,区别于 logger
+    std::string content;
+    std::string loggerName;  // 日志器名:服务端按其查找/惰性创建日志器实例
+    std::string tag;  // 日志标签:随记录显示 [tag] 段,区别于 loggerName
 };
 
 /** @brief File logger creation payload (directory + name) */
 // @zh: 文件日志器创建载荷（目录 + 名称）
 struct LogFileOpts
 {
-    std::string logger;
+    std::string loggerName;
     std::string dir;
 };
 
@@ -81,7 +81,7 @@ struct LoggerEntryInfo
     std::string loggerName;  // 日志器名
     std::string type;        // 类型:"console" 或 "file"(对应 log_mgr() 的 console/file 分面身份)
     std::string dir;         // file 类型的日志目录(console 时为空串)
-    LoggerStatus loggerState;
+    LoggerStatus loggerStatus;
 };
 
 }  // namespace yomk::payload

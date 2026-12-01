@@ -18,19 +18,19 @@ namespace yomk::payload
 // @zh: note 运行时状态（事件 id、已合并处理器）存放于事件循环内部执行单元
 struct EventOpts
 {
-    std::string eventLoopName;    // 目标循环名
+    std::string loopName;    // 目标循环名
     YomkConstMsgPtr msg;          // 事件负载(只读)
-    YomkServiceFunc serviceFunc;  // 单次处理器，空则回落循环默认处理函数
+    YomkServiceFunc handleFunc;   // 单次处理器，空则回落循环默认处理函数
     std::string tag;              // 标签（内省采样用）
-    YomkResponseFunc onDone;      // 异步完成回调，可空；仅 post 生效，与 post_wait 互斥
+    YomkResponseFunc onDoneFunc;  // 异步完成回调，可空；仅 post 生效，与 post_wait 互斥
 };
 
 /** @brief Event loop creation payload (name + default service function) */
 // @zh: 事件循环创建载荷（名称 + 默认处理函数）
 struct EventLoopOpts
 {
-    std::string eventLoopName;
-    YomkServiceFunc defaultServiceFunc;
+    std::string loopName;
+    YomkServiceFunc defaultHandleFunc;
     std::string msgName;  // 默认处理函数期望的消息类型名(仅内省元数据,可为空)
 };
 
@@ -48,8 +48,8 @@ struct EventLoopEntryInfo
 {
     std::string loopName;               // 循环名
     bool running = false;               // worker 是否运行中
-    std::size_t pending = 0;            // 积压事件数
-    bool hasDefaultFunc = false;        // 是否注册默认处理函数
+    std::size_t pendingCount = 0;       // 积压事件数
+    bool hasDefaultHandleFunc = false;  // 是否注册默认处理函数
     std::string msgName;                // 默认处理函数期望的消息类型名(可空)
     std::vector<std::string> nextTags;  // 队列头起最多 tagCount 条事件 tag(存原值,空串保留)
 };

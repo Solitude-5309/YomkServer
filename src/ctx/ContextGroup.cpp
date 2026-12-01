@@ -179,7 +179,7 @@ int ContextGroup::set(const std::string& key, const YomkConstMsgPtr& value, std:
     {
         for (auto& monitor : monitors)
         {
-            if (monitor.asyncMonitor)
+            if (monitor.enableAsync)
             {
                 // 值捕获回调与数据副本(data = 本次提交的临时快照),任务执行期自包含;池已停止时投递被拒绝并记日志丢弃
                 auto monitorFunc = monitor.contextMonitorFunc;
@@ -199,7 +199,7 @@ int ContextGroup::set(const std::string& key, const YomkConstMsgPtr& value, std:
     {
         for (auto& monitor : monitors)
         {
-            if (!monitor.asyncMonitor)
+            if (!monitor.enableAsync)
             {
                 // 同步 monitor 异常防护:用户回调异常记日志吞掉,不击穿 set 调用链,
                 // 与异步路径线程池兜底对齐;单个回调异常不影响后续 monitor 执行
@@ -297,7 +297,7 @@ int ContextGroup::setMonitor(const std::string& key, YomkContextMonitorFunc moni
         }
         ContextMonitor contextMonitor;
         contextMonitor.contextMonitorFunc = monitorFunc;
-        contextMonitor.asyncMonitor = asyncMonitor;
+        contextMonitor.enableAsync = asyncMonitor;
         itContext->second.monitors.push_back(contextMonitor);
     }
     return 0;
@@ -336,11 +336,11 @@ int ContextGroup::entryInfo(const std::string& key, yomk::payload::ContextEntryI
     info = yomk::payload::ContextEntryInfo();
     info.key = ctx.key;
     info.typeName = ctx.value ? std::string(ctx.value->typeName()) : std::string();
-    info.checkerOn = static_cast<bool>(ctx.checker);
+    info.enableChecker = static_cast<bool>(ctx.checker);
     info.monitorCount = ctx.monitors.size();
     for (auto& monitor : ctx.monitors)
     {
-        if (monitor.asyncMonitor)
+        if (monitor.enableAsync)
         {
             ++info.asyncMonitorCount;
         }
@@ -362,11 +362,11 @@ std::vector<yomk::payload::ContextEntryInfo> ContextGroup::listAll()
             yomk::payload::ContextEntryInfo info;
             info.key = ctx.key;
             info.typeName = ctx.value ? std::string(ctx.value->typeName()) : std::string();
-            info.checkerOn = static_cast<bool>(ctx.checker);
+            info.enableChecker = static_cast<bool>(ctx.checker);
             info.monitorCount = ctx.monitors.size();
             for (auto& monitor : ctx.monitors)
             {
-                if (monitor.asyncMonitor)
+                if (monitor.enableAsync)
                 {
                     ++info.asyncMonitorCount;
                 }

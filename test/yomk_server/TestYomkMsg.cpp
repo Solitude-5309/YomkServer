@@ -7,7 +7,7 @@
 // unpack（null/类型名不匹配均返回 nullptr，命中返回解包指针）、
 // 服务函数级手写判空返回 ResStatus::Failed + 契约消息、手写判空提前 return（标志位观测）、
 // 运行时类型名解包（按包 typeName() 匹配后 unpack，命中/未命中双分支断言）
-// S3. EventOpts 载荷契约：默认构造全空、四参聚合（onDone 缺省空）、五参聚合（onDone 透传可调用）、msgs::EventOpts 包装透传
+// S3. EventOpts 载荷契约：默认构造全空、四参聚合（onDoneFunc 缺省空）、五参聚合（onDoneFunc 透传可调用）、msgs::EventOpts 包装透传
 // S4. yomk::payload::Response 契约：默认构造、枚举值序（ResStatus::Invalid=-1/ResStatus::Succeeded=0/ResStatus::Failed=1）、双参/三参构造
 // S5. 框架结构体默认值（LogOpts::level 无类内初始化不作值断言）+ 结构体消息包版 typeName 就位
 //
@@ -230,8 +230,8 @@ int main()
     std::cout << "===== S3. EventOpts 载荷契约 =====" << std::endl;
     {
         yomk::payload::EventOpts opts;
-        YOMK_TEST_CHECK(opts.eventLoopName.empty() && opts.msg == nullptr && !opts.serviceFunc && opts.tag.empty() && !opts.onDone,
-              "EventOpts 默认构造：loop 名空/msg 空/func 空/tag 空/onDone 空");
+        YOMK_TEST_CHECK(opts.loopName.empty() && opts.msg == nullptr && !opts.handleFunc && opts.tag.empty() && !opts.onDoneFunc,
+              "EventOpts 默认构造：loop 名空/msg 空/handleFunc 空/tag 空/onDoneFunc 空");
 
         int handled = 0;
         YomkServiceFunc handledFn = [&handled](YomkConstMsgPtr)
@@ -240,19 +240,19 @@ int main()
             return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "handled");
         };
         yomk::payload::EventOpts opts4{"/L1", yomk::msgs::String::shared(std::string("p")), handledFn, "tag1"};
-        YOMK_TEST_CHECK(opts4.eventLoopName == "/L1" && opts4.msg != nullptr && opts4.tag == "tag1" && !opts4.onDone,
-              "EventOpts 四参聚合：字段透传，onDone 缺省空（既有源码兼容）");
+        YOMK_TEST_CHECK(opts4.loopName == "/L1" && opts4.msg != nullptr && opts4.tag == "tag1" && !opts4.onDoneFunc,
+              "EventOpts 四参聚合：字段透传，onDoneFunc 缺省空（既有源码兼容）");
 
         bool doneHit = false;
         YomkResponseFunc doneCb = [&doneHit](yomk::payload::Response) { doneHit = true; };
         yomk::payload::EventOpts opts5{"/L2", nullptr, YomkServiceFunc(), "", doneCb};
-        YOMK_TEST_CHECK(!opts5.serviceFunc && opts5.tag.empty() && static_cast<bool>(opts5.onDone),
-              "EventOpts 五参聚合：func 可空，onDone 透传");
-        opts5.onDone({yomk::payload::ResStatus::Succeeded, "ok"});
-        YOMK_TEST_CHECK(doneHit, "EventOpts onDone：可调用");
+        YOMK_TEST_CHECK(!opts5.handleFunc && opts5.tag.empty() && static_cast<bool>(opts5.onDoneFunc),
+              "EventOpts 五参聚合：handleFunc 可空，onDoneFunc 透传");
+        opts5.onDoneFunc({yomk::payload::ResStatus::Succeeded, "ok"});
+        YOMK_TEST_CHECK(doneHit, "EventOpts onDoneFunc：可调用");
 
         auto packed = yomk::msgs::EventOpts::shared(opts4);
-        YOMK_TEST_CHECK(packed->typeName() == yomk::msgs::EventOpts::kTypeName && packed->d.eventLoopName == "/L1" &&
+        YOMK_TEST_CHECK(packed->typeName() == yomk::msgs::EventOpts::kTypeName && packed->d.loopName == "/L1" &&
                         packed->d.tag == "tag1" && handled == 0,
               "msgs::EventOpts：shared 包装后类型名与 d 字段透传，不触发处理器");
     }
@@ -281,14 +281,14 @@ int main()
         yomk::payload::FunctionCaller cf;
         YOMK_TEST_CHECK(cf.funcName.empty() && cf.msg == nullptr, "FunctionCaller 默认：名称空、msg 空");
         yomk::payload::EventLoopOpts el;
-        YOMK_TEST_CHECK(el.eventLoopName.empty() && el.msgName.empty() && !el.defaultServiceFunc,
+        YOMK_TEST_CHECK(el.loopName.empty() && el.msgName.empty() && !el.defaultHandleFunc,
               "EventLoopOpts 默认：名称/消息名空、默认 func 空");
         yomk::payload::LogFileOpts lf;
-        YOMK_TEST_CHECK(lf.logger.empty() && lf.dir.empty(), "LogFileOpts 默认：logger/dir 空");
+        YOMK_TEST_CHECK(lf.loggerName.empty() && lf.dir.empty(), "LogFileOpts 默认：loggerName/dir 空");
         // LogOpts::level 为无类内初始化的 POD enum，默认值不稳定，不作值断言
         yomk::payload::LogOpts lg;
-        YOMK_TEST_CHECK(lg.log.empty() && lg.logger.empty() && lg.tag.empty(),
-              "LogOpts 默认：内容/logger/tag 空（level 无默认初始化不断言）");
+        YOMK_TEST_CHECK(lg.content.empty() && lg.loggerName.empty() && lg.tag.empty(),
+              "LogOpts 默认：content/loggerName/tag 空（level 无默认初始化不断言）");
         yomk::payload::ConsoleLogProxy cp;
         YOMK_TEST_CHECK(!cp.consoleLogProxyFunc, "ConsoleLogProxy 默认：代理 func 空");
         yomk::payload::ContextOpts ctx;
@@ -296,7 +296,7 @@ int main()
         yomk::payload::ContextChecker cck;
         YOMK_TEST_CHECK(cck.key.empty() && !cck.checkFunc, "ContextChecker 默认：key 空、check func 空");
         yomk::payload::ContextMonitor cmo;
-        YOMK_TEST_CHECK(cmo.key.empty() && !cmo.contextMonitorFunc && cmo.asyncMonitor == false,
+        YOMK_TEST_CHECK(cmo.key.empty() && !cmo.contextMonitorFunc && cmo.enableAsync == false,
               "ContextMonitor 默认：key 空、func 空、async false");
 
         // 结构体消息包版：YOMK_DEFINE_MSG 宏生成的 name 就位且 d 默认构造

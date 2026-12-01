@@ -4,7 +4,7 @@
 // 1. 单线程 10 万级投递基线：post N 个 trivial 计数事件 → drain，计数守恒 + 入队/消费 QPS 基线记录
 // 2. 8 线程并发 10 万级：并发 post → drain，计数守恒 + 聚合 QPS 基线（高并发持续调用无崩溃）
 // 3. 10 万级纯积压路径：gate 占住 worker 使投递/消费速率解耦——纯测 post + 无界队列大规模增长/重分配
-// （断言 pending==N 积压确认，释放后守恒）
+// （断言 pendingCount==N 积压确认，释放后守恒）
 // 4. 大数据量字符串：4096 字节 tag × max(N/10,1000) 个事件（约数十 MB），无崩溃且守恒
 // 5. API 层 10 万级投递：event_loop().msg(data).loop(name).post() 走完整路由+解包路径，计数守恒 + API 级 QPS 基线
 //
@@ -166,7 +166,7 @@ int main()
             [&loop, N]
             {
                 return g_execCount.load() == static_cast<long>(N) &&
-                       loopSnap(loop, 0).pending == 0;
+                       loopSnap(loop, 0).pendingCount == 0;
             },
             30000);
         auto t2 = std::chrono::steady_clock::now();
@@ -212,7 +212,7 @@ int main()
             [&loop, N]
             {
                 return g_execCount.load() == static_cast<long>(N) &&
-                       loopSnap(loop, 0).pending == 0;
+                       loopSnap(loop, 0).pendingCount == 0;
             },
             30000);
         auto t2 = std::chrono::steady_clock::now();
@@ -247,15 +247,15 @@ int main()
         auto t1 = std::chrono::steady_clock::now();
 
         YOMK_TEST_CHECK(
-            loopSnap(loop, 0).pending == static_cast<std::size_t>(N),
-            "S3 积压确认（pending==N==" + std::to_string(N) + "，无界队列大规模增长无崩溃）");
+            loopSnap(loop, 0).pendingCount == static_cast<std::size_t>(N),
+            "S3 积压确认（pendingCount==N==" + std::to_string(N) + "，无界队列大规模增长无崩溃）");
 
         openGate();
         bool drained = waitUntil(
             [&loop, N]
             {
                 return g_execCount.load() == static_cast<long>(N) &&
-                       loopSnap(loop, 0).pending == 0;
+                       loopSnap(loop, 0).pendingCount == 0;
             },
             30000);
         auto t2 = std::chrono::steady_clock::now();
@@ -294,7 +294,7 @@ int main()
             [&loop, count]
             {
                 return g_execCount.load() == static_cast<long>(count) &&
-                       loopSnap(loop, 0).pending == 0;
+                       loopSnap(loop, 0).pendingCount == 0;
             },
             30000);
         auto t2 = std::chrono::steady_clock::now();

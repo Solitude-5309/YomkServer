@@ -63,7 +63,7 @@ inline constexpr const char* kLoggerConsoleLogDesc = R"(
 写一条控制台日志：先过控制台代理，再经"全局主闸 × 逐器级别门控"两级 AND 决定是否输出到 stdout。
 
 # Inputs
-LogOpts 包：level 级别；log 正文；tag 标签（输出为 [tag] 段）；logger 日志器名（空串按 "main" 处理并 WARN）。
+LogOpts 包：level 级别；content 正文；tag 标签（输出为 [tag] 段）；loggerName 日志器名（空串按 "main" 处理并 WARN）。
 
 # Outputs
 data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
@@ -79,7 +79,7 @@ inline constexpr const char* kLoggerCreateFileLoggerDesc = R"(
 创建文件日志器并初始化落盘文件：注册后该名即可用于 /file_log 缓冲写入。
 
 # Inputs
-LogFileOpts 包：logger 日志器名；dir 落盘目录（不存在时自动创建）。
+LogFileOpts 包：loggerName 日志器名；dir 落盘目录（不存在时自动创建）。
 
 # Outputs
 data 无负载，msg "success"。
@@ -95,7 +95,7 @@ inline constexpr const char* kLoggerFileLogDesc = R"(
 向指定文件日志器缓冲写入一条日志；不落盘，需 /flush_file_logger 触发。
 
 # Inputs
-LogOpts 包：logger 日志器名（不可为空）；level/log/tag 语义同控制台侧。
+LogOpts 包：loggerName 日志器名（不可为空）；level/content/tag 语义同控制台侧。
 
 # Outputs
 data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
@@ -104,7 +104,7 @@ data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
 同步执行：文件代理判定 → 表查找（不惰性创建）→ 全局主闸 × 逐器门控 → 追加到该日志器内存缓冲。
 
 # Notes
-日志器不存在 → Failed；logger 为空 → Failed；请求消息非 LogOpts → Failed。
+日志器不存在 → Failed；loggerName 为空 → Failed；请求消息非 LogOpts → Failed。
 )";
 inline constexpr const char* kLoggerFlushFileLoggerDesc = R"(
 # Overview
@@ -140,10 +140,10 @@ data 无负载，msg "removed console:<N> file:<M>"（N/M 为各表实际删除�
 )";
 inline constexpr const char* kLoggerEnableConsoleLogByLevelDesc = R"(
 # Overview
-打开 LogOpts 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
+打开 LogOpts 包指定级别的控制台输出门控：loggerName 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
 # Inputs
-LogOpts 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
+LogOpts 包：level 目标级别（必填）；loggerName 日志器名（空=全局主闸路径，非空=逐器路径）；content/tag 忽略。
 
 # Outputs
 data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
@@ -156,10 +156,10 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 )";
 inline constexpr const char* kLoggerDisableConsoleLogByLevelDesc = R"(
 # Overview
-关闭 LogOpts 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
+关闭 LogOpts 包指定级别的控制台输出门控：loggerName 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
 # Inputs
-LogOpts 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
+LogOpts 包：level 目标级别（必填）；loggerName 日志器名（空=全局主闸路径，非空=逐器路径）；content/tag 忽略。
 
 # Outputs
 data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
@@ -172,10 +172,10 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 )";
 inline constexpr const char* kLoggerEnableFileLogByLevelDesc = R"(
 # Overview
-打开 LogOpts 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
+打开 LogOpts 包指定级别的文件输出门控：loggerName 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
 # Inputs
-LogOpts 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
+LogOpts 包：level 目标级别（必填）；loggerName 日志器名（空=全局主闸路径，非空=逐器路径）；content/tag 忽略。
 
 # Outputs
 data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
@@ -188,10 +188,10 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 )";
 inline constexpr const char* kLoggerDisableFileLogByLevelDesc = R"(
 # Overview
-关闭 LogOpts 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
+关闭 LogOpts 包指定级别的文件输出门控：loggerName 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
 # Inputs
-LogOpts 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
+LogOpts 包：level 目标级别（必填）；loggerName 日志器名（空=全局主闸路径，非空=逐器路径）；content/tag 忽略。
 
 # Outputs
 data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
@@ -226,13 +226,13 @@ inline constexpr const char* kLoggerEntryInfoDesc = R"(
 LoggerLocator 包：loggerName 日志器名；type "console" 或 "file"（两表允许同名，由 type 消歧）。
 
 # Outputs
-data 为 LoggerEntryInfo 包（loggerName/type/dir/loggerState），msg "ok"。
+data 为 LoggerEntryInfo 包（loggerName/type/dir/loggerStatus），msg "ok"。
 
 # Behavior
 同步执行：按类型单表精确查找，锁内拷贝指针后锁外构造快照；幂等。
 
 # Notes
-loggerState 六级别为逐器门控真值（非全局主闸），proxyOn 为该侧全局代理态；type 未知或名未命中 → Failed；请求消息非 LoggerLocator → Failed。
+loggerStatus 六级别为逐器门控真值（非全局主闸），proxyOn 为该侧全局代理态；type 未知或名未命中 → Failed；请求消息非 LoggerLocator → Failed。
 )";
 inline constexpr const char* kLoggerAllDesc = R"(
 # Overview

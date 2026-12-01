@@ -34,17 +34,17 @@ yomk::payload::Response YomkEventLoop::start(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, eventloop.error()};
     }
     std::unique_lock<std::shared_mutex> lockEventLoop(m_eventLoopMutex);
-    auto itEventLoop = m_eventLoop.find(eventloop->d.eventLoopName);
+    auto itEventLoop = m_eventLoop.find(eventloop->d.loopName);
     if (itEventLoop != m_eventLoop.end())
     {
         itEventLoop->second->start();
         return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "event loop start success");
     }
 
-    EventLoopPtr eventLoop = std::make_shared<EventLoop>(eventloop->d.eventLoopName);
-    eventLoop->setDefaultServiceFunc(eventloop->d.defaultServiceFunc, eventloop->d.msgName);
+    EventLoopPtr eventLoop = std::make_shared<EventLoop>(eventloop->d.loopName);
+    eventLoop->setDefaultServiceFunc(eventloop->d.defaultHandleFunc, eventloop->d.msgName);
     eventLoop->start();
-    m_eventLoop.emplace(eventloop->d.eventLoopName, eventLoop);
+    m_eventLoop.emplace(eventloop->d.loopName, eventLoop);
 
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "event loop start success");
 }
@@ -76,17 +76,17 @@ yomk::payload::Response YomkEventLoop::post(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, event.error()};
     }
     std::shared_lock<std::shared_mutex> lockEventLoop(m_eventLoopMutex);
-    auto itEventLoop = m_eventLoop.find(event->d.eventLoopName);
+    auto itEventLoop = m_eventLoop.find(event->d.loopName);
     if (itEventLoop == m_eventLoop.end())
     {
-        YOMK_DIAG_WARN("event loop '" + event->d.eventLoopName + "' does not exist");
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "event loop '" + event->d.eventLoopName + "' does not exist");
+        YOMK_DIAG_WARN("event loop '" + event->d.loopName + "' does not exist");
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "event loop '" + event->d.loopName + "' does not exist");
     }
     // 内层返回码映射:0 成功;其余(实际仅 2=循环未运行被拒)统一 ResStatus::Failed
     int rc = itEventLoop->second->post(event->d);
     if (rc != 0)
     {
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "event loop '" + event->d.eventLoopName + "' not running, post rejected");
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "event loop '" + event->d.loopName + "' not running, post rejected");
     }
 
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "event loop post success");
@@ -100,18 +100,18 @@ yomk::payload::Response YomkEventLoop::postWait(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, event.error()};
     }
     std::shared_lock<std::shared_mutex> lockEventLoop(m_eventLoopMutex);
-    auto itEventLoop = m_eventLoop.find(event->d.eventLoopName);
+    auto itEventLoop = m_eventLoop.find(event->d.loopName);
     if (itEventLoop == m_eventLoop.end())
     {
-        YOMK_DIAG_WARN("event loop '" + event->d.eventLoopName + "' does not exist");
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "event loop '" + event->d.eventLoopName + "' does not exist");
+        YOMK_DIAG_WARN("event loop '" + event->d.loopName + "' does not exist");
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "event loop '" + event->d.loopName + "' does not exist");
     }
     // 内层返回码映射:0 成功(处理函数结果已写入 result);其余(循环未运行被拒)统一 ResStatus::Failed
     yomk::payload::Response result;
     int rc = itEventLoop->second->postWait(event->d, result);
     if (rc != 0)
     {
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "event loop '" + event->d.eventLoopName + "' not running, post wait rejected");
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "event loop '" + event->d.loopName + "' not running, post wait rejected");
     }
 
     // 处理函数的执行结果原样上送(status/msg/data 均来自 handler 或框架异常包装)
