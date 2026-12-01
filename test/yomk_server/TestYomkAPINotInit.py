@@ -4,7 +4,7 @@ TestYomkAPINotInit.py —— YomkAPI 未初始化守卫全集测试
 覆盖内容：
 1. version() 免初始化可调用（不依赖单例，返回非空版本号）
 2. 未初始化守卫默认值：server().instance() 为 None、shutdown() 安全空转（幂等）
-3. request() 返回 Invalid + 契约消息 "YomkServer is not initialized"；async_ 链静默
+3. request() 返回 Invalid + 契约消息 "YomkServer is not initialized"；async_cb 链静默
    投递、回调不触发
 4. 服务管理守卫：srv().create()/srv_ptr().add()/srv_name().remove() 返回 -1
 5. 链式终结动作守卫抽样：统一守卫入口 _api_request 验证（ctx create/
@@ -40,7 +40,7 @@ from yomk.fn_pool import fn_pool
 from yomk.log import log, log_mgr
 
 g_failed = 0
-g_async_cb_count = 0  # 未初始化 async_ 链回调到达计数（应恒为 0）
+g_async_cb_count = 0  # 未初始化 async_cb 链回调到达计数（应恒为 0）
 
 def check(cond, msg):
     global g_failed
@@ -75,13 +75,13 @@ def main():
     server().shutdown()
     check(server().instance() is None, "shutdown() 未初始化空转，单例保持为空")
 
-    print("===== 3. request()/async_() 未初始化守卫 =====")
+    print("===== 3. request()/async_cb() 未初始化守卫 =====")
     resp = server().url("/Any/func").request()
     check(resp.status == ResStatus.Invalid, "request 未初始化返回 Invalid")
     check(resp.msg == "YomkServer is not initialized",
           f"request 未初始化契约消息: {resp.msg}")
 
-    server().url("/Any/func").async_(on_async_cb).request()
+    server().url("/Any/func").async_cb(on_async_cb).request()
     time.sleep(0.1)
     check(g_async_cb_count == 0, "async_request 未初始化静默返回，回调不触发")
 

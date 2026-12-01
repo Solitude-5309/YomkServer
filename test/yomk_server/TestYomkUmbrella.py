@@ -14,7 +14,7 @@ TestYomkUmbrella.py —— 新包七域公开面锚点 + 冒烟（L12 起）
 - 消息包以 YomkMsg 实例跨边界承载（如 String("...")）、服务实例直接传递
   （消息包/持有语义的框架形态）；
 - S8 关闭守卫：shutdown 后 instance() 返回 None；
-- 旧伞面 ServerBuilder 的 services/functions/fn_url/get_info/all 四查询
+- 旧伞面 ServerBuilder 的 services/functions/fn_url/info/all 四查询
   已迁至 srv_info 域（SrvInfoBuilder），锚点表按新归属对表；
 - 收尾打印 `ALL PASSED` / `SOME FAILED` + `sys.exit(g_failed)`
   （非全仓统一的 "all check passed." 行——本文件即如此）。
@@ -51,7 +51,7 @@ HEADS = {
 # 域入口 → (builder 类型名, 公开方法清单)——与各域 src/yomk/<域>/builder.py 实测对表
 EXPECTED_HEADS = {
     "server": ("ServerBuilder", [
-        "url", "msg", "request", "status", "async_", "version", "async_thread",
+        "url", "msg", "request", "status", "async_cb", "version", "async_thread",
         "init", "instance", "shutdown", "srv", "create", "srv_name", "srv_ptr",
         "add", "remove", "boot_ptr", "run"]),
     "ctx": ("ContextBuilder", [
@@ -70,12 +70,12 @@ EXPECTED_HEADS = {
     "log_mgr": ("LogMgrBuilder", [
         "dir", "file", "console", "location", "all"]),
     "srv_info": ("SrvInfoBuilder", [
-        "srv_name", "fn_url", "services", "functions", "get_info", "all"]),
+        "srv_name", "fn_url", "services", "functions", "info", "all"]),
 }
 
 # 分面类型（不发起请求的纯构造切入）
 EXPECTED_FACETS = [
-    ("AsyncRequestBuilder", lambda: server().async_(None)),
+    ("AsyncRequestBuilder", lambda: server().async_cb(None)),
     ("GroupSwitch", lambda: ctx().group("main").checker()),
     ("ContextValueBuilder", lambda: ctx().key("k").msg(String)),
     ("SinkLogBuilder", lambda: log().to_file("s")),

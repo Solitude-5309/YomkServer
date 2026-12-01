@@ -9,7 +9,7 @@ ExampleYomkServerInfo —— YomkServerInfo 服务自省示例：机械臂产线
 
 本示例用"机械臂产线一次班次"贯穿 6 个场景：每个场景是一个 show_arm_xxx
 小函数，形成独立小闭环（背景铺垫 -> 操作 -> 日志自证），允许组合多个接口；
-全部 4 个 server 域自省终结动作（.services()/.functions()/.fn_url().get_info()/.all()）无一遗漏
+全部 4 个 server 域自省终结动作（.services()/.functions()/.fn_url().info()/.all()）无一遗漏
 （服务注册/请求/注销/关闭作为自省对象的素材接口随之演示）。
 
 日志统一走 YomkLogger 并按 tag 分层（arm.demo 叙事与结果 / arm.station
@@ -28,7 +28,7 @@ xxx"——操作是用户视角的业务动作，随后结果行标注本次接�
        工位职能清单：FuncInfo 结构化清单（4 参注册的 /quality_check
        带 QualityCheckReq 元数据与函数说明，2 参注册的 /report 双空）；
        不存在的工位返回空清单 Succeeded，空服务名返回 Invalid。
-场景 3 show_arm_func_lookup      [srv_info().fn_url().get_info()]
+场景 3 show_arm_func_lookup      [srv_info().fn_url().info()]
        函数名片单查：命中返回结构化 FuncInfo 包（msg 恒 "ok"，
        msg_name=期望消息类型名、description=函数说明）；4 种坏 URL 均
        返回 Failed（url 解析失败 / 目标不存在），是普通返回值不崩溃。
@@ -272,39 +272,39 @@ def show_arm_station_functions():
     log_resp("srv_info().functions() (空服务名)", funcs_resp)
     log_verify("空服务名 -> Invalid(srvName is empty)：参数无效与目标不存在是两种不同状态")
 
-# 场景 3：功能函数名片单查（srv_info().fn_url().get_info() 命中契约 + 4 种坏 URL）
+# 场景 3：功能函数名片单查（srv_info().fn_url().info() 命中契约 + 4 种坏 URL）
 def show_arm_func_lookup():
     log_scene(
         3,
         "功能函数名片单查",
-        "srv_info().fn_url().get_info()",
+        "srv_info().fn_url().info()",
         "按 URL 调阅单个函数的名片：命中返回结构化 FuncInfo 包（msg 恒 ok），"
         "msgName 与 description 承载注册时声明的元数据；url 解析失败与目标"
         "不存在均为 Failed。")
 
     log_action_start("调阅质量抽检函数名片")
-    resp = srv_info().fn_url("/ArmStation/quality_check").get_info()
-    log_resp("srv_info().fn_url().get_info() /ArmStation/quality_check", resp)
+    resp = srv_info().fn_url("/ArmStation/quality_check").info()
+    log_resp("srv_info().fn_url().info() /ArmStation/quality_check", resp)
     if resp.data is not None:
-        log_func_info("srv_info().fn_url().get_info()", resp.data)
+        log_func_info("srv_info().fn_url().info()", resp.data)
     log_verify("命中契约：msg 恒 ok、数据走 data；msgName=" + QualityCheckReq.TYPE_NAME
                + "、description=第四参说明——与场景 2 清单同族")
 
     log_action_start("调阅状态上报函数名片")
-    resp = srv_info().fn_url("/ArmStation/report").get_info()
-    log_resp("srv_info().fn_url().get_info() /ArmStation/report", resp)
+    resp = srv_info().fn_url("/ArmStation/report").info()
+    log_resp("srv_info().fn_url().info() /ArmStation/report", resp)
     if resp.data is not None:
-        log_func_info("srv_info().fn_url().get_info()", resp.data)
+        log_func_info("srv_info().fn_url().info()", resp.data)
     log_verify("2 参注册的 /report msgName 为(未指定)：元数据是可选声明，不影响调用")
 
-    log_action("以不以 / 开头的 url 单查", "srv_info().fn_url().get_info() ArmStation/quality_check (无/)",
-               lambda: srv_info().fn_url("ArmStation/quality_check").get_info())
-    log_action("以缺函数名的 url 单查", "srv_info().fn_url().get_info() /ArmStation (缺函数名)",
-               lambda: srv_info().fn_url("/ArmStation").get_info())
-    log_action("以服务不存在的 url 单查", "srv_info().fn_url().get_info() /GhostStation/hi (服务不存在)",
-               lambda: srv_info().fn_url("/GhostStation/hi").get_info())
-    log_action("以函数不存在的 url 单查", "srv_info().fn_url().get_info() /ArmStation/ghost (函数不存在)",
-               lambda: srv_info().fn_url("/ArmStation/ghost").get_info())
+    log_action("以不以 / 开头的 url 单查", "srv_info().fn_url().info() ArmStation/quality_check (无/)",
+               lambda: srv_info().fn_url("ArmStation/quality_check").info())
+    log_action("以缺函数名的 url 单查", "srv_info().fn_url().info() /ArmStation (缺函数名)",
+               lambda: srv_info().fn_url("/ArmStation").info())
+    log_action("以服务不存在的 url 单查", "srv_info().fn_url().info() /GhostStation/hi (服务不存在)",
+               lambda: srv_info().fn_url("/GhostStation/hi").info())
+    log_action("以函数不存在的 url 单查", "srv_info().fn_url().info() /ArmStation/ghost (函数不存在)",
+               lambda: srv_info().fn_url("/ArmStation/ghost").info())
     log_verify("4 种坏 URL 均为 Failed 且 msg 说明原因：url 解析失败 / 目标不存在是普通返回值，不报错不崩溃")
 
 # 场景 4：全厂拓扑总览（srv_info().all()）

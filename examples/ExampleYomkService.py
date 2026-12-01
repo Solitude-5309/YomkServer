@@ -34,16 +34,16 @@ arm.motion 运动服务函数体 / arm.telemetry 留痕服务函数体），日�
        通讯自检与寻址异常：server().url().request() 同步回环拿到回包 data；请求不存在的
        服务/函数分别得到 service/function not found——Failed 是普通返回值
        不崩溃。
-场景 3 show_arm_async_teach     [server().async_().request()]
+场景 3 show_arm_async_teach     [server().async_cb().request()]
        异步下发示教任务：发送即返回不阻塞控制回路，回调稍后在框架异步
        线程池执行——主线程与池线程名对比自证。
 场景 4 show_arm_move_chain      [server().url().request() / 成员 request() / 强类型回包]
        运动指令调用链：一次 server().url().request() 触发 main→/move→/record 调用链
        （arm.motion/arm.telemetry 日志夹在中间），回包 data 携带强类型
        MoveResp——data 不止能传字符串。
-场景 5 show_arm_introspect     [srv_info().functions() / srv_info().fn_url().get_info()]
+场景 5 show_arm_introspect     [srv_info().functions() / srv_info().fn_url().info()]
        自省读取工位职能：4 参注册的 /move 带 MoveCmd 元数据与函数说明、
-       2 参注册的 /echo 双空；srv_info().fn_url().get_info() 按 URL 调阅单张函数名片
+       2 参注册的 /echo 双空；srv_info().fn_url().info() 按 URL 调阅单张函数名片
        （内省细节详见 ExampleYomkServerInfo）。
 场景 6 show_arm_station_upgrade [fn_pool().call() / server().srv_ptr().add()]
        留痕工位升级：同名 server().srv_ptr().add() 即替换——替换前后直调钩子
@@ -63,9 +63,9 @@ arm.motion 运动服务函数体 / arm.telemetry 留痕服务函数体），日�
   server().srv_name(name).srv_ptr(srv).add()   注册已有实例（同名即替换）
   server().srv_name(name).remove()             注销服务（删除即停）
   server().boot_ptr(boot).run()                启动编排（before -> start -> after）
-  server().url(u).msg(msg).request() / .async_(cb).request()  同步 / 异步请求
+  server().url(u).msg(msg).request() / .async_cb(cb).request()  同步 / 异步请求
   server().instance()                          全局单例
-  srv_info().services() / .functions() / .fn_url(u).get_info() / .all()  调用拓扑自省
+  srv_info().services() / .functions() / .fn_url(u).info() / .all()  调用拓扑自省
   install_func(2/4 参) / 成员 request          服务侧 API
 
 运行方式：PYTHONPATH=src python3 examples/ExampleYomkService.py
@@ -225,24 +225,24 @@ def show_arm_link_check():
         lambda: server().url("/MotionService/not_exist").msg(String("ping")).request())
     log_verify("两种 not-found 均为 Failed 且 msg 说明原因：寻址失败是普通返回值，不报错不崩溃")
 
-# 场景 3：异步下发示教任务（server().async_().request() 线程自证）
+# 场景 3：异步下发示教任务（server().async_cb().request() 线程自证）
 def show_arm_async_teach():
     log_scene(
         3,
         "异步下发示教任务",
-        "server().async_().request()",
-        "示教任务走异步通道：server().async_().request() 发送即返回、不阻塞控制回路，回调"
+        "server().async_cb().request()",
+        "示教任务走异步通道：server().async_cb().request() 发送即返回、不阻塞控制回路，回调"
         "稍后在框架异步线程池执行——主线程与池线程名对比自证。")
 
     log().tag("arm.demo").info(f"主线程: {threading.current_thread().name}")
 
     def on_teach_done(resp):
-        log().tag("arm.demo").info(f'[server().async_().request() 回调] status={resp.status.value}, msg="{resp.msg}"'
+        log().tag("arm.demo").info(f'[server().async_cb().request() 回调] status={resp.status.value}, msg="{resp.msg}"'
             f"（池线程: {threading.current_thread().name}）")
 
     log_action_start("异步下发示教点自检请求")
-    server().url("/MotionService/echo").async_(on_teach_done).msg(String("teach point #1")).request()
-    log_verify("server().async_().request() 无同步结果行：发送即返回，控制回路不等回调")
+    server().url("/MotionService/echo").async_cb(on_teach_done).msg(String("teach point #1")).request()
+    log_verify("server().async_cb().request() 无同步结果行：发送即返回，控制回路不等回调")
 
     # 等待异步回调送达，保证回调日志先于下一条验证行出现、可读
     time.sleep(0.3)
@@ -275,9 +275,9 @@ def show_arm_introspect():
     log_scene(
         5,
         "自省读取工位职能",
-        "srv_info().functions() / srv_info().fn_url().get_info()",
+        "srv_info().functions() / srv_info().fn_url().info()",
         "运维面板读取运动工位职能：srv_info().functions() 拉取函数清单（FuncInfo "
-        "结构化），srv_info().fn_url().get_info() 按 URL 调阅单张函数名片——4 参注册的 /move "
+        "结构化），srv_info().fn_url().info() 按 URL 调阅单张函数名片——4 参注册的 /move "
         "带元数据与说明，2 参注册的 /echo 双空（内省细节详见 "
         "ExampleYomkServerInfo）。")
 
@@ -290,10 +290,10 @@ def show_arm_introspect():
     log_verify("msgName 即 install_func 第三参声明的期望消息类型、description 即第四参函数说明；2 参注册的 /echo 两字段为(未指定)")
 
     log_action_start("调阅运动指令函数名片")
-    resp = srv_info().fn_url("/MotionService/move").get_info()
-    log_resp("srv_info().fn_url().get_info() /MotionService/move", resp)
+    resp = srv_info().fn_url("/MotionService/move").info()
+    log_resp("srv_info().fn_url().info() /MotionService/move", resp)
     if resp.data is not None:
-        log_func_info("srv_info().fn_url().get_info()", resp.data)
+        log_func_info("srv_info().fn_url().info()", resp.data)
     log_verify("命中契约：msg 恒 ok、元数据走 data")
 
 # 场景 6：留痕工位升级（同名替换，服务与钩子一并热切换）

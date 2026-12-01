@@ -9,7 +9,7 @@ from yomk.msgs.YomkMsg import unpack
 from yomk.server import YomkService
 from yomk.url.srv_info import (
     SRV_ALL_DESC,
-    SRV_FUNCTION_DESC,
+    SRV_ENTRY_INFO_DESC,
     SRV_FUNCTIONS_DESC,
     SRV_SERVICES_DESC,
 )
@@ -38,8 +38,8 @@ class YomkServerInfo(YomkService):
                           SRV_SERVICES_DESC)
         self.install_func("/functions", self.list_functions, String.TYPE_NAME,
                           SRV_FUNCTIONS_DESC)
-        self.install_func("/function", self.function_info, String.TYPE_NAME,
-                          SRV_FUNCTION_DESC)
+        self.install_func("/entry_info", self.entry_info, String.TYPE_NAME,
+                          SRV_ENTRY_INFO_DESC)
         self.install_func("/all", self.list_all, "", SRV_ALL_DESC)
         return 0
 
@@ -77,7 +77,7 @@ class YomkServerInfo(YomkService):
         funcs = [infos[name] for name in sorted(infos.keys())]
         return Response(ResStatus.Succeeded, "ok", FuncInfoList(funcs))
 
-    def function_info(self, msg):
+    def entry_info(self, msg):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)

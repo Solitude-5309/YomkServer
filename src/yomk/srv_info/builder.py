@@ -11,7 +11,7 @@ from yomk.msgs.YomkMsg import unpack
 from yomk.server import _facade
 from yomk.url.srv_info import (
     SRV_ALL,
-    SRV_FUNCTION,
+    SRV_ENTRY_INFO,
     SRV_FUNCTIONS,
     SRV_SERVICES,
 )
@@ -25,11 +25,11 @@ class SrvInfoBuilder:
     Usage:
         services()                         # 全部服务名
         srv_name(n).functions()            # 指定服务的函数清单
-        fn_url(u).get_info()               # 指定函数元信息
+        fn_url(u).info()               # 指定函数元信息
         all()                              # 全部服务及其函数
 
         四个终结均返回 Response，data 为裸 list 或单条元信息；
-        服务不存在时 functions() 返回空表，get_info() 返回 Failed。
+        服务不存在时 functions() 返回空表，info() 返回 Failed。
     """
 
     def __init__(self):
@@ -70,12 +70,12 @@ class SrvInfoBuilder:
             res.data = r.msg.items
         return res
 
-    def get_info(self):
+    def info(self):
         """Return introspection metadata of the accumulated function URL.
 
         返回累积函数 URL 的元信息；服务或函数不存在返回 Failed。
         """
-        return _facade.api_request(SRV_FUNCTION, String(self._fn_url))
+        return _facade.api_request(SRV_ENTRY_INFO, String(self._fn_url))
 
     def all(self):
         """Return all services with their functions as a plain list.

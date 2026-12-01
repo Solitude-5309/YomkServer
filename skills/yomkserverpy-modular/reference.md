@@ -37,7 +37,7 @@ class Response:
 |---|---|
 | `server().url(u).request()` / `.status()` / 各域写与内省终结 | `Invalid`，守卫消息 `"YomkServer is not initialized"`（裸链可查），记录错误诊断日志，不抛异常 |
 | `server().srv(cls).create()` / `.add()` / `.remove()` | `-1` |
-| `server().url(u).async_(cb).request()` | 投递被丢弃，回调不触发（记错误诊断日志） |
+| `server().url(u).async_cb(cb).request()` | 投递被丢弃，回调不触发（记错误诊断日志） |
 | `ctx().key(k)...get()` | 原样返回调用方默认值 |
 | `log()...` 发射终结 | `Invalid` |
 | `version()` / `instance()` / `shutdown()` | **免初始化安全**（`instance()` 未初始化返回 `None`） |
@@ -171,12 +171,12 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `server().async_thread(n)` | `.init()`：初始化单例并自动启动内置服务（Logger/Context/EventLoop/FunctionPool/ServerInfo），无返回值（取单例经 `instance()`）；`n` 异步线程池大小（省略 = 0 自动检测），仅首次生效；进程内幂等 + atexit 兜底 |
 | — | `.version()` → `str` 框架版本（免初始化）；`.instance()` → `YomkServer` 单例（未初始化/shutdown 后 `None`）；`.shutdown()` → 优雅关闭（免初始化空转） |
 | `server().url(u).msg(msg)` | `.request()` → `Response`（阻塞至应答）；`.status()` → 三态 `ResStatus`；`msg` 载荷任意对象（框架不校验，省略 = `None`），强类型由端点自行 `unpack` / 守卫 |
-| `server().url(u).async_(cb)` | 切入异步分面继续 `.msg(msg).request()` → `None`：投递内置线程池立即返回，结果经 `cb` 送达；**`cb` 传 `None` 仅投递不取回**；`.msg()` 可放 `.async_()` 前后任意侧 |
+| `server().url(u).async_cb(cb)` | 切入异步分面继续 `.msg(msg).request()` → `None`：投递内置线程池立即返回，结果经 `cb` 送达；**`cb` 传 `None` 仅投递不取回**；`.msg()` 可放 `.async_cb()` 前后任意侧 |
 | `server().srv(cls, name="")` | `.create()` → `int`：创建并注册派生服务（`name` 省略沿用构造默认名）；0 成功，-1 失败（未初始化 / `init()` 非 0 回滚注销） |
 | `server().srv_name(n).srv_ptr(s)` | `.add()` → `int`：注册已有实例；累积非空 `srv_name` 时注册前先改名；守卫拒绝时实例仍归调用方 |
 | `server().srv_name(n)` | `.remove()` → `int`：按名注销并触发 `deinit`；-1 三因：不存在 / 名称为空 / 未初始化 |
 | `server().boot_ptr(boot)` | `.run()` → `int`：先 init 再 before → start → after；任一阶段非 0 立即中止并**原样传播**；`boot` 省略 = 仅 init 返回 0 |
-| `srv_info()` | `.services()` 服务名清单 / `.srv_name(n).functions()` 函数清单 / `.fn_url(u).get_info()` 单函数元信息 / `.all()` 全量拓扑（`ServerServiceInfo`），均 → `Response` |
+| `srv_info()` | `.services()` 服务名清单 / `.srv_name(n).functions()` 函数清单 / `.fn_url(u).info()` 单函数元信息 / `.all()` 全量拓扑（`ServerServiceInfo`），均 → `Response` |
 
 服务管理语义：
 
@@ -184,7 +184,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 - **deinit 四触发时机**：`srv_name(n).remove()`、`shutdown()`、同名被替换、进程退出 atexit 兜底。
 - **shutdown 排空序列**：拒新并排空/join 异步请求池 → 清空服务表逐个 `deinit`；排空路径**不置位注销标志、不记删除 WARN**，在途回调照常执行；幂等，假定主线程调用。**关闭后不支持二次 init**（once 标志把关，全部入口回到守卫态）；`instance()` 在 shutdown 后置空返回 `None`。
 
-拓扑内省注记：`functions()/get_info()/all()` 命中 `msg` 恒 `"ok"`；`functions()` 服务不存在返回**空清单**（非 Failed），`fn_url(...).get_info()` 未命中 `Failed`。全部内置 48 个端点的 `FuncInfo.description` 均为五章节内省文本（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，字段名按 Python 实际为无前缀 snake_case），`all()` 即可一次读全拓扑语义。
+拓扑内省注记：`functions()/info()/all()` 命中 `msg` 恒 `"ok"`；`functions()` 服务不存在返回**空清单**（非 Failed），`fn_url(...).info()` 未命中 `Failed`。全部内置 48 个端点的 `FuncInfo.description` 均为五章节内省文本（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，字段名按 Python 实际为无前缀 snake_case），`all()` 即可一次读全拓扑语义。
 
 ### log()/log_mgr() 域——发射 / 门控 / 代理 / 前缀 / 文件日志器 / 内省
 
@@ -222,7 +222,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 | `ctx().key(k).group(g).msg(cls)` | 切入类型化读分面，`.with_default(d).get()` → 消息实例（字段经 `.value` / `.items` 读取；`with_default` 省略回退 `None`）；`cls` **必填**且须为具体消息类（违例 → `TypeError`），`d` 须同 `TYPE_NAME` 消息或 `None`（违例 → `TypeError`）；**命中后做类型名比对**，不符记 WARN `"typed read context key '<k>' type mismatch, expect '<期望>', got '<实际>', return default value"` 并回退 `d` |
 | 同上 + `.get_copy()` | → 独立副本消息实例（读-改-写第二段：`get()` 结果的 `clone()`，命中含 default 回退；无 default 未命中返回 `None`）——改副本不写穿存储，改完经 `.value(copy).set()` 提交 |
 | `ctx().key(k).group(g).checker_fn(fn)` | `.apply()` → `ResStatus`；fn: `(Context) -> CheckStatus`；未累积任何回调直接 `apply()` 返回 `Invalid` |
-| `ctx().key(k).group(g).monitor_fn(fn).async_(on=True)` | `.apply()` → `ResStatus`；`.async_()` 可省略 = 同步 |
+| `ctx().key(k).group(g).monitor_fn(fn).async_(on=True)` | `.apply()` → `ResStatus`；`.async_cb()` 可省略 = 同步 |
 | `ctx().group(g).checker()` / `.monitor()` | 组级开关分面 `GroupSwitch`：`.enable()` / `.disable()` → `ResStatus`（**建组默认关**，须显式开启；开关只关断不删回调） |
 | `ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键 `ContextKeyInfo` / `.groups()` 全部组名 / `.all()` 跨组聚合 `ContextGroupInfo`，均 → `Response` |
 
@@ -231,7 +231,7 @@ class ServerServiceInfo:                     # /YomkServerInfo/all 元素
 - **写路径失败契约**（裸链查 msg）：入参非法 `Invalid`——键名为空 `"context key is empty"`、set 时键空 `"set context key is empty"`、set 时 value 为空 `"set context key '<k>' failed: value is empty"`、create 时 value 为空 `"create context key '<k>' failed: value is empty"`、回调注册时键空/回调空 `"set checker/monitor key is empty"` / `"set checker key '<k>' failed: checkFunc is empty"` / `"set monitor key '<k>' failed: monitor function is empty"`、组名为空 `"group name is empty"`；业务未命中/冲突 `Failed`——键不存在 `"context key '<k>' does not exist"`、键已存在 `"context key '<k>' already exists"`、类型不匹配 `"context type not match: key '<k>', msg is not <期望 TYPE_NAME>, got '<实际>'"`、被门控拦截 `"set context key '<k>' rejected by checker"`。
 - **键级回调前提**：`checker_fn`/`monitor_fn` 只能注册到**已存在**的键（先 `create()` 再注册，未命中 `"context key '<k>' does not exist"`）。
 - **Checker 生效条件**：组开关 ON **且**该键已注册 checker 才参与门控；门控在**写锁内**执行，回调内重入 set 会死锁。
-- **Monitor 执行语义**：`async_(True)` 经该组单线程池按 set 提交序**保序**送达并排空；同步形态在写锁外即时执行（并发 set 不保证跨线程序）。回调收本次 set 的 `Context` 键值快照，**不保证快照实时性**（读最新值请再 `get()`）；原地修改快照与并发读竞争，禁止。
+- **Monitor 执行语义**：`async_cb(True)` 经该组单线程池按 set 提交序**保序**送达并排空；同步形态在写锁外即时执行（并发 set 不保证跨线程序）。回调收本次 set 的 `Context` 键值快照，**不保证快照实时性**（读最新值请再 `get()`）；原地修改快照与并发读竞争，禁止。
 - **组约定**：`.group()` 省略 = 缺省 `"main"`；非 main 组首次寻址惰性自动创建（组名唯一、同名复用、**不支持销毁组**、组表只增不减）；异步监控池每组自持（单线程）。
 - **值语义**：`create`/`set` 锁外 `clone()` 入表——调用方提交后改写自己句柄不影响存储、不绕过 checker/monitor；checker/monitor 收到的 `ctx.value` 即入库快照（checker 与 monitor 同一对象，与调用方句柄物理隔离）；`get()` 返回存储对象本体（零拷贝），set 后旧快照冻结（无撕裂读）。**只读契约**：python 无 const，get 出口按只读约定使用（原地修改即违约），合法修改路径是 `get_copy()` 三段式。
 - 内省：`info()` 命中 `msg` 恒 `"ok"`、`data` 为 `ContextKeyInfo`（含所属 `group`）；空 key 返回 `Invalid`、不存在 key 返回 `Failed`。

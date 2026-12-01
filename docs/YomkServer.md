@@ -11,7 +11,7 @@ Python 链对象按值持有、无悬垂风险，但 `log()` 域入口在调用�
 | 链 | 终结与返回 |
 |---|---|
 | `server().url(u).msg(msg)` | `.request()` → `Response`，阻塞至服务应答；`.status()` → 三态 `ResStatus`（失败细节进诊断日志） |
-| `server().url(u).async_(cb)` | 切入异步分面，继续 `.msg(msg)` 后 `.request()` → `None`：投递到框架内置线程池后立即返回，结果经 `cb` 送达；`cb` 传 `None` 仅投递不取回；`.msg()` 可放 `.async_()` 之前或之后 |
+| `server().url(u).async_cb(cb)` | 切入异步分面，继续 `.msg(msg)` 后 `.request()` → `None`：投递到框架内置线程池后立即返回，结果经 `cb` 送达；`cb` 传 `None` 仅投递不取回；`.msg()` 可放 `.async_cb()` 之前或之后 |
 
 `.msg(msg)` 为任意 Python 对象（消息即普通类，见 [消息包](YomkMsg.md)），缺省为空消息（`None`）。
 
@@ -38,7 +38,7 @@ Python 链对象按值持有、无悬垂风险，但 `log()` 域入口在调用�
 
 ### 拓扑内省（读终结，返回 `Response`）
 
-`srv_info().services()`（服务名清单）/ `.srv_name(n).functions()`（指定服务函数清单）/ `.fn_url(url).get_info()`（单函数元信息）/ `.all()`（全量拓扑），详见 [服务自省](YomkServerInfo.md)。
+`srv_info().services()`（服务名清单）/ `.srv_name(n).functions()`（指定服务函数清单）/ `.fn_url(url).info()`（单函数元信息）/ `.all()`（全量拓扑），详见 [服务自省](YomkServerInfo.md)。
 
 ## 使用示例
 
@@ -94,7 +94,7 @@ log().info("Response:", ret.msg)
 
 # 异步请求：立即返回，回包到达时在回调线程执行
 (server().url("/MyService/hello")
-    .async_(lambda r: log().info("Async:", r.msg))
+    .async_cb(lambda r: log().info("Async:", r.msg))
     .msg(String("yomk2")).request())
 
 server().srv_name("/MyService").remove()         # 删除服务（触发 deinit）
@@ -110,7 +110,7 @@ server().shutdown()                              # 优雅关闭
 - **字段名按 Python 实际**：消息属性为无前缀 snake_case 名词（如 `logger`、`tag`、`event_loop_name`），跨语言移植描述时不得照抄 C++ 字段名；
 - **失败归因写在 Notes**：按框架三态归因（Invalid=入参非法，Failed=业务未命中/冲突），并写清哪种失败走哪一态。
 
-文案必须与实现相符（依据处理函数真实分支写，不确定的分支不写）。内省数据的消费入口为 `srv_info()`（`services` / `functions` / `fn_url(...).get_info()` / `all()`），`FuncInfo.description` 原样透出。
+文案必须与实现相符（依据处理函数真实分支写，不确定的分支不写）。内省数据的消费入口为 `srv_info()`（`services` / `functions` / `fn_url(...).info()` / `all()`），`FuncInfo.description` 原样透出。
 
 ```python
 # src/yomk/url/ctx/__init__.py —— URL 先集中、描述后集中（自描述路由表）
@@ -143,7 +143,7 @@ class MyService(YomkService):
         ctx().key("k").monitor_fn(self.weak_func(self.my_monitor)).apply()
 
         # 异步响应回调：框架不自动弱绑定，同样用 weak_func（普通 lambda 须自包含数据）
-        server().url("/OtherService/func").async_(self.weak_func(self.on_resp)).request()
+        server().url("/OtherService/func").async_cb(self.weak_func(self.on_resp)).request()
         return 0
 ```
 

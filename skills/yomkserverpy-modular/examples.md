@@ -135,8 +135,8 @@ class MyBoot(YomkBoot):
                                             fn.msg_name if fn.msg_name else "(无)", "\n", fn.description)
 
         # ---- 框架要素演示：异步请求 ----
-        # async_(cb) 分面：投出后立即返回，应答在回调内处理，不阻塞启动流程
-        server().url(CFG_GET).async_(
+        # async_cb(cb) 分面：投出后立即返回，应答在回调内处理，不阻塞启动流程
+        server().url(CFG_GET).async_cb(
             lambda r: log().tag("MyBoot::after").info(
                 "async get name: ", r.data.value if r.status == ResStatus.Succeeded else r.msg)
         ).msg(ConfigKey("name")).request()
@@ -517,7 +517,7 @@ main.py → boot/MyBoot.py 一条线读完全部要素，启动运行即可在�
 | 语义描述与内省 | DESC 五章节描述常量（`install_func` 第四参）+ `srv_info().functions()` 消费 | `interfaces/ConfigServiceUrl.py` / `MyBoot.after` |
 | 自定义消息收发 | 继承 `YomkMsg`（TYPE_NAME 自动全限定）、`unpack` 判真假 | `/get` `/set` |
 | Context 全局 K-V | `ctx().key(k).value(msg).create()` 写、`.msg(cls).with_default(d).get()` 读 | 配置文件路径 |
-| 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async_(cb).msg(m).request()` | `MyBoot.after` |
+| 同步与异步请求 | `url(<常量>).msg(m).request()` / `.async_cb(cb).msg(m).request()` | `MyBoot.after` |
 | EventLoop | `event_loop().loop(n).handle_fn(fn).start()` / `.msg(m).loop(n).post()` | `MyBoot.after` |
 | FunctionPool | `fn_pool().fn_name(n).fn(f).install()` / `.msg(m).call()` | `MyBoot.after` |
 | 日志 | `log().tag(t).info(...)` / `.error(...)` | 全程 |
@@ -803,7 +803,7 @@ class PoolUserService(YomkService):
 
 ## 示例5：服务内省（调试）
 
-期望消息类型由 `install_func` 三参形式声明（**一律传 `msg.TYPE_NAME`**，内省值为全限定 TYPE_NAME）、函数说明由四参声明（均仅作内省元数据，框架不做分发校验——类型校验由端点体内 unpack 的结果承担（判真取 `r.msg`、判假取 `r.error`），见 docs/YomkMsg.md；说明经 `srv_info().fn_url(...).get_info()` 结构化包透出；两参写法兼容，内省无类型）。**全部内置 48 个端点均已预置五章节内省文本**（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，常量 `<URL>_DESC` 与 URL 同置 `yomk.url.<域>`，字段名按 Python 实际为无前缀 snake_case），`srv_info().all()` 即可读完端点语义；自定义服务建议沿用同一格式。内省查询走独立域入口 `srv_info()`（`from yomk.srv_info import srv_info`）：
+期望消息类型由 `install_func` 三参形式声明（**一律传 `msg.TYPE_NAME`**，内省值为全限定 TYPE_NAME）、函数说明由四参声明（均仅作内省元数据，框架不做分发校验——类型校验由端点体内 unpack 的结果承担（判真取 `r.msg`、判假取 `r.error`），见 docs/YomkMsg.md；说明经 `srv_info().fn_url(...).info()` 结构化包透出；两参写法兼容，内省无类型）。**全部内置 48 个端点均已预置五章节内省文本**（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`，常量 `<URL>_DESC` 与 URL 同置 `yomk.url.<域>`，字段名按 Python 实际为无前缀 snake_case），`srv_info().all()` 即可读完端点语义；自定义服务建议沿用同一格式。内省查询走独立域入口 `srv_info()`（`from yomk.srv_info import srv_info`）：
 
 ```python
 # 五章节内省描述：常量与 URL 常量同置 yomk.url.<域> 常量池
@@ -843,10 +843,10 @@ resp = srv_info().srv_name("/DemoService").functions()
 #             FuncInfo("/with_desc", "MyData", WITH_DESC)]
 
 # 单函数元信息（命中 msg 恒 "ok"，data 为 FuncInfo 包：func_name/msg_name/description）
-srv_info().fn_url("/DemoService/with_desc").get_info()  # ok, msg_name="MyData", description=WITH_DESC
-srv_info().fn_url("/DemoService/with_type").get_info()  # ok, msg_name="MyData"
-srv_info().fn_url("/DemoService/no_type").get_info()    # ok, msg_name 空串（未声明）
-srv_info().fn_url("/DemoService/not_exist").get_info()  # Failed
+srv_info().fn_url("/DemoService/with_desc").info()  # ok, msg_name="MyData", description=WITH_DESC
+srv_info().fn_url("/DemoService/with_type").info()  # ok, msg_name="MyData"
+srv_info().fn_url("/DemoService/no_type").info()    # ok, msg_name 空串（未声明）
+srv_info().fn_url("/DemoService/not_exist").info()  # Failed
 
 # 全量拓扑：ServerServiceInfo 层级列表（service_name 服务名 + funcs 函数元信息列表，与单查同族）
 resp = srv_info().all()
@@ -1182,7 +1182,7 @@ test_extension.py —— 第三方扩展示例的运行级验证（六用例）
 2. extension().version() 链式域入口等价性
 3. extension().echo(ExtEchoReq("hello")) 链式带参终结正常路径
 4. extension().echo(ExtEchoReq("世界")) 中文往返
-5. 裸 URL 异步 async_(cb).msg(...).request()（回调内判 PASS）
+5. 裸 URL 异步 async_cb(cb).msg(...).request()（回调内判 PASS）
 6. 失败路径：错型 String / 裸值直传 → Failed + unpack 生成文案
 退出码 0 = 通过。
 """
@@ -1235,7 +1235,7 @@ def main():
         def on_async(resp):
             done.append(resp)
 
-        server().url(EXTENSION_ECHO).async_(on_async).msg(ExtEchoReq("async")).request()
+        server().url(EXTENSION_ECHO).async_cb(on_async).msg(ExtEchoReq("async")).request()
         deadline = time.time() + 5
         while not done and time.time() < deadline:
             time.sleep(0.01)
@@ -1391,7 +1391,7 @@ echo "    python3 ${SCRIPT_DIR}/test/test_extension.py"
 | 4 | 标准消息（`String`） | version |
 | 5 | 失败分支（unpack 判假 → `Failed` + `r.error`） | echo |
 | 6 | 链式 API（`extension()` 薄封装统一请求接口） | `yomk/extension/builder.py` |
-| 7 | 同步与异步请求（`request()` / `async_(cb).request()`） | 测试程序（客户端侧） |
+| 7 | 同步与异步请求（`request()` / `async_cb(cb).request()`） | 测试程序（客户端侧） |
 | 8 | 注册与所有权（`srv(Cls).create()` 显式注册、弱绑定） | 测试程序注册行 |
 | 9 | 构建与导出（PEP 420 叶子并入 site-packages） | install.sh |
 | 10 | 发送侧载荷放行（裸值直传、接收端自守卫，Python 特有） | echo 裸值错型用例 |

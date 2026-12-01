@@ -158,7 +158,7 @@ def main():
           "/functions server destroyed: Failed + 契约消息")
 
     # /function 先做 unpack 与 URL 解析校验，须传合法 String url 越过前置校验
-    r = info.invoke("/function", String("/Any/f"))
+    r = info.invoke("/entry_info", String("/Any/f"))
     check(r.status == ResStatus.Failed and r.msg == "server has been destroyed",
           "/function server destroyed: Failed + 契约消息")
 
@@ -237,14 +237,14 @@ def main():
     self_funcs = unpack_func_info_list(self_resp)
     check(self_resp.status == ResStatus.Succeeded and len(self_funcs) == 4,
           "/YomkServerInfo 自身恰 4 个端点")
-    check(find_func(self_funcs, "/function") is not None and
-          find_func(self_funcs, "/function").msg_name == "yomk.msgs.String" and
+    check(find_func(self_funcs, "/entry_info") is not None and
+          find_func(self_funcs, "/entry_info").msg_name == "yomk.msgs.String" and
           find_func(self_funcs, "/all") is not None,
           "自身清单含带类型与无类型两种端点")
 
     # ============ S3. /function ============
     print("===== S3. /function 端点 =====")
-    hit_typed = srv_info().fn_url("/FmtSrv/echo").get_info()
+    hit_typed = srv_info().fn_url("/FmtSrv/echo").info()
     check(hit_typed.status == ResStatus.Succeeded and hit_typed.msg == "ok",
           "命中四参函数：Succeeded 且 msg 恒为 ok")
     check(isinstance(hit_typed.data, FuncInfo),
@@ -255,7 +255,7 @@ def main():
     check(hit_typed.data is not None and hit_typed.data.description == "echo demo description",
           "四参函数 description 承载函数说明")
 
-    hit_plain = srv_info().fn_url("/FmtSrv/ping").get_info()
+    hit_plain = srv_info().fn_url("/FmtSrv/ping").info()
     check(hit_plain.status == ResStatus.Succeeded and hit_plain.msg == "ok",
           "命中两参函数：Succeeded 且 msg 恒为 ok")
     check(hit_plain.data is not None and hit_plain.data.func_name == "/ping"
@@ -264,28 +264,28 @@ def main():
     check(hit_plain.data is not None and hit_plain.data.description == "",
           "无说明函数 description 为空（结构化包恒挂）")
 
-    empty_url = srv_info().fn_url("").get_info()
+    empty_url = srv_info().fn_url("").info()
     check(empty_url.status == ResStatus.Failed and "please start with /" in empty_url.msg,
           "空 url 返回 Failed + please start with /: " + empty_url.msg)
 
-    no_slash = srv_info().fn_url("abc").get_info()
+    no_slash = srv_info().fn_url("abc").info()
     check(no_slash.status == ResStatus.Failed and "please start with /" in no_slash.msg,
           "无 / 开头返回 Failed + please start with /")
 
-    no_func_part = srv_info().fn_url("/FmtSrv").get_info()
+    no_func_part = srv_info().fn_url("/FmtSrv").info()
     check(no_func_part.status == ResStatus.Failed
           and no_func_part.msg == "url parse error: /FmtSrv, no function name",
           "无第二个 / 返回 Failed + url parse error（no function name）: " + no_func_part.msg)
 
-    no_srv = srv_info().fn_url("/NoSuchSrv/f").get_info()
+    no_srv = srv_info().fn_url("/NoSuchSrv/f").info()
     check(no_srv.status == ResStatus.Failed and no_srv.msg == "service not found: /NoSuchSrv",
           "服务不存在契约消息精确匹配: " + no_srv.msg)
 
-    no_func = srv_info().fn_url("/FmtSrv/nope").get_info()
+    no_func = srv_info().fn_url("/FmtSrv/nope").info()
     check(no_func.status == ResStatus.Failed and no_func.msg == "function not found: /FmtSrv/nope",
           "函数不存在契约消息精确匹配: " + no_func.msg)
 
-    null_msg = server().url("/YomkServerInfo/function").request()
+    null_msg = server().url("/YomkServerInfo/entry_info").request()
     check(null_msg.status == ResStatus.Failed
           and null_msg.msg == "msg is not yomk.msgs.String, got 'null'",
           "null msg 返回 Failed + unpack 契约消息（体系外对象报 null）")
@@ -342,7 +342,7 @@ def main():
             if functions.status != ResStatus.Succeeded or len(unpack_func_info_list(functions)) != 2:
                 g_bad_funcs.append(1)
 
-            if srv_info().fn_url("/FmtSrv/ping").get_info().status != ResStatus.Succeeded:
+            if srv_info().fn_url("/FmtSrv/ping").info().status != ResStatus.Succeeded:
                 g_bad_status.append(1)
 
             if srv_info().all().status != ResStatus.Succeeded:
@@ -408,7 +408,7 @@ def main():
           find_func(long_func_list, "/ping") is not None,
           "超长名下函数元数据字段完整")
 
-    long_function = srv_info().fn_url(long_name + "/ping").get_info()
+    long_function = srv_info().fn_url(long_name + "/ping").info()
     check(long_function.status == ResStatus.Succeeded and long_function.msg == "ok",
           "超长名下 /function URL 二段解析正确（msg 恒为 ok）")
     check(long_function.data is not None and long_function.data.func_name == "/ping",

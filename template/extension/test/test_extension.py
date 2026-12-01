@@ -9,7 +9,7 @@ test_extension.py —— 第三方扩展示例的运行级验证（六用例）
 2. extension().version() 链式域入口等价性
 3. extension().echo(ExtEchoReq("hello")) 链式带参终结正常路径
 4. extension().echo(ExtEchoReq("世界")) 中文往返
-5. 裸 URL 异步 async_(cb).msg(...).request()（回调内判 PASS）
+5. 裸 URL 异步 async_cb(cb).msg(...).request()（回调内判 PASS）
 6. 失败路径：错型 String / 裸值直传 → Failed + unpack 生成文案
 退出码 0 = 通过。
 """
@@ -62,7 +62,7 @@ def main():
         def on_async(resp):
             done.append(resp)
 
-        server().url(EXTENSION_ECHO).async_(on_async).msg(ExtEchoReq("async")).request()
+        server().url(EXTENSION_ECHO).async_cb(on_async).msg(ExtEchoReq("async")).request()
         deadline = time.time() + 5
         while not done and time.time() < deadline:
             time.sleep(0.01)

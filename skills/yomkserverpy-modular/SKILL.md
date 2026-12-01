@@ -65,7 +65,7 @@ TemplateProject/
 
 1. `MyBoot.before()`：输出 starting 提示，通过 `Path(__file__)` 推导配置路径，以消息实例存入 Context（`ctx().key(CTX_CONFIG_PATH).value(String(path)).create()`）
 2. `MyBoot.start()`：服务创建器映射表（lambda 惰性创建 `XxxService(server().instance())`）+ `srv_names` 按需启动，`server().srv(cls, name).create()` 失败返回 -1
-3. `MyBoot.after()`：请求链一律引用 URL 常量（`interfaces/ConfigServiceUrl.py`）——调用 `/load` 加载配置，随后请求 `/get`（name、description）与 `/version`（工程版本号）并输出；末尾四段极简演示内省消费（`srv_info().functions()`）/异步请求（`async_(cb)`）/EventLoop（post）/FunctionPool（call），各带一行注释
+3. `MyBoot.after()`：请求链一律引用 URL 常量（`interfaces/ConfigServiceUrl.py`）——调用 `/load` 加载配置，随后请求 `/get`（name、description）与 `/version`（工程版本号）并输出；末尾四段极简演示内省消费（`srv_info().functions()`）/异步请求（`async_cb(cb)`）/EventLoop（post）/FunctionPool（call），各带一行注释
 4. 消息类继承 `YomkMsg`（`TYPE_NAME` 自动生成），集中定义在 `interfaces/ProjectMsg.py`；URL/内省描述常量集中在 `interfaces/ConfigServiceUrl.py`（URL 在前、DESC 在后按序对应）；业务载荷推荐用消息实例承载，强类型需求由接收端自行 `unpack` / 守卫
 5. 运行方式：`bash check_env.sh` 检查环境（PYTHONPATH 由框架安装环节配置）→ `python3 main.py`
 6. **版本号传递**：工程版本在 `typedefine/TypeDefine.py` 定义 `APP_VERSION` 常量（单一来源：本文件），由 `ConfigService` 的 `/version` 接口返回（不放 config.json），`MyBoot.after()` 请求该接口并输出版本号
@@ -141,7 +141,7 @@ server().boot_ptr(MyBoot(["/ConfigService", "/XxxService"])).run()
 resp = server().url("/XxxService/my_func").msg(MyData("hello", 1)).request()
 # 异步（投递内置线程池立即返回，结果经回调送达）
 (server().url("/XxxService/my_func")
-    .async_(lambda r: log().info("resp:", r.msg))
+    .async_cb(lambda r: log().info("resp:", r.msg))
     .msg(MyData("hello", 1)).request())
 ```
 
@@ -149,7 +149,7 @@ resp = server().url("/XxxService/my_func").msg(MyData("hello", 1)).request()
 
 ### 服务内省（调试）
 
-框架内置 `/YomkServerInfo` 服务（随 `server().init()` 自动启动），经服务器域内省读终结查询：服务列表、函数列表、单函数元信息、全量拓扑。功能函数安装时用 `install_func` 三参形式声明期望消息类型、四参附函数说明（均仅作内省元数据，不参与运行时校验；说明经 `fn_url(...).get_info()` 结构化包透出；两参写法兼容，内省无类型）。**全部内置 48 个端点均已预置五章节内省文本**（Overview / Inputs / Outputs / Behavior / Notes，正文中文、字段名按 Python 实际为无前缀 snake_case），常量与 URL 同置 `yomk.url.<域>` 常量池（`<URL常量名>_DESC`）；直接用 `srv_info().all()` 即可读完端点语义。自定义服务建议沿用同一格式：
+框架内置 `/YomkServerInfo` 服务（随 `server().init()` 自动启动），经服务器域内省读终结查询：服务列表、函数列表、单函数元信息、全量拓扑。功能函数安装时用 `install_func` 三参形式声明期望消息类型、四参附函数说明（均仅作内省元数据，不参与运行时校验；说明经 `fn_url(...).info()` 结构化包透出；两参写法兼容，内省无类型）。**全部内置 48 个端点均已预置五章节内省文本**（Overview / Inputs / Outputs / Behavior / Notes，正文中文、字段名按 Python 实际为无前缀 snake_case），常量与 URL 同置 `yomk.url.<域>` 常量池（`<URL常量名>_DESC`）；直接用 `srv_info().all()` 即可读完端点语义。自定义服务建议沿用同一格式：
 
 ```python
 MY_DESC = """
@@ -176,7 +176,7 @@ def init(self):
 
 srv_info().services()                              # 服务列表（data 为服务名列表）
 srv_info().srv_name("/XxxService").functions()     # 函数结构化清单（data 为 FuncInfo 列表：func_name/msg_name/description）
-srv_info().fn_url("/XxxService/my_desc").get_info()  # 单函数元信息（结构化 FuncInfo 包，msg 恒 "ok"；未命中 Failed）
+srv_info().fn_url("/XxxService/my_desc").info()  # 单函数元信息（结构化 FuncInfo 包，msg 恒 "ok"；未命中 Failed）
 srv_info().all()                                   # 全量拓扑（ServerServiceInfo 层级列表：service_name + funcs）
 ```
 
@@ -257,7 +257,7 @@ class MyService(YomkService):
         # 3) 事件循环处理函数
         event_loop().loop("L").handle_fn(self.weak_func(self.on_event)).start()
         # 4) 异步响应回调（框架不自动弱绑定）
-        server().url("/OtherService/func").async_(self.weak_func(self.on_resp)).request()
+        server().url("/OtherService/func").async_cb(self.weak_func(self.on_resp)).request()
         return 0
 ```
 
@@ -265,7 +265,7 @@ class MyService(YomkService):
 - **双层判活**：包装层查服务注销标志，调用层查服务表命中；服务删除即刻失效。
 - `install_func("/x", self.method)` 注册到**本服务**函数表已自动弱绑定，无需手动处理。
 - 覆写 `deinit()` 主动停止**非弱绑定路径**的残留引用（如自持线程、外部订阅句柄）并注销外部子系统登记。
-- 异步回调生命周期：`.async_(cb)` 的 `cb` 送达时服务可能已删除，故成员方法回调必须走 `weak_func`；普通 lambda 须自包含数据、不引用服务 `self`。
+- 异步回调生命周期：`.async_cb(cb)` 的 `cb` 送达时服务可能已删除，故成员方法回调必须走 `weak_func`；普通 lambda 须自包含数据、不引用服务 `self`。
 
 ## 优雅关闭（shutdown）
 

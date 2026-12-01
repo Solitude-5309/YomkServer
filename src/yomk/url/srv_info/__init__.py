@@ -4,14 +4,14 @@
 """
 
 __all__ = [
-    "SRV_ALL", "SRV_FUNCTION", "SRV_FUNCTIONS", "SRV_SERVICES",
-    "SRV_ALL_DESC", "SRV_FUNCTION_DESC", "SRV_FUNCTIONS_DESC",
+    "SRV_ALL", "SRV_ENTRY_INFO", "SRV_FUNCTIONS", "SRV_SERVICES",
+    "SRV_ALL_DESC", "SRV_ENTRY_INFO_DESC", "SRV_FUNCTIONS_DESC",
     "SRV_SERVICES_DESC",
 ]
 
 SRV_SERVICES = "/YomkServerInfo/services"
 SRV_FUNCTIONS = "/YomkServerInfo/functions"
-SRV_FUNCTION = "/YomkServerInfo/function"
+SRV_ENTRY_INFO = "/YomkServerInfo/entry_info"
 SRV_ALL = "/YomkServerInfo/all"
 
 SRV_SERVICES_DESC = """
@@ -46,7 +46,7 @@ data 为 FuncInfoList 包（func_name 为带 "/" 前缀的函数 url 段），ms
 # Notes
 Invalid=服务名为空；服务不存在时按现状契约返回 Succeeded + 空表（不归因失败）；server 已销毁 → Failed；msg 非 String → Failed。
 """
-SRV_FUNCTION_DESC = """
+SRV_ENTRY_INFO_DESC = """
 # Overview
 按完整函数 url 查询单函数元信息，不启动服务即可确认某端点期望的消息类型。
 

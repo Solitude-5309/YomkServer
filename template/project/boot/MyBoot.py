@@ -87,8 +87,8 @@ class MyBoot(YomkBoot):
                                             fn.msg_name if fn.msg_name else "(无)", "\n", fn.description)
 
         # ---- 框架要素演示：异步请求 ----
-        # async_(cb) 分面：投出后立即返回，应答在回调内处理，不阻塞启动流程
-        server().url(CFG_GET).async_(
+        # async_cb(cb) 分面：投出后立即返回，应答在回调内处理，不阻塞启动流程
+        server().url(CFG_GET).async_cb(
             lambda r: log().tag("MyBoot::after").info(
                 "async get name: ", r.data.value if r.status == ResStatus.Succeeded else r.msg)
         ).msg(ConfigKey("name")).request()

@@ -8,9 +8,9 @@ from yomk._diag import error as diag_error
 
 
 class AsyncRequestBuilder:
-    """Asynchronous request facet entered by server().async_(cb).
+    """Asynchronous request facet entered by server().async_cb(cb).
 
-    异步请求分面：async_(cb) 之后 msg() 累积、request() 投递后立即返回。
+    异步请求分面：async_cb(cb) 之后 msg() 累积、request() 投递后立即返回。
 
     Note:
         request() returns None; an uninitialized server logs a diagnostic and drops the request.
@@ -42,7 +42,7 @@ class ServerBuilder:
 
     Usage:
         Request:   server().url(u).msg(m).request() / .status()
-        Async:     server().url(u).async_(cb).msg(m).request()
+        Async:     server().url(u).async_cb(cb).msg(m).request()
         Lifecycle: server().async_thread(n).init() / .instance() / .shutdown()
         Service:   server().srv(cls, name).create() / .srv_ptr(s).add() / .srv_name(n).remove()
         Boot:      server().boot_ptr(b).run()
@@ -83,7 +83,7 @@ class ServerBuilder:
         """
         return _facade.chain_status(self.request())
 
-    def async_(self, func=None):
+    def async_cb(self, func=None):
         """Switch to the asynchronous request facet, carrying the accumulated message.
 
         切入异步分面，已累积的 msg 随之携带。
