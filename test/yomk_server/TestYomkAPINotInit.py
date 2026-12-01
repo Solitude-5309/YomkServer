@@ -12,7 +12,7 @@ TestYomkAPINotInit.py —— YomkAPI 未初始化守卫全集测试
    ctx 类型化 get 特殊形态原样返回调用方默认值）
 6. Logger 域链式终结守卫全量 23 条：
    console/file 代理、六级发射（tag 形态）、create/flush/remove、
-   on·off_console/file_log_by_level 两族、loggers/logger/all 内省，
+   enable·disable_console/file_log_by_level 两族、loggers/entry_info/all 内省，
    首条另断契约消息同根
 
 覆盖范围说明：
@@ -42,6 +42,7 @@ from yomk.log import log, log_mgr
 g_failed = 0
 g_async_cb_count = 0  # 未初始化 async_cb 链回调到达计数（应恒为 0）
 
+
 def check(cond, msg):
     global g_failed
     line = sys._getframe(1).f_lineno
@@ -51,9 +52,11 @@ def check(cond, msg):
         print(f"[FAIL] [line {line}] {msg}")
         g_failed += 1
 
+
 def on_async_cb(resp):
     global g_async_cb_count
     g_async_cb_count += 1
+
 
 class DummySrv(YomkService):
     """最小演示服务：未初始化守卫用例载体（守卫先于构造使用，init 不会被调用）"""
@@ -63,6 +66,7 @@ class DummySrv(YomkService):
 
     def init(self):
         return 0
+
 
 def main():
     print("===== 1. version 免初始化可调用 =====")
@@ -88,7 +92,8 @@ def main():
     print("===== 4. 服务管理 API 未初始化守卫 =====")
     check(server().srv(DummySrv).create() == -1, "new_service 未初始化返回 -1")
     check(server().srv_ptr(None).add() == -1, "add_service(None) 未初始化返回 -1")
-    check(server().srv_ptr(DummySrv()).add() == -1, "add_service(服务实例) 未初始化返回 -1")
+    check(server().srv_ptr(DummySrv()).add()
+          == -1, "add_service(服务实例) 未初始化返回 -1")
     check(server().srv_name("/Any").remove() == -1, "del_service 未初始化返回 -1")
 
     print("===== 5. 模块便捷 API 守卫抽样（统一守卫入口验证） =====")
@@ -164,6 +169,7 @@ def main():
     print(("ALL PASSED" if g_failed == 0 else "SOME FAILED") +
           f" ({g_failed} failed)")
     return 0 if g_failed == 0 else 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

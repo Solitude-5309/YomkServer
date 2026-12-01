@@ -9,7 +9,7 @@ ExampleYomkServerInfo —— YomkServerInfo 服务自省示例：机械臂产线
 
 本示例用"机械臂产线一次班次"贯穿 6 个场景：每个场景是一个 show_arm_xxx
 小函数，形成独立小闭环（背景铺垫 -> 操作 -> 日志自证），允许组合多个接口；
-全部 4 个 server 域自省终结动作（.services()/.functions()/.fn_url().info()/.all()）无一遗漏
+全部 4 个 srv_info 域自省终结动作（.services()/.functions()/.fn_url().info()/.all()）无一遗漏
 （服务注册/请求/注销/关闭作为自省对象的素材接口随之演示）。
 
 日志统一走 YomkLogger 并按 tag 分层（arm.demo 叙事与结果 / arm.station
@@ -66,6 +66,8 @@ from yomk.log import log
 # ---------------------------------------------------------------------------
 
 # 场景横幅：编号 + 标题 + 涉及接口，随后一行场景背景；横幅前留一个空行分隔场景
+
+
 def log_scene(n, title, apis, explain):
     log().tag("arm.demo").info("")
     log().tag("arm.demo").info(f"========== 场景 {n}：{title}（{apis}）==========")
@@ -74,6 +76,8 @@ def log_scene(n, title, apis, explain):
 # API 结果行：打印 Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
 # 字符串 data（如 server().url().request() 回执）随行展示；结构化清单/拓扑形态各异，由调用处专项展开
 # status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
+
+
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg/data），只打 status 行；
     # 读路径终结给 Response，status+msg（字符串负载并打 data）照旧
@@ -96,6 +100,8 @@ def log_resp(api, resp):
 # 操作是用户视角的业务动作（一个接口调用，或多个接口调用组合成的完整动作），
 # 结果行标注本次接口调用；request 在调用方线程同步执行工位函数，arm.station
 # 日志被夹在开始行与结果行之间，归属一目了然，读者顺着日志读即可理解
+
+
 def log_action(op, api, call):
     log().tag("arm.demo").info("开始执行 " + op)
     resp = call()
@@ -104,32 +110,46 @@ def log_action(op, api, call):
 
 # 操作开始行（返回值需要定制展开的动作，如清单/拓扑/名片类查询）：
 # 由调用处随后打结果行
+
+
 def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
 # 操作日志（int 返回版）：server().create()/server().remove() 等框架管理接口返回 int
 # （0=成功，-1=失败），先打开始行再调用，结果行标注返回值
+
+
 def log_action_int(op, api, call):
     log().tag("arm.demo").info("开始执行 " + op)
     ret = call()
-    log().tag("arm.demo").info(f"[{api}] ret={ret}" + ("(成功)" if ret == 0 else "(失败)"))
+    log().tag("arm.demo").info(
+        f"[{api}] ret={ret}" + ("(成功)" if ret == 0 else "(失败)"))
 
 # 服务清单行：清单逐行展示（" - " 无序列表风格）
+
+
 def log_string_line(api, line):
     log().tag("arm.demo").info(f"[{api}] - {line}")
 
 # 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
 # FUNCTIONS 清单与 FUNCTION 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
 # 字段行缩进对齐，元数据为空时兜底"(未指定)"
+
+
 def log_func_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.func_name}")
-    log().tag("arm.demo").info(f"[{api}]     msgName: {info.msg_name if info.msg_name else '(未指定)'}")
-    log().tag("arm.demo").info(f"[{api}]     description: {info.description if info.description else '(未指定)'}")
+    log().tag("arm.demo").info(
+        f"[{api}]     msgName: {info.msg_name if info.msg_name else '(未指定)'}")
+    log().tag("arm.demo").info(
+        f"[{api}]     description: {info.description if info.description else '(未指定)'}")
 
 # 拓扑展开：服务名行 + 该服务的函数清单行（函数名 + 可选 MsgName 标注），
 # srv_info().all() 层级包逐服务逐函数导出（框架只回结构化数据，展示格式由用户定义）
+
+
 def log_srv_line(api, srv_name):
     log().tag("arm.demo").info(f"[{api}] - {srv_name}")
+
 
 def log_topology_func(api, info):
     # 二级函数行退两级空格：相对服务名行（"- " 前缀，内容起始差 2 字符）再深一层，
@@ -138,6 +158,7 @@ def log_topology_func(api, info):
     if info.msg_name:
         line += " [" + info.msg_name + "]"
     log().tag("arm.demo").info(f"[{api}]{line}")
+
 
 def log_topology(api, resp):
     if resp.data is None:
@@ -148,10 +169,14 @@ def log_topology(api, resp):
             log_topology_func(api, func)
 
 # 拓扑摘要行：服务名 + 函数计数（工位下线后复查用，避免重复全量展开）
+
+
 def log_srv_brief(api, srv_name, func_count):
     log().tag("arm.demo").info(f"[{api}] - {srv_name}（{func_count} 个功能函数）")
 
 # 自证结论：期望与实际写在同一行，读者无需查源码即可确认框架行为
+
+
 def log_verify(text):
     log().tag("arm.demo").info("[验证] " + text)
 
@@ -162,11 +187,13 @@ def log_verify(text):
 # arm.station 日志夹在调用方开始行与结果行之间，归属一目了然。
 # ---------------------------------------------------------------------------
 
+
 class QualityCheckReq(YomkMsg):
     # 质量抽检请求消息包：/quality_check 的期望载荷类型（TYPE_NAME 由框架生成，供自省识别）
     def __init__(self, station="", count=0):
         self.station = station  # 工位号
         self.count = count      # 抽检件数
+
 
 class ArmStationService(YomkService):
     def __init__(self, server):
@@ -181,7 +208,8 @@ class ArmStationService(YomkService):
         self.install_func(
             "/quality_check", self.quality_check, QualityCheckReq.TYPE_NAME,
             "装配工位质量抽检：按件抽检并回执结论")
-        log().tag("arm.station").info("init: install /report (no meta), /quality_check [" + QualityCheckReq.TYPE_NAME + "] + description")
+        log().tag("arm.station").info(
+            "init: install /report (no meta), /quality_check [" + QualityCheckReq.TYPE_NAME + "] + description")
         return 0
 
     # 工位状态上报：收到状态文本回执确认
@@ -199,7 +227,8 @@ class ArmStationService(YomkService):
         if not r:
             return Response(ResStatus.Failed, r.error)
         req = r.msg
-        log().tag("arm.station").info(f"质量抽检执行：工位 {req.station} 抽检 {req.count} 件")
+        log().tag("arm.station").info(
+            f"质量抽检执行：工位 {req.station} 抽检 {req.count} 件")
         return Response(
             ResStatus.Succeeded,
             f"quality check passed: {req.station}, {req.count} pcs")
@@ -210,6 +239,8 @@ class ArmStationService(YomkService):
 # ---------------------------------------------------------------------------
 
 # 场景 1：开班点名与工位上线（注册 + 试运行）
+
+
 def show_arm_plant_roster():
     log_scene(
         1,
@@ -225,7 +256,8 @@ def show_arm_plant_roster():
     if names_resp.data:
         for srv_name in names_resp.data:
             log_string_line("srv_info().services()", srv_name)
-    log_verify("5 项即内置服务（/YomkContext /YomkEventLoop /YomkFunctionPool /YomkLogger /YomkServerInfo），自省服务开箱即用无需注册")
+    log_verify(
+        "5 项即内置服务（/YomkContext /YomkEventLoop /YomkFunctionPool /YomkLogger /YomkServerInfo），自省服务开箱即用无需注册")
 
     log_action_int("装配工位上线：注册 /ArmStation", "server().create() /ArmStation",
                    lambda: server().srv(ArmStationService).create())
@@ -245,6 +277,8 @@ def show_arm_plant_roster():
     log_verify("arm.station 日志夹在开始行与结果行之间——request 在调用方线程同步执行；返回值即函数返回值，msg 携带回执")
 
 # 场景 2：工位职能清单（srv_info().functions() 三分支）
+
+
 def show_arm_station_functions():
     log_scene(
         2,
@@ -260,7 +294,8 @@ def show_arm_station_functions():
     if funcs_resp.data:
         for func in funcs_resp.data:
             log_func_info("srv_info().functions()", func)
-    log_verify("msgName 即 install_func 第三参声明的期望消息类型、description 即第四参函数说明；2 参注册的 /report 两字段为(未指定)")
+    log_verify(
+        "msgName 即 install_func 第三参声明的期望消息类型、description 即第四参函数说明；2 参注册的 /report 两字段为(未指定)")
 
     log_action_start("查阅不存在工位 /GhostStation 的职能清单")
     funcs_resp = srv_info().srv_name("/GhostStation").functions()
@@ -273,6 +308,8 @@ def show_arm_station_functions():
     log_verify("空服务名 -> Invalid(srvName is empty)：参数无效与目标不存在是两种不同状态")
 
 # 场景 3：功能函数名片单查（srv_info().fn_url().info() 命中契约 + 4 种坏 URL）
+
+
 def show_arm_func_lookup():
     log_scene(
         3,
@@ -308,6 +345,8 @@ def show_arm_func_lookup():
     log_verify("4 种坏 URL 均为 Failed 且 msg 说明原因：url 解析失败 / 目标不存在是普通返回值，不报错不崩溃")
 
 # 场景 4：全厂拓扑总览（srv_info().all()）
+
+
 def show_arm_plant_topology():
     log_scene(
         4,
@@ -321,9 +360,12 @@ def show_arm_plant_topology():
     all_resp = srv_info().all()
     log_resp("srv_info().all()", all_resp)
     log_topology("srv_info().all()", all_resp)
-    log_verify("6 个服务 = 5 个内置 + 1 个装配工位，函数名带 / 前缀、带元数据的附 [MsgName] 标注——层级自上而下逐服务展开")
+    log_verify(
+        "6 个服务 = 5 个内置 + 1 个装配工位，函数名带 / 前缀、带元数据的附 [MsgName] 标注——层级自上而下逐服务展开")
 
 # 场景 5：工位下线实时视图（server().remove() + 自省复查）
+
+
 def show_arm_live_view():
     log_scene(
         5,
@@ -357,6 +399,8 @@ def show_arm_live_view():
     log_verify("不存在的服务 -> ret=-1（失败）：注销失败是普通返回值不崩溃（框架侧另有直出提示行）")
 
 # 场景 6：收班断电（server().shutdown() 后自省守卫）
+
+
 def show_arm_power_off():
     log_scene(
         6,
@@ -366,21 +410,25 @@ def show_arm_power_off():
         "关闭后框架单例清空，任何自省调用统一返回 Invalid——本条守卫演示"
         "将在静默中完成，静默即演示效果。")
 
-    log().tag("arm.demo").info('收班预告：shutdown 后框架已关闭，此后任何自省调用统一返回 Invalid "YomkServer is not initialized"；')
+    log().tag("arm.demo").info(
+        '收班预告：shutdown 后框架已关闭，此后任何自省调用统一返回 Invalid "YomkServer is not initialized"；')
     log().tag("arm.demo").info("本示例所有日志门面随之静默——下面的静默段正是演示效果，示例日志至此结束，程序停在 input 等待回车退出")
 
     def shutdown_and_guard():
         server().shutdown()
         return srv_info().services()  # Invalid：结果行随日志门面静默，行为已由收班预告说明
 
-    log_action("收班断电：优雅关闭框架", "server().shutdown() + srv_info().services() (关闭后守卫)", shutdown_and_guard)
+    log_action("收班断电：优雅关闭框架",
+               "server().shutdown() + srv_info().services() (关闭后守卫)", shutdown_and_guard)
+
 
 def main():
     # 初始化框架（/YomkServerInfo 等 5 个内置服务随之自动启动，自省开箱即用）
     server().init()
 
     log().tag("arm.demo").info("机械臂产线 x YomkServerInfo 示例：一次班次贯穿 6 个场景，覆盖全部服务自省 API")
-    log().tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.station=装配工位服务函数体（request 调用方线程同步执行）")
+    log().tag("arm.demo").info(
+        "日志按 tag 分层：arm.demo=叙事与结果 / arm.station=装配工位服务函数体（request 调用方线程同步执行）")
 
     show_arm_plant_roster()
     show_arm_station_functions()
@@ -393,6 +441,7 @@ def main():
     # 结束预告已并入场景 6 的收班预告锚点，程序在此等待回车退出
     if sys.stdin.isatty():
         input()
+
 
 if __name__ == "__main__":
     main()

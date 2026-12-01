@@ -65,6 +65,7 @@ from yomk.log import log, log_mgr
 g_failed = 0
 TIME_RE = re.compile(r"\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\]")
 
+
 def check(cond, msg):
     global g_failed
     line = sys._getframe(1).f_lineno
@@ -73,6 +74,7 @@ def check(cond, msg):
     else:
         print(f"[FAIL] [line {line}] {msg}")
         g_failed += 1
+
 
 def stress_scale():
     # 环境变量 YOMK_TEST_STRESS_SCALE（run_tests.sh 快速模式降规模用），
@@ -86,9 +88,11 @@ def stress_scale():
         return 100000
     return max(v, 1000)
 
+
 def make_name(prefix, index):
     # 带零填充到 8 位的唯一名
     return prefix + str(index).zfill(8)
+
 
 def unpack_lines(resp):
     # 解包 LOGGERS 的 list[str]；失败返回空列表
@@ -96,14 +100,17 @@ def unpack_lines(resp):
         return []
     return list(resp.data)
 
+
 def is_legal_status(resp):
     # 兼容两形态：读路径 Response 取 .status；写路径链式收敛为 ResStatus 本体
     status = resp.status if hasattr(resp, "status") else resp
     return status in (ResStatus.Invalid, ResStatus.Succeeded, ResStatus.Failed)
 
+
 def check_time_format(line):
     # 时间戳格式精确校验：行首 25 字符须为 "[dddd-dd-dd dd:dd:dd.ddd]"
     return TIME_RE.match(line) is not None
+
 
 def collect_tail_markers(text, prefix):
     # 统计"行尾最后一段"以 prefix 开头的 marker 出现次数（内容守恒判定）
@@ -116,8 +123,10 @@ def collect_tail_markers(text, prefix):
             markers[tail] = markers.get(tail, 0) + 1
     return markers
 
+
 def count_bad_occurrence(markers):
     return sum(1 for c in markers.values() if c != 1)
+
 
 def count_file_lines(path):
     # 统计文件非空行数；打开失败返回 (False, 0)
@@ -127,6 +136,7 @@ def count_file_lines(path):
     except OSError:
         return False, 0
 
+
 def count_disk_files(root):
     # 递归统计目录下普通文件数（S6 清理前的磁盘足迹守恒用）
     if not os.path.isdir(root):
@@ -135,6 +145,7 @@ def count_disk_files(root):
     for _dirpath, _dirnames, filenames in os.walk(root):
         total += len(filenames)
     return total
+
 
 def introspection_rounds(entries):
     # 内省轮次策略：条目越多轮次越少（控制单次运行时长，数据点仍具统计意义）
@@ -146,12 +157,14 @@ def introspection_rounds(entries):
         return 20
     return 5
 
+
 def first_console_state(data):
     # 从 ALL 清单取首条 console 条目的控制台状态段（无 console 条目返回 None）
     for lg in (data if data else []):
         if lg.type == "console":
             return lg.logger_status
     return None
+
 
 def measure_introspection(rounds, use_all):
     # 对内省端点做 rounds 次调用，返回延迟分布；非 Succeeded 计入 bad
@@ -184,16 +197,19 @@ def measure_introspection(rounds, use_all):
     avg_ms = total_ms / count if count else 0.0
     return (count, min_ms, avg_ms, max_ms), bad, last_lines
 
+
 def record_baseline(section, ops, elapsed_ms):
     # 吞吐记录（仅打印，不断言）：耗时(ms) 与吞吐(ops/s)
     ops_per_sec = ops * 1000.0 / elapsed_ms if elapsed_ms > 0 else 0.0
     print(
         f"[BASELINE] {section}: {ops_per_sec:.0f} ops/s ({ops} ops in {elapsed_ms:.1f} ms)")
 
+
 def record_latency(section, stat):
     count, min_ms, avg_ms, max_ms = stat
     print(f"[BASELINE] {section}: avg {avg_ms:.3f} ms "
           f"(min {min_ms:.3f} / max {max_ms:.3f} over {count} calls)")
+
 
 def read_vm_hwm():
     # 进程 RSS 峰值（Linux: /proc/self/status VmHWM；其他平台 n/a）——信息行非断言
@@ -205,6 +221,7 @@ def read_vm_hwm():
     except OSError:
         pass
     return " n/a"
+
 
 def read_env_snapshot():
     # 采样环境快照：CPU 核数 + 负载 + 可用内存，
@@ -233,6 +250,7 @@ def read_env_snapshot():
     env += " memAvail=" + mem_avail
     return env
 
+
 class StartGate:
     # 起始屏障
     def __init__(self):
@@ -254,9 +272,11 @@ class StartGate:
             self._go = True
             self._cv.notify_all()
 
+
 def test_tmp_root():
     # 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退系统临时目录
     return os.environ.get("YOMK_TEST_TMP_ROOT") or tempfile.gettempdir()
+
 
 def main():
     print("=== TestYomkLoggerStress ===")
@@ -660,7 +680,7 @@ def main():
     record_baseline("S4C_logger_single_query", probes, elapsed_probe)
     check(ok_probe == probes, f"S4C: 单查 Succeeded 守恒 {ok_probe}/{probes}")
 
-    # ---- Phase D：内省快照与 createFileLogger 独占锁相互阻塞量化 ----
+    # ---- Phase D：内省快照与 create_file_logger 独占锁相互阻塞量化 ----
     s4_solo = os.path.join(tmp_dir, "s4dsolo")
     s4_conc = os.path.join(tmp_dir, "s4d")
     os.makedirs(s4_solo, exist_ok=True)
@@ -927,6 +947,7 @@ def main():
         return 0
     print(f"TestYomkLoggerStress FAILED ({g_failed} checks failed).")
     return 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

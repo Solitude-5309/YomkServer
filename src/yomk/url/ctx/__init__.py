@@ -238,7 +238,7 @@ data 为 ContextEntryInfo 包（key/type_name/enable_checker/monitor_count/async
 同步快照读取，持组读锁构造；幂等。
 
 # Notes
-enable_checker 报该键是否已装 checker（非组总闸态）；type_name 为值消息包的 TYPE_NAME（全限定，值为 None 时为空串）；Invalid=键名为空；Failed=键不存在；msg 非 ContextLocator → Failed。
+enable_checker 报该键是否已装 checker（非组总闸态）；type_name 为值消息包的 TYPE_NAME（全限定）；Invalid=键名为空；Failed=键不存在；msg 非 ContextLocator → Failed。
 """
 CTX_GROUPS_DESC = """
 # Overview

@@ -8,8 +8,8 @@
 3. 功能函数签名统一为 Response(msg)
 
 本服务额外演示"删除即停"安全：init 把成员函数注册到 FunctionPool
-供跨服务按名直调，服务删除/替换时由 deinit 显式注销——python 无弱绑定
-机制，显式注销承担同等失效语义，钩子不会悬垂。
+供跨服务按名直调，服务删除/替换时由 deinit 显式注销——框架另有 weak_func
+弱绑定判活可选，本示例以显式注销承担同等失效语义，钩子不会悬垂。
 """
 
 from yomk.msgs import String, unpack
@@ -19,6 +19,7 @@ from yomk.fn_pool import fn_pool
 from yomk.log import log
 
 from typing import Any
+
 
 class TelemetryService(YomkService):
     instance_count = 0  # 实例计数：构造 +1、析构 -1
@@ -36,7 +37,8 @@ class TelemetryService(YomkService):
         try:
             # 框架已关闭时日志门面静默，此处直打会破坏"收班断电静默"叙事——仅框架存活时打
             if server().instance() is not None:
-                log().tag("arm.telemetry").info(f"留痕服务实例 #{self.instance_id} 析构")
+                log().tag("arm.telemetry").info(
+                    f"留痕服务实例 #{self.instance_id} 析构")
         except Exception:
             pass
 
@@ -61,5 +63,6 @@ class TelemetryService(YomkService):
         r = unpack(msg, String)
         if not r:
             return Response(ResStatus.Failed, r.error)
-        log().tag("arm.telemetry").info(f"留痕记录 [实例#{self.instance_id}]：{r.msg.value}")
+        log().tag("arm.telemetry").info(
+            f"留痕记录 [实例#{self.instance_id}]：{r.msg.value}")
         return Response(ResStatus.Succeeded, "trace recorded")

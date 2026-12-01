@@ -44,7 +44,8 @@ from yomk.msgs.event_loop import EventLoopEntryInfo, EventLoopOpts
 from yomk.server import server as server_api
 from yomk.event_loop import event_loop
 from yomk.event_loop.EventLoop import EventLoop  # 白盒测试直用内部类，非公开面
-from yomk.msgs.event_loop import EventOpts  # EventOpts：投递载荷（Event 拆分后仅用户输入，运行时状态进内部执行单元）
+# EventOpts：投递载荷（Event 拆分后仅用户输入，运行时状态进内部执行单元）
+from yomk.msgs.event_loop import EventOpts
 from yomk.event_loop.YomkEventLoop import YomkEventLoop
 
 FAILED = 0
@@ -56,31 +57,39 @@ _ORDER = []  # 事件执行顺序（tag）
 _IDS_LOCK = threading.Lock()
 _IDS = []  # 工作线程 id 记录（Section 4 幂等性观测）
 
+
 def record_order(tag):
     with _ORDER_LOCK:
         _ORDER.append(tag)
+
 
 def order_snapshot():
     with _ORDER_LOCK:
         return list(_ORDER)
 
+
 def reset_order():
     with _ORDER_LOCK:
         del _ORDER[:]
+
 
 def record_thread_id():
     with _IDS_LOCK:
         _IDS.append(threading.get_ident())
 
+
 def ids_snapshot():
     with _IDS_LOCK:
         return list(_IDS)
+
 
 def reset_ids():
     with _IDS_LOCK:
         del _IDS[:]
 
 # ---- 文件级阻塞门：占住工作线程制造确定性排队（threading.Event）----
+
+
 class Gate:
     def __init__(self):
         self.started = threading.Event()
@@ -90,7 +99,9 @@ class Gate:
         self.started.clear()
         self.release.clear()
 
+
 GATE = Gate()
+
 
 def gate_handler():
     def _handler(msg):
@@ -99,11 +110,14 @@ def gate_handler():
         return Response(ResStatus.Succeeded, "gate done")
     return _handler
 
+
 def wait_gate_started(timeout_s):
     return GATE.started.wait(timeout_s)
 
+
 def open_gate():
     GATE.release.set()
+
 
 def wait_until(pred, timeout_s):
     deadline = time.time() + timeout_s
@@ -112,6 +126,7 @@ def wait_until(pred, timeout_s):
             return True
         time.sleep(0.001)
     return pred()
+
 
 def counting_handler(tag):
     def _handler(msg):
@@ -141,9 +156,11 @@ def check(cond, msg):
     else:
         print("[ OK ]", msg)
 
+
 def line_of(loop, name, tag_count=3):
     line = _info_line(loop, name, tag_count)
     return line if line else ""
+
 
 def info_of_api(name, tag_count=None):
     if tag_count is not None:
@@ -153,6 +170,8 @@ def info_of_api(name, tag_count=None):
     return r.data if r.status == ResStatus.Succeeded else None
 
 # ============ Section 1+2: stop 保留 + start 续跑（白盒）============
+
+
 def section_1_2():
     reset_order()
     GATE.reset()
@@ -195,6 +214,8 @@ def section_1_2():
     loop.destroy()  # 显式销毁收尾；__del__ 将再次进入 destroy（幂等，无害）
 
 # ============ Section 3: destroy 清空（白盒）============
+
+
 def section_3():
     reset_order()
     GATE.reset()
@@ -233,6 +254,8 @@ def section_3():
     loop.destroy()
 
 # ============ Section 4: start 幂等（白盒）============
+
+
 def section_4():
     reset_ids()
     loop = EventLoop()
@@ -256,12 +279,15 @@ def section_4():
     loop.destroy()
 
 # ============ Section 5: postWait 同步语义（白盒）============
+
+
 def section_5():
     reset_order()
     loop = EventLoop()
     check(loop.start() == 0, "start 返回 0")
 
-    rc, resp = loop.post_wait(EventOpts("wb", None, counting_handler("pw1"), "pw1"))
+    rc, resp = loop.post_wait(
+        EventOpts("wb", None, counting_handler("pw1"), "pw1"))
     check(rc == 0, "postWait 返回 0")
 
     order = order_snapshot()
@@ -278,6 +304,8 @@ def section_5():
     loop.destroy()
 
 # ============ Section 6: worker 内 postWait 死锁防护（白盒）============
+
+
 def section_6():
     reset_order()
     loop = EventLoop()
@@ -303,6 +331,8 @@ def section_6():
     loop.destroy()
 
 # ============ Section 7: run() 异常吞噬与存活（白盒）============
+
+
 def section_7():
     reset_order()
     loop = EventLoop()
@@ -321,7 +351,8 @@ def section_7():
     def thrower2(msg):
         raise BaseException("non-exception")
 
-    check(loop.post(EventOpts("wb", None, thrower2, "thr2")) == 0, "post 抛未知异常事件返回 0")
+    check(loop.post(EventOpts("wb", None, thrower2, "thr2"))
+          == 0, "post 抛未知异常事件返回 0")
 
     # 循环存活：后续正常事件仍执行
     check(loop.post(EventOpts("wb", None, counting_handler(
@@ -333,6 +364,8 @@ def section_7():
     loop.destroy()
 
 # ============ Section 8: 未运行幂等 / 停止态拒收 / 默认函数 / infoLine 分支（白盒）============
+
+
 def section_8():
     reset_order()
     GATE.reset()
@@ -390,6 +423,8 @@ def section_8():
     loop.destroy()
 
 # ============ Section 9: API 层停止保留 / 重启续跑 / 销毁移除 / 契约与边界 ============
+
+
 def section_9():
     server_api().async_thread(1).init()
     server = server_api().instance()
@@ -401,7 +436,8 @@ def section_9():
     start_resp = event_loop().loop("api_loop").start()
     check(start_resp == ResStatus.Succeeded, "START api_loop 返回 Succeeded")
 
-    post_resp = event_loop().msg(String("block")).loop("api_loop").handle_fn(gate_handler()).tag("b1").post()
+    post_resp = event_loop().msg(String("block")).loop(
+        "api_loop").handle_fn(gate_handler()).tag("b1").post()
     check(post_resp == ResStatus.Succeeded, "POST 阻塞事件 b1 返回 Succeeded")
     check(wait_gate_started(2.0), "阻塞事件 b1 已进入执行")
 
@@ -423,7 +459,8 @@ def section_9():
     check(order_snapshot() == [], "API 停止后排队事件未执行")
     info = info_of_api("api_loop")
     check(info is not None and not info.running, "API 停止后未运行（running=False）")
-    check(info is not None and info.pending_count == 2, "API 停止后 pending_count=2（未执行事件保留）")
+    check(info is not None and info.pending_count ==
+          2, "API 停止后 pending_count=2（未执行事件保留）")
 
     # 停止态投递被拒（契约回归）：服务层映射 Failed，调用方可区分"已入队"与"被拒"
     check(event_loop().msg(String("rx")).loop("api_loop").handle_fn(counting_handler("rx")).tag("rx").post() == ResStatus.Failed,
@@ -485,7 +522,8 @@ def section_9():
 
     # INFO_LOOPS：api_loop 存活时列表包含其名（loops() 遍历路径；销毁后移除验证见段尾）
     loops_alive_resp = event_loop().loops()
-    check(loops_alive_resp.status == ResStatus.Succeeded, "INFO_LOOPS 返回 Succeeded")
+    check(loops_alive_resp.status ==
+          ResStatus.Succeeded, "INFO_LOOPS 返回 Succeeded")
     loops_alive = loops_alive_resp.data
     check(loops_alive is not None and "api_loop" in loops_alive,
           "INFO_LOOPS 列表包含 api_loop")
@@ -500,7 +538,7 @@ def section_9():
                   for i in all_infos),
           "INFO_ALL 列表包含 api_loop 条目")
 
-    # 空循环名边界：空串为合法 map 键，全生命周期 Succeeded
+    # 空循环名边界：空串为合法 dict 键，全生命周期 Succeeded
     check(event_loop().loop("").start() ==
           ResStatus.Succeeded, "START 空循环名返回 Succeeded")
     check(event_loop().msg(String("x")).loop("").handle_fn(counting_handler("empty")).post() == ResStatus.Succeeded,
@@ -517,7 +555,8 @@ def section_9():
     check(event_loop().loop(long_name).start() ==
           ResStatus.Succeeded, "START 超长循环名返回 Succeeded")
     long_info = event_loop().loop(long_name).info()
-    check(long_info.status == ResStatus.Succeeded, "INFO_LOOP 超长循环名返回 Succeeded")
+    check(long_info.status == ResStatus.Succeeded,
+          "INFO_LOOP 超长循环名返回 Succeeded")
     check(long_info.data is not None and long_info.data.loop_name == long_name,
           "INFO_LOOP 完整回显超长循环名")
     check(event_loop().loop(long_name).destroy() ==
@@ -533,6 +572,8 @@ def section_9():
           "销毁后 INFO_LOOPS 不再包含 api_loop")
 
 # ============ Section 11: delService("/YomkEventLoop") 残留 loop 收尾与重注册（API 段）============
+
+
 def section_11():
     check(event_loop().loop("/L1").start() ==
           ResStatus.Succeeded, "启动 /L1（运行中）")
@@ -553,13 +594,16 @@ def section_11():
           == 0, "new_service 无参重注册返回 0（构造函数固定名生效）")
     check(event_loop().loop("/L2").start() ==
           ResStatus.Succeeded, "重注册后 EVENTLOOP_START 恢复可用")
-    pw_relink = event_loop().msg(String("relink")).loop("/L2").handle_fn(counting_handler("relink")).tag("relink").post_wait()
+    pw_relink = event_loop().msg(String("relink")).loop(
+        "/L2").handle_fn(counting_handler("relink")).tag("relink").post_wait()
     check(pw_relink.status == ResStatus.Succeeded and pw_relink.msg == "counted: relink",
           "重注册后 EVENTLOOP_POST_WAIT 全链路 Succeeded（结果原样透传）")
 
     server_api().shutdown()
 
 # ============ Section 10: postWait×destroy 释放等待者（白盒，看门狗防挂起）============
+
+
 def section_10():
     reset_order()
     GATE.reset()
@@ -612,6 +656,8 @@ def section_10():
     loop.destroy()  # 幂等收尾（空队列再清一次无害）
 
 # ============ Section 12: 析构兜底释放等待者（白盒，看门狗）============
+
+
 def section_12():
     reset_order()
     GATE.reset()
@@ -635,7 +681,7 @@ def section_12():
                    lambda r: (discard_result.__setitem__(0, r), marker.set()))
     check(holder[0].post(e2) == 0, "post 事件 e2 返回 0（携带 on_done 标记回调）")
     check(wait_until(lambda: "pending:1" in _info_line(holder[0],
-        "wb", 3), 2.0), "e2 已入队（pending:1）")
+                                                       "wb", 3), 2.0), "e2 已入队（pending:1）")
     time.sleep(0.1)  # 确保 e2 稳定排队
 
     # 前置：显式 stop 退出 worker（stop 仅退线程不清队列——e2 保留）。
@@ -672,6 +718,8 @@ def section_12():
     check(wait_until(lambda: probe_ref() is None, 3.0), "析构完成（weakref 归零，对象已回收）")
 
 # ============ Section 13: on_done 正常路径 + 与 post_wait 互斥（API 层）============
+
+
 def section_13():
     reset_order()
     check(event_loop().loop("od_loop").handle_fn(counting_handler("noop")).start()
@@ -713,6 +761,8 @@ def section_13():
           "DESTROY od_loop 收尾")
 
 # ============ Section 14: handler 异常 → on_done 收 Failed（白盒，main S17）============
+
+
 def section_14():
     loop = EventLoop()
     check(loop.start() == 0, "start 返回 0")
@@ -734,6 +784,8 @@ def section_14():
     loop.destroy()
 
 # ============ Section 15: destroy 丢弃事件 → on_done 收 Failed（白盒，main S18）============
+
+
 def section_15():
     reset_order()
     GATE.reset()
@@ -788,6 +840,7 @@ def main():
     print("TestYomkEventLoopLifecycle all check passed." if FAILED == 0
           else f"TestYomkEventLoopLifecycle FAILED ({FAILED} checks failed).")
     sys.exit(0 if FAILED == 0 else 1)
+
 
 if __name__ == "__main__":
     main()

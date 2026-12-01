@@ -44,12 +44,12 @@ class ContextGroup:
 
     @property
     def checker_enabled(self):
-        # 组级 checker 总闸读数（内省用；写路径经 enable()/disable()）
+        # 组级 checker 总闸读数（内省用；写路径经 enable_checker()/disable_checker()）
         return self._checker_enabled
 
     @property
     def monitor_enabled(self):
-        # 组级 monitor 总闸读数（内省用；写路径经 enable()/disable()）
+        # 组级 monitor 总闸读数（内省用；写路径经 enable_monitor()/disable_monitor()）
         return self._monitor_enabled
 
     def stop(self):
@@ -67,7 +67,8 @@ class ContextGroup:
             diag_warn("key is empty, please check Context.key")
             return 1
         if value is None:
-            diag_warn("context create key '" + key + "' failed: value is empty")
+            diag_warn("context create key '" + key +
+                      "' failed: value is empty")
             return 2
 
         # 写时拷入（锁外 clone）：存储持独立快照，调用方后续改写自己句柄不影响
@@ -195,7 +196,8 @@ class ContextGroup:
         try:
             func(ctx)
         except Exception as e:
-            diag_error("async monitor threw exception: " + str(e) + ", ignored")
+            diag_error("async monitor threw exception: " +
+                       str(e) + ", ignored")
 
     def enable_checker(self):
         self._checker_enabled = True
@@ -251,7 +253,7 @@ class ContextGroup:
 
     def keys(self):
         with self._contexts_mutex.gen_rlock():
-            # 排序输出:map 迭代序（字典序）
+            # 排序输出：显式 sorted（字典序）
             return sorted(self._contexts.keys())
 
     # 命中时返回 (0, ContextEntryInfo)；返回：0 命中 / 1 key 为空 / 2 key 不存在
@@ -285,7 +287,7 @@ class ContextGroup:
         # 快照携带所属组名
         infos = []
         with self._contexts_mutex.gen_rlock():
-            # 排序遍历:map 迭代序（字典序）
+            # 排序遍历：显式 sorted（字典序）
             for key in sorted(self._contexts.keys()):
                 entry = self._contexts[key]
                 async_count = 0

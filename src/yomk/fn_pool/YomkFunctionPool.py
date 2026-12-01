@@ -24,16 +24,17 @@ class YomkFunctionPool(YomkService):
         self._functions_mutex = rwlock.RWLockFair()
 
     def init(self):
-        # URL 装配顺序/install /uninstall /call /names /entry_info /all
+        # URL 装配顺序：/install /uninstall /call /names /entry_info /all
         self.install_func("/install", self.installFunction, FunctionOpts.TYPE_NAME,
                           FP_REGISTER_DESC)
         self.install_func("/uninstall", self.uninstallFunction, String.TYPE_NAME,
                           FP_UNREGISTER_DESC)
         self.install_func("/call", self.callFunction, FunctionCaller.TYPE_NAME,
                           FP_CALL_DESC)
-        # 调试内省接口，端点挂在本服务 funcMap
+        # 调试内省接口，端点挂在本服务 functions 表
         self.install_func("/names", self.funcNames, "", FP_NAMES_DESC)
-        self.install_func("/entry_info", self.entryInfo, String.TYPE_NAME, FP_ENTRY_INFO_DESC)
+        self.install_func("/entry_info", self.entryInfo,
+                          String.TYPE_NAME, FP_ENTRY_INFO_DESC)
         self.install_func("/all", self.listAll, "", FP_ALL_DESC)
 
     def installFunction(self, function):
@@ -74,8 +75,8 @@ class YomkFunctionPool(YomkService):
 
         with self._functions_mutex.gen_wlock():
             if func_name not in self._functions:
-                # 名字有效但未注册:ResStatus::Failed(与 entryInfo/ContextOpts/EventLoop 的
-                # not-found 惯例一致;ResStatus::Invalid 仅用于参数无效)
+                # 名字有效但未注册：ResStatus.Failed（与 entry_info/Context/EventLoop 的
+                # not-found 惯例一致；ResStatus.Invalid 仅用于参数无效）
                 return Response(
                     ResStatus.Failed,
                     "function '" + func_name + "' is not registered")
@@ -94,7 +95,7 @@ class YomkFunctionPool(YomkService):
         with self._functions_mutex.gen_rlock():
             entry = self._functions.get(r.msg.name)
             if entry is None:
-                # 未注册同 uninstall:ResStatus::Failed(not-found 框架惯例)
+                # 未注册同 uninstall：ResStatus.Failed（not-found 框架惯例）
                 return Response(
                     ResStatus.Failed,
                     "function '" + r.msg.name + "' is not registered")
@@ -103,7 +104,7 @@ class YomkFunctionPool(YomkService):
         return func(r.msg.msg)
 
     def funcNames(self, msg):
-        # 内省：列出全部注册函数名（读锁内排序，:map 字典序）
+        # 内省：列出全部注册函数名（读锁内 sorted，字典序）
         with self._functions_mutex.gen_rlock():
             names = sorted(self._functions)
         return Response(ResStatus.Succeeded, "ok", StringArray(names))
@@ -124,7 +125,8 @@ class YomkFunctionPool(YomkService):
                     ResStatus.Failed,
                     "function '" + func_name + "' is not registered")
             # 命中：结构化包恒挂，明确字段承载全部返回数据（msg 恒 "ok"，数据走 data）
-            info = FunctionEntryInfo(func_name, entry.msg_name, entry.description)
+            info = FunctionEntryInfo(
+                func_name, entry.msg_name, entry.description)
 
         return Response(ResStatus.Succeeded, "ok", info)
 

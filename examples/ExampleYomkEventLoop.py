@@ -69,6 +69,8 @@ from yomk.log import log
 # ---------------------------------------------------------------------------
 
 # 场景横幅：编号 + 标题 + 涉及接口，随后一行场景背景；横幅前留一个空行分隔场景
+
+
 def log_scene(n, title, apis, explain):
     log().tag("arm.demo").info("")
     log().tag("arm.demo").info(f"========== 场景 {n}：{title}（{apis}）==========")
@@ -76,6 +78,8 @@ def log_scene(n, title, apis, explain):
 
 # API 结果行：打印 Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
 # status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
+
+
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg），只打 status 行；
     # 读路径终结给 Response，status+msg 照旧
@@ -89,12 +93,15 @@ def log_resp(api, resp):
     if isinstance(resp, ResStatus):
         log().tag("arm.demo").info(f"[{api}] status={status.value}{note}")
     else:
-        log().tag("arm.demo").info(f'[{api}] status={status.value}{note}, msg="{resp.msg}"')
+        log().tag("arm.demo").info(
+            f'[{api}] status={status.value}{note}, msg="{resp.msg}"')
 
 # 操作日志（Response 版）：先打"开始执行 {操作}"，再真正调用，最后打结果行——
 # 操作是用户视角的业务动作（一个接口调用，或多个接口调用组合成的完整动作），
 # 结果行标注本次接口调用；循环线程执行的日志穿插其间，读者顺着日志读即可
 # 理解，无需回看代码
+
+
 def log_action(op, api, call):
     log().tag("arm.demo").info("开始执行 " + op)
     resp = call()
@@ -103,30 +110,37 @@ def log_action(op, api, call):
 
 # 操作开始行（返回值需要定制展开的动作，如 /YomkEventLoop/entry_info//YomkEventLoop/loops//YomkEventLoop/all）：
 # 由调用处随后打结果行
+
+
 def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
 # 自省结果展开：单循环 EventLoopEntryInfo 的全部字段逐行展示（循环名行 + 字段行），
 # /YomkEventLoop/entry_info 与 /YomkEventLoop/all 共用；紧随其结果行输出，循环名行以 "-" 起头、字段行缩进对齐
+
+
 def log_entry_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.loop_name}")
-    log().tag("arm.demo").info(f"[{api}]     running: {'on' if info.running else 'off'}")
+    log().tag("arm.demo").info(
+        f"[{api}]     running: {'on' if info.running else 'off'}")
     log().tag("arm.demo").info(f"[{api}]     pending: {info.pending_count}")
-    log().tag("arm.demo").info(f"[{api}]     defaultFunc: {'on' if info.has_default_handle_func else 'off'}")
+    log().tag("arm.demo").info(
+        f"[{api}]     defaultFunc: {'on' if info.has_default_handle_func else 'off'}")
     # msg_name 为空表示启动时未指定元数据，防御展示
     msg_text = info.msg_name if info.msg_name else "(未指定)"
     log().tag("arm.demo").info(f"[{api}]     msgName: {msg_text}")
     tags = ", ".join(t if t else "-" for t in info.next_tags)
     log().tag("arm.demo").info(f"[{api}]     nextTags: [{tags}]")
 
-# post_wait 写路径终结收敛为 ResStatus（不带 Event 回包）：
-# 阻塞语义"返回即已执行完毕"，执行结果由处理函数在循环线程内以日志自报。
-
 # 自证结论：期望与实际写在同一行，读者无需查源码即可确认框架行为
+
+
 def log_verify(text):
     log().tag("arm.demo").info("[验证] " + text)
 
 # /YomkEventLoop/loops 清单行：循环名列表逐行展示（- 无序列表风格）
+
+
 def log_loop_line(api, loop_name):
     log().tag("arm.demo").info(f"[{api}] - {loop_name}")
 
@@ -138,12 +152,15 @@ def log_loop_line(api, loop_name):
 # 运动指令处理函数：默认处理函数（场景 1 START 时指定）。
 # 模拟 200ms 运动耗时，让队列积压与 FIFO 消费顺序在日志中稳定可见；
 # 第 1 条指令执行时递归投递 3 条微调指令排到队尾——同循环 FIFO 的直观证据
+
+
 def motion_handle(msg) -> Response:
     # 事件载荷一律消息包：按期望类型解包，判真取 msg、判假即类型不符
     r = unpack(msg, String)
     if not r:
         return Response(ResStatus.Failed, r.error)
-    log().tag("arm.motion").info(f"执行运动指令: {r.msg.value}（循环线程 {threading.current_thread().name}）")
+    log().tag("arm.motion").info(
+        f"执行运动指令: {r.msg.value}（循环线程 {threading.current_thread().name}）")
 
     time.sleep(0.2)
 
@@ -157,11 +174,14 @@ def motion_handle(msg) -> Response:
     return Response(ResStatus.Succeeded, "eventHandle success. ")
 
 # 示教器事件处理函数：轻量打印，供双循环并行演示（场景 3 无元数据启动时指定）
+
+
 def teach_handle(msg) -> Response:
     r = unpack(msg, String)
     if not r:
         return Response(ResStatus.Failed, r.error)
-    log().tag("arm.teach").info(f"示教器事件: {r.msg.value}（循环线程 {threading.current_thread().name}）")
+    log().tag("arm.teach").info(
+        f"示教器事件: {r.msg.value}（循环线程 {threading.current_thread().name}）")
     return Response(ResStatus.Succeeded, "teachHandle success")
 
 # ---------------------------------------------------------------------------
@@ -170,6 +190,8 @@ def teach_handle(msg) -> Response:
 # ---------------------------------------------------------------------------
 
 # 场景 1：产线开班，主控模块启动运动指令循环
+
+
 def show_arm_line_start():
     log_scene(
         1,
@@ -194,6 +216,8 @@ def show_arm_line_start():
     log_verify("对已存在名称再次 START -> Succeeded：幂等重启，线程与队列不受影响")
 
 # 场景 2：插补运动连续下发（异步投递 + 队列观察 + FIFO）
+
+
 def show_arm_motion_queue():
     log_scene(
         2,
@@ -226,6 +250,8 @@ def show_arm_motion_queue():
     log_verify("mv1 执行中触发的 fine1..fine3 排到已入队指令之后消费——同循环 FIFO，递归投递不插队")
 
 # 场景 3：双循环并行（示教器独立于主控）
+
+
 def show_arm_dual_loop():
     log_scene(
         3,
@@ -255,6 +281,8 @@ def show_arm_dual_loop():
     log_verify("arm.motion 与 arm.teach 日志交错出现且线程名均不同于主线程——跨循环彼此并行")
 
 # 场景 4：关键指令同步等待（/YomkEventLoop/post_wait）
+
+
 def show_arm_motion_sync_wait():
     log_scene(
         4,
@@ -268,10 +296,14 @@ def show_arm_motion_sync_wait():
         log().tag("arm.motion").info("post_wait 返回处理函数结果: ", resp.msg)
         return resp.status
 
-    log_action("下发回原点指令并等待完成", "/YomkEventLoop/post_wait motionLoop", go_home_wait)
-    log_verify("/YomkEventLoop/post_wait 返回时回原点已在循环线程执行完毕（耗时 200ms）——返回即已执行，结果经返回值直取")
+    log_action("下发回原点指令并等待完成",
+               "/YomkEventLoop/post_wait motionLoop", go_home_wait)
+    log_verify(
+        "/YomkEventLoop/post_wait 返回时回原点已在循环线程执行完毕（耗时 200ms）——返回即已执行，结果经返回值直取")
 
 # 场景 5：紧急任务临时处理函数（优先于默认函数）
+
+
 def show_arm_temp_handler():
     log_scene(
         5,
@@ -297,6 +329,8 @@ def show_arm_temp_handler():
     log_verify("on_done 回调收到临时函数结果: " + (str(done) if done else "（等待回调中…）"))
 
 # 场景 6：班中暂停与恢复（STOP / START 续跑）
+
+
 def show_arm_line_pause():
     log_scene(
         6,
@@ -321,7 +355,8 @@ def show_arm_line_pause():
 
     log_action("停止态投递被拒", "/YomkEventLoop/post motionLoop (已停止)",
                lambda: event_loop().msg(String("rejected")).loop("motionLoop").post())
-    log_verify("停止后投递 -> Failed(event loop 'motionLoop' not running, post rejected)：循环未运行不接收新事件")
+    log_verify(
+        "停止后投递 -> Failed(event loop 'motionLoop' not running, post rejected)：循环未运行不接收新事件")
 
     log_action("恢复运行（续跑）", "/YomkEventLoop/start motionLoop (续跑)",
                lambda: event_loop().loop("motionLoop").handle_fn(motion_handle).msg_name(String.TYPE_NAME).start())
@@ -336,6 +371,8 @@ def show_arm_line_pause():
     log_verify("续跑后保留事件按 FIFO 消化完毕，pending 归零：STOP/START 不丢事件")
 
 # 场景 7：产线运维面板巡检
+
+
 def show_arm_dashboard():
     log_scene(
         7,
@@ -369,6 +406,8 @@ def show_arm_dashboard():
             log_entry_info("/YomkEventLoop/all", info)
 
 # 场景 8：收班下线（DESTROY 与 not-found 惯例）
+
+
 def show_arm_line_off():
     log_scene(
         8,
@@ -395,14 +434,17 @@ def show_arm_line_off():
     log_action_start("已销毁循环查询被拒")
     resp = event_loop().loop("motionLoop").info()
     log_resp("/YomkEventLoop/entry_info motionLoop (已销毁)", resp)
-    log_verify("对已销毁循环的一切操作 -> Failed(event loop 'motionLoop' does not exist)：not-found 惯例，销毁不可续跑")
+    log_verify(
+        "对已销毁循环的一切操作 -> Failed(event loop 'motionLoop' does not exist)：not-found 惯例，销毁不可续跑")
+
 
 def main():
     # 初始化框架（事件循环服务 /YomkEventLoop 随之自动启动）
     server().init()
 
     log().tag("arm.demo").info("机械臂产线 x YomkEventLoop 示例：一次班次贯穿 8 个场景，覆盖全部事件循环 API")
-    log().tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.motion=运动循环线程 / arm.teach=示教循环线程")
+    log().tag("arm.demo").info(
+        "日志按 tag 分层：arm.demo=叙事与结果 / arm.motion=运动循环线程 / arm.teach=示教循环线程")
 
     show_arm_line_start()
     show_arm_motion_queue()
@@ -416,6 +458,7 @@ def main():
     log().tag("arm.demo").info("========== 示例结束：按回车退出 ==========")
     if sys.stdin.isatty():
         input()
+
 
 if __name__ == "__main__":
     main()

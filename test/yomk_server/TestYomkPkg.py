@@ -35,7 +35,8 @@ from yomk.msgs import String
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.ctx import ContextOpts, ContextChecker, ContextMonitor
 from yomk.msgs.fn_pool import FunctionCaller, FunctionEntryInfo, FunctionOpts
-from yomk.msgs.event_loop import EventLoopOpts  # start 配置消息类（与运行时 EventLoop 类显式区分，闭环 4 定名）
+# start 配置消息类（与运行时 EventLoop 类显式区分，闭环 4 定名）
+from yomk.msgs.event_loop import EventLoopOpts
 from yomk.msgs.log import ConsoleLogProxy, LogOpts, LogFileOpts
 from yomk.msgs.event_loop import EventOpts  # 投递载荷（Event 拆分后仅用户输入，运行时状态进内部执行单元）
 
@@ -139,10 +140,10 @@ def s5_struct_defaults():
     # LogOpts 族三结构
     lf = LogFileOpts()
     check(lf.logger_name == "" and lf.dir == "",
-          "LogFileOpts 默认：logger/dir 空")
+          "LogFileOpts 默认：logger_name/dir 空")
     lg = LogOpts()
     check(lg.content == "" and lg.logger_name == "" and lg.tag == "",
-          "LogOpts 默认：内容/logger/tag 空（level 无默认初始化语义不作值断言）")
+          "LogOpts 默认：内容/logger_name/tag 空（level 无默认初始化语义不作值断言）")
     cp = ConsoleLogProxy()
     check(cp.console_log_proxy_func is None,
           "ConsoleLogProxy 默认：代理 func None")

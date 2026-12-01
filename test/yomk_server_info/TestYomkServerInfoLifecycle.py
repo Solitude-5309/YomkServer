@@ -5,21 +5,21 @@ TestYomkServerInfoLifecycle.py —— ServerInfo 模块生命周期与四端点�
 S0. server destroyed 分支（白盒直连）：测试自持 YomkServerInfo 实例（不经 add_service），
     server 释放后 4 端点 invoke 逐一返回 Failed + "server has been destroyed"
     （弱引用判活失败分支，invoke 为 YomkService public 方法可直连）
-S1. /services：Succeeded + "ok" + 服务名列表含 4 内置服务；FmtSrv 注册后出现、删除后消失、重注册后出现
+S1. /services：Succeeded + "ok" + 服务名列表含 5 内置服务；FmtSrv 注册后出现、删除后消失、重注册后出现
 S2. /functions：FunctionEntryInfo 结构化清单（func_name/msg_name/description 三字段，四参
     安装 msg_name 承载类型、两参为空）；空 srvName Invalid；不存在服务 Succeeded 空表；
     内置 /YomkContext 与 /YomkServerInfo 自身清单
-S3. /function：命中返回结构化 FunctionEntryInfo 包（msg 恒 "ok"，func_name/msg_name/description）；
+S3. /entry_info：命中返回结构化 FunctionEntryInfo 包（msg 恒 "ok"，func_name/msg_name/description）；
     四参函数 description 承载说明、无说明函数 description 为空（包恒挂）；
     URL 解析边界（空串/无 / 开头/无第二个 /）；服务不存在/函数不存在契约消息；null msg
 S4. /all：ServiceInfo 层级列表（按 service_name 查条目；funcs 字典序
     /echo 在 /ping 前，字段断言替代缩进行精确串）
 S5. 轻量并发快照一致性：3 churn 线程 add/del × 3 内省线程轮询 4 端点（服务表读写竞争），
     恒 Succeeded、/services 恒含存活服务、churn 后无残留
-S6. 内置服务删除/重注册自举契约（对齐 ContextOpts Lifecycle S4/S5 模式）：删除后 4 端点不可路由、
+S6. 内置服务删除/重注册自举契约（对齐 Context Lifecycle S4/S5 模式）：删除后 4 端点不可路由、
     服务表快照反映删除；new_service 无参重注册（构造函数固定名生效）后自举恢复
 S7. 超长名内省边界（65536 字符服务名，对齐 FPC1-S8）：/services 行完整、/functions 字段完整、
-    /function 长名下 URL 二段解析、/all 超长条目完整无截断
+    /entry_info 长名下 URL 二段解析、/all 超长条目完整无截断
 
 语言机制说明：
 - S1 断言 5 内置服务
@@ -53,6 +53,7 @@ from yomk.srv_info.YomkServerInfo import YomkServerInfo  # 白盒测试直用内
 PASS = 0
 FAIL = 0
 
+
 def check(cond, name):
     global PASS, FAIL
     if cond:
@@ -62,8 +63,10 @@ def check(cond, name):
         FAIL += 1
         print(f"[FAIL] {name}")
 
+
 def name_in(names, srv_name):
     return srv_name in names
+
 
 def unpack_string_array(resp):
     # srv_info().services() 门面已 unwrap（闭环 3 List msg 在端点边界），data 为裸 list[str]
@@ -71,11 +74,13 @@ def unpack_string_array(resp):
         return []
     return list(resp.data)
 
+
 def unpack_func_info_list(resp):
-    # /functions 的 data 为 FunctionEntryInfo 结构化列表（三字段与 /function 单查同族）
+    # /functions 的 data 为 FunctionEntryInfo 结构化列表（三字段与 /entry_info 单查同族）
     if resp.status != ResStatus.Succeeded or resp.data is None:
         return []
     return list(resp.data)
+
 
 def find_func(funcs, func_name):
     # 在 FunctionEntryInfoList 清单内按函数名查找（func_name 带 / 前缀 url 段）
@@ -86,6 +91,7 @@ def find_func(funcs, func_name):
             return func
     return None
 
+
 def find_service_info(all_list, srv_name):
     # 在 /all 结构化层级列表中按服务名查找条目（ServiceInfo 消费 helper）
     if not all_list:
@@ -94,6 +100,7 @@ def find_service_info(all_list, srv_name):
         if srv.service_name == srv_name:
             return srv
     return None
+
 
 def find_func_info(srv, func_name):
     # 在服务条目内按函数名查找元信息（func_name 带 / 前缀 url 段）
@@ -105,6 +112,7 @@ def find_func_info(srv, func_name):
     return None
 
 # ---- 测试装置服务（FmtSrv/ChurnSrv）----
+
 
 class FmtSrv(YomkService):
     # 元数据演示服务：/ping 两参安装（msg_name 为空）+
@@ -121,6 +129,7 @@ class FmtSrv(YomkService):
     def echo(self, msg):
         return Response(ResStatus.Succeeded, msg)
 
+
 class ChurnSrv(YomkService):
     # churn 压力服务：最小 /hit 函数，供 S5 并发增删使用
     def init(self):
@@ -130,12 +139,14 @@ class ChurnSrv(YomkService):
     def hit(self, msg):
         return Response(ResStatus.Succeeded, "hit")
 
+
 # ---- S5 并发观测容器（list.append GIL 原子收集，节末单线程 check）----
 g_add_fail = []     # churn add_service 失败数（应恒为 0）
 g_del_fail = []     # churn del_service 失败数（应恒为 0）
 g_bad_status = []   # 内省端点非法状态计数（应恒为 0）
 g_miss_fmt = []     # /services 快照丢失存活服务计数（应恒为 0）
 g_bad_funcs = []    # /functions("/FmtSrv") 快照非 2 条计数（应恒为 0）
+
 
 def main():
     # ============ S0. server destroyed 分支（类级白盒，先于单例初始化） ============
@@ -157,10 +168,10 @@ def main():
     check(r.status == ResStatus.Failed and r.msg == "server has been destroyed",
           "/functions server destroyed: Failed + 契约消息")
 
-    # /function 先做 unpack 与 URL 解析校验，须传合法 String url 越过前置校验
+    # /entry_info 先做 unpack 与 URL 解析校验，须传合法 String url 越过前置校验
     r = info.invoke("/entry_info", String("/Any/f"))
     check(r.status == ResStatus.Failed and r.msg == "server has been destroyed",
-          "/function server destroyed: Failed + 契约消息")
+          "/entry_info server destroyed: Failed + 契约消息")
 
     r = info.invoke("/all", None)
     check(r.status == ResStatus.Failed and r.msg == "server has been destroyed",
@@ -189,7 +200,8 @@ def main():
     check(name_in(names, "/YomkLogger"), "/services 含内置 /YomkLogger")
     check(name_in(names, "/YomkServerInfo"), "/services 含内置 /YomkServerInfo")
 
-    check(server().srv_ptr(FmtSrv(srv_ref)).srv_name("/FmtSrv").add() == 0, "注册 FmtSrv 返回 0")
+    check(server().srv_ptr(FmtSrv(srv_ref)).srv_name(
+        "/FmtSrv").add() == 0, "注册 FmtSrv 返回 0")
     check(name_in(unpack_string_array(srv_info().services()), "/FmtSrv"),
           "/services 实时反映新增服务")
 
@@ -205,7 +217,8 @@ def main():
     # ============ S2. /functions ============
     print("===== S2. /functions 端点 =====")
     resp = srv_info().srv_name("/FmtSrv").functions()
-    check(resp.status == ResStatus.Succeeded, "/functions(FmtSrv) 返回 Succeeded")
+    check(resp.status == ResStatus.Succeeded,
+          "/functions(FmtSrv) 返回 Succeeded")
     funcs = unpack_func_info_list(resp)
     check(len(funcs) == 2, f"FmtSrv 恰 2 个功能函数: {len(funcs)}")
     check(find_func(funcs, "/echo") is not None and
@@ -242,8 +255,8 @@ def main():
           find_func(self_funcs, "/all") is not None,
           "自身清单含带类型与无类型两种端点")
 
-    # ============ S3. /function ============
-    print("===== S3. /function 端点 =====")
+    # ============ S3. /entry_info ============
+    print("===== S3. /entry_info 端点 =====")
     hit_typed = srv_info().fn_url("/FmtSrv/echo").info()
     check(hit_typed.status == ResStatus.Succeeded and hit_typed.msg == "ok",
           "命中四参函数：Succeeded 且 msg 恒为 ok")
@@ -293,7 +306,8 @@ def main():
     # ============ S4. /all ============
     print("===== S4. /all 端点 =====")
     resp = srv_info().all()
-    check(resp.status == ResStatus.Succeeded and resp.msg == "ok", "/all 返回 Succeeded + ok")
+    check(resp.status == ResStatus.Succeeded and resp.msg ==
+          "ok", "/all 返回 Succeeded + ok")
 
     all_list = resp.data
     check(isinstance(all_list, list) and len(all_list) > 0 and
@@ -314,7 +328,8 @@ def main():
     check(find_func_info(self_srv, "/services") is not None,
           "内置段含 \"/services\" 条目")
     check(find_func_info(self_srv, "/functions") is not None and
-          find_func_info(self_srv, "/functions").msg_name == "yomk.msgs.String",
+          find_func_info(
+              self_srv, "/functions").msg_name == "yomk.msgs.String",
           "内置段含 \"/functions\" 条目且 msg_name == \"String\"")
     check(find_func_info(self_srv, "/all") is not None,
           "内置段含 \"/all\" 条目")
@@ -371,7 +386,8 @@ def main():
 
     # ============ S6. 内置服务删除/重注册自举契约 ============
     print("===== S6. 内置服务删除/重注册自举契约 =====")
-    check(server().srv_name("/YomkServerInfo").remove() == 0, "删除内置 /YomkServerInfo 返回 0")
+    check(server().srv_name("/YomkServerInfo").remove()
+          == 0, "删除内置 /YomkServerInfo 返回 0")
 
     deleted = srv_info().services()
     check(deleted.status == ResStatus.Failed and deleted.msg == "service not found: /YomkServerInfo",
@@ -395,7 +411,8 @@ def main():
     long_name = "/Long" + "x" * 65531
     check(len(long_name) == 65536, "超长服务名长度 65536")
 
-    check(server().srv_ptr(FmtSrv(srv_ref)).srv_name(long_name).add() == 0, "超长名服务注册返回 0")
+    check(server().srv_ptr(FmtSrv(srv_ref)).srv_name(
+        long_name).add() == 0, "超长名服务注册返回 0")
     check(name_in(unpack_string_array(srv_info().services()), long_name),
           "/services 行完整包含超长服务名（无截断）")
 
@@ -410,7 +427,7 @@ def main():
 
     long_function = srv_info().fn_url(long_name + "/ping").info()
     check(long_function.status == ResStatus.Succeeded and long_function.msg == "ok",
-          "超长名下 /function URL 二段解析正确（msg 恒为 ok）")
+          "超长名下 /entry_info URL 二段解析正确（msg 恒为 ok）")
     check(long_function.data is not None and long_function.data.func_name == "/ping",
           "超长名下 URL 二段解析正确（func_name == \"/ping\"）")
 
@@ -432,6 +449,7 @@ def main():
 
     print(("ALL PASSED" if FAIL == 0 else "SOME FAILED") + f" ({FAIL} failed)")
     sys.exit(0 if FAIL == 0 else 1)
+
 
 if __name__ == "__main__":
     main()

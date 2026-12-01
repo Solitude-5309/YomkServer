@@ -1,4 +1,4 @@
-"""LogOpts domain payloads.
+"""Log domain payloads.
 
 日志域消息：六级级别、代理回调与内省快照。
 """
@@ -7,7 +7,7 @@ from yomk.msgs.YomkMsg import YomkMsg
 
 
 class LogFileOpts(YomkMsg):
-    """File logger_name creation payload: logger_name name and directory.
+    """File logger creation payload: logger name and directory.
 
     文件日志器创建载荷：日志器名与目录。
     """
@@ -58,7 +58,7 @@ class FileLogProxy(YomkMsg):
 
 
 class LoggerLocator(YomkMsg):
-    """Single logger_name query; name plus type because both tables may share names.
+    """Single logger query; name plus type because both tables may share names.
 
     单个日志器查询载荷：名+类型，控制台与文件两表允许同名。
     """
@@ -80,11 +80,11 @@ class LoggerEntryInfo(YomkMsg):
         self.dir = dir                  # file 类型的日志目录，console 为空串
         # 逐器门控真值；全局主闸经 /console_global_state 或 /file_global_state 查询
         self.logger_status = (logger_status if logger_status is not None
-                             else LoggerStatus())
+                              else LoggerStatus())
 
 
 class LoggerStatus(YomkMsg):
-    """Per-logger_name switch state: six levels plus the proxy flag.
+    """Per-logger switch state: six levels plus the proxy flag.
 
     逐器门控状态：六个级别开关与代理标志；控制台与文件两套代理相互独立。
     """

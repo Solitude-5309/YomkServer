@@ -310,7 +310,7 @@ class LocBuilder:
 
 
 class LogMgrBuilder:
-    """LogOpts management builder returned by log_mgr().
+    """Log management builder returned by log_mgr().
 
     日志管理 Builder：dir 累积 + console/file/location 分面 + 全量内省。
 

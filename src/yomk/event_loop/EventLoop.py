@@ -35,7 +35,7 @@ class EventLoop:
         self._default_msg_name = ""
 
     def set_default_service_func(self, func, msg_name=""):
-        # 双参msg_name 同存，infoLine 内省依赖
+        # 双参 msg_name 同存，entry_info 内省依赖
         self._default_service_func = func
         self._default_msg_name = msg_name
 
@@ -63,9 +63,11 @@ class EventLoop:
         try:
             event._on_done(result)
         except Exception as e:
-            diag_error(f"EventLoop: {event._loop_name} onDone threw, what: {e}")
+            diag_error(
+                f"EventLoop: {event._loop_name} onDone threw, what: {e}")
         except BaseException:
-            diag_error(f"EventLoop: {event._loop_name} onDone threw an unknown exception")
+            diag_error(
+                f"EventLoop: {event._loop_name} onDone threw an unknown exception")
 
     def run(self):
         while self._running:

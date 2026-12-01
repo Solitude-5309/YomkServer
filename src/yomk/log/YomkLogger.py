@@ -107,7 +107,7 @@ class YomkLogger(YomkService):
         self.install_func("/enable_console_log_by_level",
                           self.enable_console_log_by_level, LogOpts.TYPE_NAME,
                           LOG_ENABLE_CONSOLE_LOG_BY_LEVEL_DESC)
-        # 调试内省接口，端点挂在本服务 funcMap；/loggers、/logger 均传类型参数
+        # 调试内省接口，端点挂在本服务 functions 表；/loggers、/entry_info 均传类型参数
         self.install_func("/loggers", self.loggers, String.TYPE_NAME,
                           LOG_LOGGERS_DESC)
         self.install_func("/entry_info", self.entry_info, LoggerLocator.TYPE_NAME,
@@ -229,7 +229,8 @@ class YomkLogger(YomkService):
             file_logger.set_dir(r.msg.dir)
             if not file_logger.init():
                 # 框架/IO 失败：ERROR 诊断 + Failed 同串 Response
-                diag_error("init file logger '" + r.msg.logger_name + "' failed")
+                diag_error("init file logger '" +
+                           r.msg.logger_name + "' failed")
                 return Response(ResStatus.Failed,
                                 "init file logger '" + r.msg.logger_name + "' failed")
             self._file_loggers[r.msg.logger_name] = file_logger
@@ -302,7 +303,7 @@ class YomkLogger(YomkService):
         if not r:
             return Response(ResStatus.Failed, r.error)
 
-        # 空名拒绝（同 createFileLogger 惯例）
+        # 空名拒绝（同 create_file_logger 惯例）
         if not r.msg.value:
             return Response(ResStatus.Invalid, "logger name is empty")
 
@@ -512,7 +513,7 @@ class YomkLogger(YomkService):
         else:
             return Response(ResStatus.Failed,
                             "unknown logger type '" + r.msg.value + "'")
-        # 单表显式 sorted :map 中序字典序（python dict 为插入序，类头注释先例）
+        # 单表显式 sorted，字典序（python dict 为插入序，类头注释先例）
         return Response(ResStatus.Succeeded, "ok", StringArray(names))
 
     def current_console_state(self):
@@ -520,8 +521,10 @@ class YomkLogger(YomkService):
         # 原子读（组合本无原子快照保证），proxy 状态读侧与写侧互斥（叶子锁，
         # 独立作用域），不持任何表锁
         state = LoggerStatus(
-            bool(self._show_console_trace_log), bool(self._show_console_debug_log),
-            bool(self._show_console_info_log), bool(self._show_console_warning_log),
+            bool(self._show_console_trace_log), bool(
+                self._show_console_debug_log),
+            bool(self._show_console_info_log), bool(
+                self._show_console_warning_log),
             bool(self._show_console_error_log), bool(self._show_console_fatal_log))
         with self._console_log_proxy_mutex:
             state.proxy_on = self._console_log_proxy
@@ -529,7 +532,7 @@ class YomkLogger(YomkService):
 
     def named_console_state(self, console_logger, proxy_on):
         # 取单条 console 条目状态：六级别为逐器门控层真值（is_level_on），
-        # proxyOn 由调用点在表锁外取好传入（条目不做两层 AND 代算）
+        # proxy_on 由调用点在表锁外取好传入（条目不做两层 AND 代算）
         return LoggerStatus(
             console_logger.is_level_on(LogOpts.eTrace),
             console_logger.is_level_on(LogOpts.eDebug),
@@ -542,7 +545,7 @@ class YomkLogger(YomkService):
     def current_file_state(self):
         # 取文件全局主闸态（/file_global_state 返回体）：六个级别开关为独立
         # 原子读（组合本无原子快照保证），与控制台主闸相互独立，不持任何表锁；
-        # proxy 状态读侧与写侧互斥（叶子锁独立作用域，与控制台 proxyOn 各自独立）
+        # proxy 状态读侧与写侧互斥（叶子锁独立作用域，与控制台 proxy_on 各自独立）
         state = LoggerStatus(
             bool(self._show_file_trace_log), bool(self._show_file_debug_log),
             bool(self._show_file_info_log), bool(self._show_file_warning_log),
@@ -553,7 +556,7 @@ class YomkLogger(YomkService):
 
     def named_file_state(self, file_logger, proxy_on):
         # 取单条 file 条目状态：六级别为逐器门控层真值（is_level_on），
-        # proxyOn 由调用点传入（文件代理态，条目不做两层 AND 代算）
+        # proxy_on 由调用点传入（文件代理态，条目不做两层 AND 代算）
         return LoggerStatus(
             file_logger.is_level_on(LogOpts.eTrace),
             file_logger.is_level_on(LogOpts.eDebug),
@@ -584,7 +587,7 @@ class YomkLogger(YomkService):
             return Response(
                 ResStatus.Succeeded, "ok",
                 LoggerEntryInfo(r.msg.logger_name, "console", "",
-                           self.named_console_state(console_logger, proxy_on)))
+                                self.named_console_state(console_logger, proxy_on)))
         if r.msg.type == "file":
             # 锁内查找拷引用出锁外使用（与 console 分支同款模式）
             file_logger = None
@@ -601,7 +604,7 @@ class YomkLogger(YomkService):
             return Response(
                 ResStatus.Succeeded, "ok",
                 LoggerEntryInfo(r.msg.logger_name, "file", file_logger.get_dir(),
-                           self.named_file_state(file_logger, proxy_on)))
+                                self.named_file_state(file_logger, proxy_on)))
         return Response(ResStatus.Failed,
                         "unknown logger type '" + r.msg.type + "'")
 
@@ -610,12 +613,12 @@ class YomkLogger(YomkService):
         # （named_console_state 逐条求值），file 条目报文件逐器门控层真值
         # （named_file_state 逐条求值）；
         # 全局主闸态迁出条目、由 /console_global_state 与 /file_global_state 承载
-        # console/file 两个 proxyOn 各自独立取（两把 proxy 叶子锁独立作用域），随后传入逐条求值
+        # console/file 两个 proxy_on 各自独立取（两把 proxy 叶子锁独立作用域），随后传入逐条求值
         with self._console_log_proxy_mutex:
             proxy_on = self._console_log_proxy
         with self._file_log_proxy_mutex:
             file_proxy_on = self._file_log_proxy
-        # 同 loggers：按锁序嵌套双读锁取跨段快照，逐条构造 LoggerEntryInfo
+        # 按锁序（console→file）嵌套双读锁取跨两表原子快照，逐条构造 LoggerEntryInfo
         # （与 entry_info 命中分支同构；console 段在前、file 段在后，各段字典序）
         with self._console_loggers_mutex.gen_rlock():
             with self._file_loggers_mutex.gen_rlock():

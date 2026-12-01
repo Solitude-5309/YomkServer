@@ -2,7 +2,7 @@
 """
 ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景的 6 个场景小示例（面向初学者）
 
-日志系统提供开箱即用的双路输出：控制台日志（四级级别 + tag 分层 + 代理拦截）
+日志系统提供开箱即用的双路输出：控制台日志（六级级别 + tag 分层 + 代理拦截）
 与文件日志（内存缓冲 + 显式刷盘），并附带日志器内省。随 server().init() 拉起内置服务自动启动。
 机械臂产线中运行足迹走控制台（班前点检、班中预警、班后清档），关键事件另存
 黑匣子与班次存档（文件日志），运维班前班后用内看点检日志系统本身。
@@ -10,21 +10,23 @@ ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景�
 控制台输出格式四段：[时间] [级别] [tag] [行号] 内容——tag 即控制台日志器名，
 首次使用自动创建；门面自动把 [行号] 拼进内容开头，方便定位调用处。
 级别开关两级主闸并联：无参作用于全局主闸（框架全局）、具名逐器门控单个日志器，
-输出取两层 AND；控制台与文件两套主闸相互独立（/YomkLogger/on·disable_file_log_by_level 操作文件侧），
+输出取两层 AND；控制台与文件两套主闸相互独立（/YomkLogger/enable·disable_file_log_by_level 操作文件侧），
 两套代理亦相互独立（set_console_log_proxy / set_file_log_proxy 各管一侧）。
 
 本示例用"机械臂产线一次班次"贯穿 6 个场景：每个场景是一个 show_arm_xxx
 小函数，形成独立小闭环（背景铺垫 -> 操作 -> 日志自证），允许组合多个接口；
-全部日志用户门面 API（控制台 8 / 开关 16 / 代理 2 / 文件 10 / 内省 4）无一遗漏；
-开关含控制台与文件两族各 8（本示例演示控制台族，文件族 on·disable_file_log_by_level 同构）。
+全部日志用户门面 API（log() 发射门面 + log_mgr() 的 console/file/location
+管理分面与全量内省 all）无一遗漏；
+开关含控制台与文件两族（enable·disable_console/file_log_by_level，本示例
+演示控制台族，文件族同构）。
 叙事日志统一走 arm.demo（YomkLogger 自身即演示对象）。
 
 小示例清单（场景 / 函数 / 展示的接口 / 设计思路）：
 
-场景 1 show_arm_log_levels   [log().info/warn/error/debug（六级）+ tag 形态]
+场景 1 show_arm_log_levels   [log().info/warn/error/debug（六级发射，演示常用四级）+ tag 形态]
        班前点检报文分级：四级日志按 DEBUG 详单 -> INFO 通报 -> WARN 预警 ->
        ERROR 告警递进；默认 tag 与自定义 tag 双填兼容，[行号] 随行定位。
-场景 2 show_arm_silent_mode  [/YomkLogger/on·disable_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + logger]
+场景 2 show_arm_silent_mode  [/YomkLogger/enable·disable_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + entry_info]
        产线静默模式：全局静默四级别逐级全关（空窗由 WARN/ERROR 锚点桥接，调用
        仍返回 Succeeded）；逐级恢复后单查 main 状态段复查四级别全 on；随后
        逐器静默——具名关断 arm.joint 仅其报文消失（arm.demo 对照不受影响），
@@ -33,7 +35,7 @@ ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景�
        安全黑匣子：代理把 WARN/ERROR 转写文件后消费、DEBUG 噪声消化、INFO
        放行——结果行 msg 区分消费与放行；传 None 卸载恢复默认。随后安装
        文件代理拦 DEBUG 不落盘、None 卸载恢复写入——两套代理相互独立。
-场景 4 show_arm_shift_log    [log().to_file().info/warn/error/debug（六级 sink 形态）+ /YomkLogger/on·disable_file_log_by_level + file_global_state]
+场景 4 show_arm_shift_log    [log().to_file().info/warn/error/debug（六级 sink 发射，演示常用四级）+ /YomkLogger/enable·disable_file_log_by_level + file_global_state]
        班次存档：双 tag 四级写入内存缓冲，显式 WRITE 刷盘；控制台 DEBUG 全关
        期间文件 DEBUG 照常落盘，文件具名关断期间 INFO 静默吞条（主闸仍 on，
        缺席归因逐器门控层）——文件开关与控制台开关两套相互独立。
@@ -69,6 +71,8 @@ from yomk.log import log, log_mgr
 # ---------------------------------------------------------------------------
 
 # 场景横幅：编号 + 标题 + 涉及接口，随后一行场景背景；横幅前留一个空行分隔场景
+
+
 def log_scene(n, title, apis, explain):
     log().tag("arm.demo").info("")
     log().tag("arm.demo").info(f"========== 场景 {n}：{title}（{apis}）==========")
@@ -77,6 +81,8 @@ def log_scene(n, title, apis, explain):
 # API 结果行：打印 Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
 # 日志门面的结果行自带流向证据：代理消费 msg="ok"（短路）、放行 msg="success"。
 # status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
+
+
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg），只打 status 行；
     # 读路径终结给 Response，status+msg 照旧
@@ -90,12 +96,15 @@ def log_resp(api, resp):
     if isinstance(resp, ResStatus):
         log().tag("arm.demo").info(f"[{api}] status={status.value}{note}")
     else:
-        log().tag("arm.demo").info(f'[{api}] status={status.value}{note}, msg="{resp.msg}"')
+        log().tag("arm.demo").info(
+            f'[{api}] status={status.value}{note}, msg="{resp.msg}"')
 
 # 操作日志（Response 版）：先打"开始执行 {操作}"，再真正调用，最后打结果行——
 # 操作是用户视角的业务动作（一个接口调用，或多个接口调用组合成的完整动作），
 # 结果行标注本次接口调用；被演示的日志行（控制台）夹在开始行与结果行之间，
 # 归属一目了然，读者顺着日志读即可理解，无需回看代码
+
+
 def log_action(op, api, call):
     log().tag("arm.demo").info("开始执行 " + op)
     resp = call()
@@ -104,11 +113,15 @@ def log_action(op, api, call):
 
 # 操作开始行（返回值需要定制展开的动作，如 global_state 族 / 文件回读）：
 # 由调用处随后打结果行
+
+
 def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
 # 自省结果展开：单个日志器 LoggerEntryInfo 的字段逐行展示（名称行 + type/状态行），
 # /YomkLogger/entry_info 与 /YomkLogger/all 共用；console 条目状态段单行承载五开关
+
+
 def log_entry_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.logger_name}")
     log().tag("arm.demo").info(f"[{api}]     type: {info.type}")
@@ -118,28 +131,36 @@ def log_entry_info(api, info):
         return
     state = info.logger_status
     log().tag("arm.demo").info(f"[{api}]     state: debug={'on' if state.debug_on else 'off'}"
-        f" info={'on' if state.info_on else 'off'}"
-        f" warn={'on' if state.warn_on else 'off'}"
-        f" error={'on' if state.error_on else 'off'}"
-        f" proxy={'on' if state.proxy_on else 'off'}")
+                               f" info={'on' if state.info_on else 'off'}"
+                               f" warn={'on' if state.warn_on else 'off'}"
+                               f" error={'on' if state.error_on else 'off'}"
+                               f" proxy={'on' if state.proxy_on else 'off'}")
 
 # 全局主闸状态行：/YomkLogger/console_global_state 的 LoggerStatus 五开关单行展示（两层归因用）
+
+
 def log_global_state(api, state):
     log().tag("arm.demo").info(f"[{api}] 主闸: debug={'on' if state.debug_on else 'off'}"
-        f" info={'on' if state.info_on else 'off'}"
-        f" warn={'on' if state.warn_on else 'off'}"
-        f" error={'on' if state.error_on else 'off'}"
-        f" proxy={'on' if state.proxy_on else 'off'}")
+                               f" info={'on' if state.info_on else 'off'}"
+                               f" warn={'on' if state.warn_on else 'off'}"
+                               f" error={'on' if state.error_on else 'off'}"
+                               f" proxy={'on' if state.proxy_on else 'off'}")
 
 # /YomkLogger/loggers 清单行：日志器名列表逐行展示（" - " 无序列表风格）
+
+
 def log_logger_line(api, logger_name):
     log().tag("arm.demo").info(f"[{api}] - {logger_name}")
 
 # 自证结论：期望与实际写在同一行，读者无需查源码即可确认框架行为
+
+
 def log_verify(text):
     log().tag("arm.demo").info("[验证] " + text)
 
 # 回读 .log 文件逐行输出（arm.demo tag）——眼见为实的落盘验证，零 print
+
+
 def log_file_content(path):
     with open(path, encoding="utf-8") as log_file:
         for line in log_file:
@@ -151,6 +172,8 @@ def log_file_content(path):
 # 返回 True 放行继续框架默认打印。回调在调用方线程同步执行，内部只走文件日志
 # （文件路径不经过代理，无递归），不可再打控制台日志。
 # ---------------------------------------------------------------------------
+
+
 def blackbox_proxy(msg: LogOpts) -> bool:
     # WARN/ERROR 关键事件：预拼一行（原文 + tag）转写黑匣子，控制台不再输出
     if msg.level == LogOpts.eWarn or msg.level == LogOpts.eError:
@@ -170,6 +193,8 @@ def blackbox_proxy(msg: LogOpts) -> bool:
 # 文件日志代理（场景 3）：拦截 DEBUG 不落盘，其余穿透走默认落盘；与控制台代理
 # 相互独立。回调在调用方线程同步执行，内部不要再写文件日志（同一链路会重入）。
 # ---------------------------------------------------------------------------
+
+
 def file_debug_proxy(log_msg) -> bool:
     # 仅拦 DEBUG：DEBUG 被拦不落盘，INFO/WARN/ERROR 穿透正常写缓冲
     return log_msg.level != LogOpts.eDebug
@@ -180,11 +205,13 @@ def file_debug_proxy(log_msg) -> bool:
 # ---------------------------------------------------------------------------
 
 # 场景 1：班前点检报文分级（四级 + tag 分层）
+
+
 def show_arm_log_levels():
     log_scene(
         1,
         "班前点检报文分级",
-        "log().info/warn/error/debug（六级）+ tag 形态",
+        "log().info/warn/error/debug（六级发射，演示常用四级）+ tag 形态",
         "班前点检报文按紧迫度分级：DEBUG 轨迹详单、INFO 流程通报、WARN 隐患预警、"
         "ERROR 故障告警——输出格式 [时间] [级别] [tag] [行号] 内容，[行号] 由门面自动拼接定位调用处。")
 
@@ -213,11 +240,13 @@ def show_arm_log_levels():
 # 场景 2：产线静默模式（四级别逐级全关 -> 逐级恢复）
 # 注：级别关闭期间 INFO 叙事同样被抑制——空窗由 WARN/ERROR 锚点桥接，这本身
 # 就是"开关只抑制输出、调用始终成功"的现场演示
+
+
 def show_arm_silent_mode():
     log_scene(
         2,
         "产线静默模式",
-        "/YomkLogger/on·disable_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + logger",
+        "/YomkLogger/enable·disable_console_log_by_level（无参=主闸/具名=逐器） + console_global_state + entry_info",
         "夜间无人值守降噪：四级别逐级全关（调用仍返回 Succeeded，仅输出被抑制），"
         "空窗段无任何控制台输出；恢复后单查状态段复查四级别全 on。")
 
@@ -245,7 +274,8 @@ def show_arm_silent_mode():
     # 恢复：ERROR/INFO 先裸调恢复（INFO 回归后叙事锚点可见），随后逐级恢复
     log_mgr().console().level(LogOpts.eError).enable()
     log_mgr().console().level(LogOpts.eInfo).enable()
-    log().tag("arm.demo").info("静默解除：空窗期间已按序执行 OFF_INFO/WARN/ERROR 与 4 条演示调用，全部返回 Succeeded——恢复 WARN/DEBUG 后复查")
+    log().tag("arm.demo").info(
+        "静默解除：空窗期间已按序执行 OFF_INFO/WARN/ERROR 与 4 条演示调用，全部返回 Succeeded——恢复 WARN/DEBUG 后复查")
     log_action("恢复 WARN 隐患预警", "console().level(Warn).enable()",
                lambda: log_mgr().console().level(LogOpts.eWarn).enable())
     log_action("恢复 DEBUG 详单", "console().level(Debug).enable()",
@@ -276,13 +306,16 @@ def show_arm_silent_mode():
     log_resp("/YomkLogger/entry_info arm.joint(console)", resp)
     if resp.data is not None:
         log_entry_info("/YomkLogger/entry_info arm.joint", resp.data)
-    log_verify("主闸 info=on 而条目 info=off——两层状态各自真实呈现：输出被关是逐器层所致，具名 enable_console_log_by_level 即恢复")
+    log_verify(
+        "主闸 info=on 而条目 info=off——两层状态各自真实呈现：输出被关是逐器层所致，具名 enable_console_log_by_level 即恢复")
     log_action("逐器恢复：仅重开 arm.joint 的 INFO（具名恢复）", "console(arm.joint).level(Info).enable()",
                lambda: log_mgr().console("arm.joint").level(LogOpts.eInfo).enable())
     log_action("关节模块恢复上报（INFO，输出回归）", "log().tag(arm.joint).info()",
                lambda: log().tag("arm.joint").info("arm.joint INFO 已恢复，报文重新可见"))
 
 # 场景 3：安全黑匣子（控制台日志代理：消费与放行）
+
+
 def show_arm_blackbox(log_dir):
     log_scene(
         3,
@@ -350,6 +383,8 @@ def show_arm_blackbox(log_dir):
                "DEBUG 恢复写入——文件代理与控制台代理相互独立")
 
 # 场景 4：班次存档（文件日志：缓冲、刷盘、与控制台独立）
+
+
 def show_arm_shift_log(log_dir):
     log_scene(
         4,
@@ -362,7 +397,7 @@ def show_arm_shift_log(log_dir):
     log_action("创建班次存档文件器 shiftlog", "file(shiftlog).create()",
                lambda: log_mgr().dir(log_dir).file("shiftlog").create())
 
-    # 默认 tag 写入（内容前缀仅 [行号]）
+    # 默认 tag 写入（默认 tag "main"，内容前缀 [main] [行号]）
     log_action("存档流程通报（INFO）", "log().to_file(shiftlog).info()",
                lambda: log().to_file("shiftlog").info("班次开始，工单 W-1024 就绪"))
     log_action("存档隐患预警（WARN）", "log().to_file(shiftlog).warn()",
@@ -413,6 +448,8 @@ def show_arm_shift_log(log_dir):
                "与控制台开关相互独立（写缓冲在先、显式 WRITE 落盘在后）")
 
 # 场景 5：日志系统运维面板（内省三件套 + 全局主闸态单查）
+
+
 def show_arm_logger_dashboard():
     log_scene(
         5,
@@ -448,7 +485,8 @@ def show_arm_logger_dashboard():
     log_action_start("单查未注册日志器 ghost")
     resp = log_mgr().console("ghost").info()
     log_resp("/YomkLogger/entry_info ghost(console)", resp)
-    log_verify("未注册名字 -> Failed(console logger 'ghost' not found)：not-found 携带具体名，是框架统一惯例")
+    log_verify(
+        "未注册名字 -> Failed(console logger 'ghost' not found)：not-found 携带具体名，是框架统一惯例")
 
     log_action_start("全量导出日志器状态")
     resp = log_mgr().all()
@@ -474,6 +512,8 @@ def show_arm_logger_dashboard():
                "输出与落盘归因唯一（条目 off 是逐器层所致、条目 on 而无输出查对应侧主闸）")
 
 # 场景 6：收班清档（DELETE 两表清理、磁盘保留、惰性重建）
+
+
 def show_arm_log_cleanup(log_dir):
     log_scene(
         6,
@@ -486,11 +526,13 @@ def show_arm_log_cleanup(log_dir):
                lambda: log_mgr().file("blackbox").remove())
     log_action("清档班次存档 shiftlog", "file(shiftlog).remove()",
                lambda: log_mgr().file("shiftlog").remove())
-    log_verify("msg=removed console:0 file:1：blackbox 只在 file 表，remove_file_logger 端点报告两表各自清理数")
+    log_verify(
+        "msg=removed console:0 file:1：blackbox 只在 file 表，remove_file_logger 端点报告两表各自清理数")
 
     log_action("清档未注册日志器 ghost", "file(ghost).remove()",
                lambda: log_mgr().file("ghost").remove())
-    log_verify("两表均未命中 -> Failed(logger 'ghost' not found)：not-found 携带具体名，是框架统一惯例")
+    log_verify(
+        "两表均未命中 -> Failed(logger 'ghost' not found)：not-found 携带具体名，是框架统一惯例")
 
     log_action("清档默认日志器 main", "file(main).remove()",
                lambda: log_mgr().file("main").remove())
@@ -511,13 +553,14 @@ def show_arm_log_cleanup(log_dir):
             log_logger_line("/YomkLogger/loggers", logger_name)
     log_verify("main 回归清单：日志器按名惰性创建，无需手动注册；班次结束，arm.demo 叙事仍在")
 
+
 def main():
     # 初始化框架（内置日志服务 /YomkLogger 随之自动启动，main 预创建）
     server().init()
 
     log().tag("arm.demo").info("机械臂产线 x YomkLogger 示例：一次班次贯穿 6 个场景，覆盖全部日志 API")
     log().tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / main=默认日志器 / "
-        "arm.joint=关节模块（演示自定义 tag）/ blackbox、shiftlog=文件器")
+                               "arm.joint=关节模块（演示自定义 tag）/ blackbox、shiftlog=文件器")
 
     # 日志目录：当前工作目录下的 logs/（场景 3/4 创建文件日志器使用，目录由
     # 框架自动创建）。不解析启动脚本路径——直接用 cwd 即可在启动控制台所在目录落盘
@@ -533,6 +576,7 @@ def main():
     log().tag("arm.demo").info("========== 示例结束：按回车退出 ==========")
     if sys.stdin.isatty():
         input()
+
 
 if __name__ == "__main__":
     main()

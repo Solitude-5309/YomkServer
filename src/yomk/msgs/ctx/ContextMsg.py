@@ -1,4 +1,4 @@
-"""ContextOpts domain payloads.
+"""Context domain payloads.
 
 ctx 域消息：组名 group 恒为构造参数最后一位，缺省 "main"。
 """
@@ -30,7 +30,8 @@ class ContextEntryInfo(YomkMsg):
     def __init__(self, key="", type_name="", enable_checker=False,
                  monitor_count=0, async_monitor_count=0, group="main"):
         self.key = key
-        self.type_name = type_name        # 值为 None 时为空串
+        # 默认空串；生成路径 _type_name_of(None) 归一 "null"
+        self.type_name = type_name
         self.enable_checker = enable_checker
         self.monitor_count = monitor_count
         self.async_monitor_count = async_monitor_count
@@ -92,7 +93,8 @@ class ContextGroupInfo(YomkMsg):
     def __init__(self, group_name="", keys=None, checker_enabled=False,
                  monitor_enabled=False):
         self.group_name = group_name
-        self.keys = keys if keys is not None else []  # 元素 ContextEntryInfo；键表 map 迭代序（字典序）
+        # 元素 ContextEntryInfo；键表显式 sorted（字典序）
+        self.keys = keys if keys is not None else []
         self.checker_enabled = checker_enabled  # 组级 checker 总闸态
         self.monitor_enabled = monitor_enabled  # 组级 monitor 总闸态
 

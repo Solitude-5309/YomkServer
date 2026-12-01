@@ -33,12 +33,13 @@ class YomkEventLoop(YomkService):
         self.install_func("/start", self.start, EventLoopOpts.TYPE_NAME,
                           LOOP_START_DESC)
         self.install_func("/stop", self.stop, String.TYPE_NAME, LOOP_STOP_DESC)
-        self.install_func("/post", self.post, EventOpts.TYPE_NAME, LOOP_POST_DESC)
+        self.install_func("/post", self.post,
+                          EventOpts.TYPE_NAME, LOOP_POST_DESC)
         self.install_func("/post_wait", self.post_wait, EventOpts.TYPE_NAME,
                           LOOP_POST_WAIT_DESC)
         self.install_func("/destroy", self.destroy, String.TYPE_NAME,
                           LOOP_DESTROY_DESC)
-        # 调试内省接口，端点挂在本服务 funcMap
+        # 调试内省接口，端点挂在本服务 functions 表
         self.install_func("/loops", self.loops, "", LOOP_LOOPS_DESC)
         self.install_func("/entry_info", self.entry_info, EventLoopLocator.TYPE_NAME,
                           LOOP_ENTRY_INFO_DESC)
@@ -47,7 +48,7 @@ class YomkEventLoop(YomkService):
 
     def _not_found(self, loop_name):
         # not-found 契约：WARN 携具体名 + 同串 Response（stop/destroy/post/
-        # post_wait/entryInfo 五处共用）
+        # post_wait/entry_info 五处共用）
         diag_warn("event loop '" + loop_name + "' does not exist")
         return Response(ResStatus.Failed,
                         "event loop '" + loop_name + "' does not exist")
@@ -56,7 +57,7 @@ class YomkEventLoop(YomkService):
         r = unpack(msg, EventLoopOpts)
         if not r:
             return Response(ResStatus.Failed, r.error)
-        # 空名是合法 map 键
+        # 空名是合法 dict 键
         with self._event_loop_mutex.gen_wlock():
             if r.msg.loop_name in self._event_loop:
                 # 已存在仅重启，不重设默认函数
@@ -132,7 +133,7 @@ class YomkEventLoop(YomkService):
 
     def loops(self, msg):
         # 内省：列出全部事件循环名（sorted 字典序，
-        # 同 FunctionPool names / ContextOpts keys 内省先例）
+        # 同 FunctionPool names / Context keys 内省先例）
         with self._event_loop_mutex.gen_rlock():
             loop_names = sorted(self._event_loop.keys())
         return Response(ResStatus.Succeeded, "ok", StringArray(loop_names))

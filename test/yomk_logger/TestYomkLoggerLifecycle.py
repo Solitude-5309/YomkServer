@@ -49,6 +49,7 @@ from yomk.log import log, log_mgr
 g_failed = 0
 TIME_RE = re.compile(r"\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\]")
 
+
 def check(cond, msg):
     global g_failed
     line = sys._getframe(1).f_lineno
@@ -58,25 +59,31 @@ def check(cond, msg):
         print(f"[FAIL] [line {line}] {msg}")
         g_failed += 1
 
+
 def capture(func):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         return func(), buf.getvalue()
+
 
 def raw_logger(url, msg):
     # 写路径链式终结收敛为 ResStatus（无 msg）；契约消息断言经 server 域
     # url/msg/request 裸链直取 Response（端点行为与链式终结一致）
     return server_api().url(url).msg(msg).request()
 
+
 def check_time_format(line):
     return TIME_RE.match(line) is not None
+
 
 def count_lines(content):
     return content.count("\n")
 
+
 def read_file(path):
     with open(path) as f:
         return f.read()
+
 
 def first_console_state(data):
     # 从 ALL 清单取首条 console 条目的控制台状态段（无 console 条目返回 None）
@@ -85,9 +92,11 @@ def first_console_state(data):
             return lg.logger_status
     return None
 
+
 def test_tmp_root():
     # 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退系统临时目录
     return os.environ.get("YOMK_TEST_TMP_ROOT") or tempfile.gettempdir()
+
 
 def main():
     server_api().async_thread(1).init()
@@ -100,7 +109,8 @@ def main():
     check(os.path.isdir(tmp_dir), f"临时目录创建成功: {tmp_dir}")
 
     # ============ Section 1: 控制台日志基础态（四级别 + 开关） ============
-    r, out = capture(lambda: raw_logger("/YomkLogger/console_log", LogOpts(LogOpts.eInfo, "[1] lg1_s1_info_marker  42", "main", "main")))
+    r, out = capture(lambda: raw_logger("/YomkLogger/console_log",
+                     LogOpts(LogOpts.eInfo, "[1] lg1_s1_info_marker  42", "main", "main")))
     check(r.status == ResStatus.Succeeded, "YOMK_INFO 返回 Succeeded")
     check(r.msg == "success", "YOMK_INFO 契约消息 success")
     check("lg1_s1_info_marker  42" in out, "INFO 输出含 marker 与整数变参")
@@ -146,13 +156,15 @@ def main():
         check(r == ResStatus.Succeeded, f"{name} 级别关闭后调用仍 Succeeded")
         check(f"lg1_s1_off_{name.lower()}_marker" not in out,
               f"{name} 级别关闭后无输出")
-        check(on_fn() == ResStatus.Succeeded, f"ON_CONSOLE_LOG_{name} 返回 Succeeded")
+        check(on_fn() == ResStatus.Succeeded,
+              f"ON_CONSOLE_LOG_{name} 返回 Succeeded")
         r, out = capture(lambda: log_fn(f"lg1_s1_on_{name.lower()}_marker"))
         check(r == ResStatus.Succeeded, f"{name} 级别重开后调用 Succeeded")
         check(f"lg1_s1_on_{name.lower()}_marker" in out, f"{name} 级别重开后恢复输出")
 
     # ============ Section 2: 自定义 tag（自动创建 console logger） ============
-    r, out = capture(lambda: log().tag("lg1_tag_logger").info("lg1_s2_tag_marker"))
+    r, out = capture(lambda: log().tag(
+        "lg1_tag_logger").info("lg1_s2_tag_marker"))
     check(r == ResStatus.Succeeded, "YOMK_INFO_TAG 新 tag 返回 Succeeded")
     check("[lg1_tag_logger]" in out and "lg1_s2_tag_marker" in out,
           "新 tag 自动创建 console logger 并以其名输出")
@@ -198,7 +210,8 @@ def main():
           "SET_CONSOLE_LOG_PROXY 返回 Succeeded")
 
     # 拦截态：proxy 返回 False -> Succeeded + 专属消息 + 无控制台输出
-    r, out = capture(lambda: raw_logger("/YomkLogger/console_log", LogOpts(LogOpts.eInfo, "[1] lg1_s3_intercept_marker", "main", "main")))
+    r, out = capture(lambda: raw_logger("/YomkLogger/console_log",
+                     LogOpts(LogOpts.eInfo, "[1] lg1_s3_intercept_marker", "main", "main")))
     check(r.status == ResStatus.Succeeded, "拦截态 console_log 返回 Succeeded")
     check(r.msg == "ok",
           "拦截态契约消息 ok（代理短路）")
@@ -207,7 +220,8 @@ def main():
 
     # 穿透态：proxy 返回 True -> 走默认输出
     proxy_state["intercept"] = False
-    r, out = capture(lambda: raw_logger("/YomkLogger/console_log", LogOpts(LogOpts.eInfo, "[1] lg1_s3_pass_marker", "main", "main")))
+    r, out = capture(lambda: raw_logger("/YomkLogger/console_log",
+                     LogOpts(LogOpts.eInfo, "[1] lg1_s3_pass_marker", "main", "main")))
     check(r.status == ResStatus.Succeeded and r.msg == "success",
           "穿透态 console_log 返回 Succeeded + success")
     check("lg1_s3_pass_marker" in out, "穿透态恢复默认控制台输出")
@@ -218,7 +232,8 @@ def main():
 
     # 卸载前先把代理切回拦截态，确认代理确实在链路上
     proxy_state["intercept"] = True
-    r, out = capture(lambda: raw_logger("/YomkLogger/console_log", LogOpts(LogOpts.eInfo, "[1] lg6_s3_pre_unload_marker", "main", "main")))
+    r, out = capture(lambda: raw_logger("/YomkLogger/console_log",
+                     LogOpts(LogOpts.eInfo, "[1] lg6_s3_pre_unload_marker", "main", "main")))
     check(r.status == ResStatus.Succeeded and r.msg == "ok",
           "卸载前拦截态契约消息（代理确实在链路上）")
     check("lg6_s3_pre_unload_marker" not in out, "卸载前拦截态无默认控制台输出")
@@ -231,7 +246,8 @@ def main():
 
     # 卸载后：恢复框架默认输出，且代理不再被调用
     hits_before = len(proxy_hits)
-    r, out = capture(lambda: raw_logger("/YomkLogger/console_log", LogOpts(LogOpts.eInfo, "[1] lg6_s3_post_unload_marker", "main", "main")))
+    r, out = capture(lambda: raw_logger("/YomkLogger/console_log",
+                     LogOpts(LogOpts.eInfo, "[1] lg6_s3_post_unload_marker", "main", "main")))
     check(r.status == ResStatus.Succeeded and r.msg == "success",
           "卸载后 console_log 返回 Succeeded + success（走默认路径而非代理短路）")
     check("lg6_s3_post_unload_marker" in out, "卸载后恢复框架默认控制台输出")
@@ -400,7 +416,8 @@ def main():
           "ON INFO 复原后全局主闸状态 info_on")
 
     # ============ Section 6: 边界值（数值特殊值 / 超大内容 / 非法级别） ============
-    r, out = capture(lambda: log().tag("lg1_s6_num").info("i=", 2147483647, " j=", -2147483648, " z=", 0, " n=", -1))
+    r, out = capture(lambda: log().tag("lg1_s6_num").info(
+        "i=", 2147483647, " j=", -2147483648, " z=", 0, " n=", -1))
     check(r == ResStatus.Succeeded, "INT_MAX/INT_MIN/0/-1 变参日志返回 Succeeded")
     check("i= 2147483647" in out and "j= -2147483648" in out and
           "z= 0" in out and "n= -1" in out,
@@ -408,7 +425,8 @@ def main():
 
     nan_v = float("nan")
     inf_v = float("inf")
-    r, out = capture(lambda: log().tag("lg1_s6_flt").info("a=", nan_v, " b=", inf_v, " c=", -inf_v, " d=", -0.0))
+    r, out = capture(lambda: log().tag("lg1_s6_flt").info(
+        "a=", nan_v, " b=", inf_v, " c=", -inf_v, " d=", -0.0))
     check(r == ResStatus.Succeeded, "NaN/Inf/-Inf/-0.0 变参日志返回 Succeeded")
     # %g 格式化（对齐 C++）：-0.0 → "-0"，断言以子串命中
     check("a= nan" in out and "b= inf" in out and "c= -inf" in out and "d= -0" in out,
@@ -464,9 +482,11 @@ def main():
           "非法级别 off/on 无副作用（ALL console 条目状态段仍全 on + proxy_on）")
 
     # ============ Section 7: 异常路径（空包 / 错类型包 / 未知端点） ============
-    r, out = capture(lambda: server_api().url("/YomkLogger/console_log").request())
+    r, out = capture(lambda: server_api().url(
+        "/YomkLogger/console_log").request())
     check(r.status == ResStatus.Failed, "console_log 空包返回 Failed")
-    check(r.msg == "msg is not yomk.msgs.log.LogOpts, got 'null'", "console_log 空包契约消息")
+    check(r.msg == "msg is not yomk.msgs.log.LogOpts, got 'null'",
+          "console_log 空包契约消息")
     r = server_api().url("/YomkLogger/console_log").msg(String("wrong")).request()
     check(r.status == ResStatus.Failed, "console_log 错类型消息包返回 Failed")
     check(r.msg == "msg is not yomk.msgs.log.LogOpts, got 'yomk.msgs.String'",
@@ -478,18 +498,20 @@ def main():
     check(server_api().url("/YomkLogger/create_file_logger").request().status == ResStatus.Failed,
           "create_file_logger 空包返回 Failed")
     check(server_api().url("/YomkLogger/entry_info").request().status == ResStatus.Failed,
-          "logger 空包返回 Failed")
+          "entry_info 空包返回 Failed")
     # console_log 空 logger 名 -> 回退 main 分支（raw 注入才可触达）
     r, out = capture(lambda: raw_logger(
         "/YomkLogger/console_log", LogOpts(LogOpts.eInfo, "lg1_s7_empty_logger_marker", "")))
-    check(r.status == ResStatus.Succeeded, "console_log 空 logger 名返回 Succeeded（回退分支）")
+    check(r.status == ResStatus.Succeeded,
+          "console_log 空 logger 名返回 Succeeded（回退分支）")
     check("console logger name is empty, use main" in out,
           "空 logger 名错误提示（回退 main）")
     check("[main] lg1_s7_empty_logger_marker" in out,
           "空 logger 名回退 main 输出")
     # 值语义（对齐 main clone 修复）：空名兜底在副本上进行，调用方 LogOpts 不被改写
     caller_log = LogOpts(LogOpts.eInfo, "lg1_s7_immutable_marker", "")
-    r, out2 = capture(lambda: raw_logger("/YomkLogger/console_log", caller_log))
+    r, out2 = capture(lambda: raw_logger(
+        "/YomkLogger/console_log", caller_log))
     check(r.status == ResStatus.Succeeded, "console_log 值语义路径返回 Succeeded")
     check(caller_log.logger_name == "",
           "空名兜底后调用方 LogOpts 对象 logger 保持原样（clone 隔离，不被改写）")
@@ -505,18 +527,21 @@ def main():
           "LOGGER 空名返回 Failed + not-found 契约消息")
     # 未知端点 -> invoke 路由层 Failed
     unknown = server_api().url("/YomkLogger/no_such_func").request()
-    check(unknown.status == ResStatus.Failed, "未知端点返回 Failed（invoke not found）")
+    check(unknown.status == ResStatus.Failed,
+          "未知端点返回 Failed（invoke not found）")
     check(unknown.msg == "function not found: /no_such_func",
           "未知端点契约消息（路由剥离服务前缀）")
 
     # ============ Section 8: logger 删除接口（/remove_file_logger 全语义） ============
-    # 8.1 空名 -> Invalid（与 createFileLogger 的空名惯例同口径）
-    r, out = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String("")))
+    # 8.1 空名 -> Invalid（与 create_file_logger 的空名惯例同口径）
+    r, out = capture(lambda: raw_logger(
+        "/YomkLogger/remove_file_logger", String("")))
     check(r.status == ResStatus.Invalid and r.msg == "logger name is empty",
           "S8: 删除空名返回 Invalid + 契约消息")
 
     # 8.2 两表均未命中 -> Failed + not-found 契约消息
-    r, out = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String("lg1_s8_never_created")))
+    r, out = capture(lambda: raw_logger(
+        "/YomkLogger/remove_file_logger", String("lg1_s8_never_created")))
     check(r.status == ResStatus.Failed
           and r.msg == "logger 'lg1_s8_never_created' not found",
           "S8: 删除未注册 logger 返回 Failed + not-found 契约消息（携带具体名）")
@@ -527,7 +552,8 @@ def main():
     check(r == ResStatus.Succeeded, "S8: console-only 预热创建 Succeeded")
     check(log_mgr().console(name).info().status ==
           ResStatus.Succeeded, "S8: 创建后单查命中 Succeeded")
-    r, _ = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String(name)))
+    r, _ = capture(lambda: raw_logger(
+        "/YomkLogger/remove_file_logger", String(name)))
     check(r.status == ResStatus.Succeeded and r.msg == "removed console:1 file:0",
           f"S8: console-only 删除 Succeeded + msg 计数: {r.msg}")
     check(log_mgr().console(name).info().status ==
@@ -553,7 +579,8 @@ def main():
     # 前置对照：未 flush 前 init 建的空文件仍为空
     content_before = read_file(os.path.join(dir84, name + ".log"))
     check(content_before == "", "S8: 删除前未 flush，文件仍为空")
-    r, _ = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String(name)))
+    r, _ = capture(lambda: raw_logger(
+        "/YomkLogger/remove_file_logger", String(name)))
     check(r.status == ResStatus.Succeeded and r.msg == "removed console:0 file:1",
           f"S8: file-only 删除 Succeeded + msg 计数: {r.msg}")
     content = read_file(os.path.join(dir84, name + ".log"))
@@ -571,13 +598,15 @@ def main():
     check(r == ResStatus.Succeeded, "S8: 双表用例 console 侧创建 Succeeded")
     check(log_mgr().dir(dir85).file(name).create() ==
           ResStatus.Succeeded, "S8: 双表用例 file 侧创建 Succeeded")
-    r, _ = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String(name)))
+    r, _ = capture(lambda: raw_logger(
+        "/YomkLogger/remove_file_logger", String(name)))
     check(r.status == ResStatus.Succeeded and r.msg == "removed console:1 file:1",
           f"S8: 同名双表一次删除 Succeeded + msg 计数: {r.msg}")
     check(log_mgr().console(name).info().status == ResStatus.Failed and
           log_mgr().file(name).info().status == ResStatus.Failed,
           "S8: 双表删除后按类型单查均 Failed（两表均已清理）")
-    r, out2 = capture(lambda: raw_logger("/YomkLogger/remove_file_logger", String(name)))
+    r, out2 = capture(lambda: raw_logger(
+        "/YomkLogger/remove_file_logger", String(name)))
     check(r.status == ResStatus.Failed
           and r.msg == "logger 'lg1_s8_both_tables' not found",
           "S8: 重复删除返回 Failed（幂等）+ not-found 契约消息（携带具体名）")
@@ -675,13 +704,14 @@ def main():
     check(on_no == ResStatus.Failed,
           "S9c: 具名 ON 未知名返回 Failed")
     check(log_mgr().console("lg1_s9_never_created").info().status == ResStatus.Failed,
-        "S9c: 未知名未被惰性创建（单查 Failed）")
+          "S9c: 未知名未被惰性创建（单查 Failed）")
 
     # 9.4 主闸×逐器组合 + 两层归因：全局 OFF + 逐器 ON → 仍无输出（两层 AND），
     # 全局态与条目逐器态各自真实呈现、归因唯一
     check(log_mgr().console().level(LogOpts.eInfo).disable() == ResStatus.Succeeded,
           "S9d: 无参 OFF（全局主闸）返回 Succeeded")
-    r, out = capture(lambda: log().tag(tag_a).info("lg1_s9d_global_off_a_marker"))
+    r, out = capture(lambda: log().tag(
+        tag_a).info("lg1_s9d_global_off_a_marker"))
     check(r == ResStatus.Succeeded, "S9d: 主闸关断后 tagA 调用仍 Succeeded")
     check("lg1_s9d_global_off_a_marker" not in out,
           "S9d: 主闸 OFF + 逐器 ON → 仍无输出（两层 AND）")
@@ -692,7 +722,8 @@ def main():
           "S9d: 条目报逐器 info_on（与主闸态相反，两层归因唯一）")
     check(log_mgr().console().level(LogOpts.eInfo).enable() == ResStatus.Succeeded,
           "S9d: 无参 ON（全局主闸）恢复 Succeeded")
-    r, out = capture(lambda: log().tag(tag_a).info("lg1_s9d_global_on_a_marker"))
+    r, out = capture(lambda: log().tag(
+        tag_a).info("lg1_s9d_global_on_a_marker"))
     check(r == ResStatus.Succeeded, "S9d: 主闸恢复后 tagA 调用 Succeeded")
     check("lg1_s9d_global_on_a_marker" in out,
           "S9d: 主闸恢复后输出回归（逐器仍 on）")
@@ -869,7 +900,8 @@ def main():
     # 11.2 拦截态：proxy 返回 False -> Succeeded + 专属消息 + marker 缺席
     check(log_mgr().file().proxy(file_proxy).apply() == ResStatus.Succeeded,
           "S11b: SET_FILE_LOG_PROXY 返回 Succeeded")
-    r = raw_logger("/YomkLogger/file_log", LogOpts(LogOpts.eInfo, "lg1_s11b_intercept_marker", fl_name, "lg1s11"))
+    r = raw_logger("/YomkLogger/file_log", LogOpts(LogOpts.eInfo,
+                   "lg1_s11b_intercept_marker", fl_name, "lg1s11"))
     check(r.status == ResStatus.Succeeded and r.msg == "ok",
           "S11b: 拦截态 file_log 返回 Succeeded + 代理短路契约消息 ok")
     check(log_mgr().file(fl_name).flush() == ResStatus.Succeeded,
@@ -880,7 +912,8 @@ def main():
 
     # 11.3 穿透态：proxy 返回 True -> 走默认落盘
     file_proxy_state["intercept"] = False
-    r = raw_logger("/YomkLogger/file_log", LogOpts(LogOpts.eInfo, "lg1_s11c_pass_marker", fl_name, "lg1s11"))
+    r = raw_logger("/YomkLogger/file_log", LogOpts(LogOpts.eInfo,
+                   "lg1_s11c_pass_marker", fl_name, "lg1s11"))
     check(r.status == ResStatus.Succeeded and r.msg == "success",
           "S11c: 穿透态 file_log 返回 Succeeded + success")
     check(log_mgr().file(fl_name).flush() == ResStatus.Succeeded,
@@ -893,7 +926,8 @@ def main():
 
     # 11.4 卸载（镜像控制台卸载流程）：卸载前先切回拦截态，确认代理确实在链路上
     file_proxy_state["intercept"] = True
-    r = raw_logger("/YomkLogger/file_log", LogOpts(LogOpts.eInfo, "lg1_s11d_pre_unload_marker", fl_name, "lg1s11"))
+    r = raw_logger("/YomkLogger/file_log", LogOpts(LogOpts.eInfo,
+                   "lg1_s11d_pre_unload_marker", fl_name, "lg1s11"))
     check(r.status == ResStatus.Succeeded and r.msg == "ok",
           "S11d: 卸载前拦截态契约消息（代理确实在链路上）")
     check(log_mgr().file().proxy(None).apply() == ResStatus.Succeeded,
@@ -901,7 +935,8 @@ def main():
     check(not log_mgr().file().status().data.proxy_on,
           "S11d: 卸载后 GLOBAL(file) 回到 proxy_off")
     hits_before = len(file_proxy_hits)
-    r = raw_logger("/YomkLogger/file_log", LogOpts(LogOpts.eInfo, "lg1_s11d_post_unload_marker", fl_name, "lg1s11"))
+    r = raw_logger("/YomkLogger/file_log", LogOpts(LogOpts.eInfo,
+                   "lg1_s11d_post_unload_marker", fl_name, "lg1s11"))
     check(r.status == ResStatus.Succeeded and r.msg == "success",
           "S11d: 卸载后 file_log 返回 Succeeded + success（走默认路径而非代理短路）")
     check(log_mgr().file(fl_name).flush() == ResStatus.Succeeded,
@@ -927,6 +962,7 @@ def main():
         return 0
     print(f"TestYomkLoggerLifecycle FAILED ({g_failed} checks failed).")
     return 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

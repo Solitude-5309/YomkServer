@@ -74,7 +74,7 @@ LOG_CONSOLE_LOG_DESC = """
 写一条控制台日志：先过控制台代理，再经"全局主闸 × 逐器级别门控"两级 AND 决定是否输出到 stdout。
 
 # Inputs
-LogOpts 包：level 级别；log 正文；tag 标签（空串回退日志器名显示）；logger 日志器名（空串按 "main" 处理并 WARN）。
+LogOpts 包：level 级别；log 正文；tag 标签（空串回退日志器名显示）；logger_name 日志器名（空串按 "main" 处理并 WARN）。
 
 # Outputs
 data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
@@ -90,7 +90,7 @@ LOG_CREATE_FILE_LOGGER_DESC = """
 创建文件日志器并初始化落盘文件：注册后该名即可用于 /file_log 缓冲写入。
 
 # Inputs
-LogFileOpts 包：logger 日志器名；dir 落盘目录（多级不存在时递归创建）。
+LogFileOpts 包：logger_name 日志器名；dir 落盘目录（多级不存在时递归创建）。
 
 # Outputs
 data 无负载，msg "success"。
@@ -106,7 +106,7 @@ LOG_FILE_LOG_DESC = """
 向指定文件日志器缓冲写入一条日志；不落盘，需 /flush_file_logger 触发。
 
 # Inputs
-LogOpts 包：logger 日志器名（不可为空）；level/log/tag 语义同控制台侧，tag 为空串时不加前缀。
+LogOpts 包：logger_name 日志器名（不可为空）；level/log/tag 语义同控制台侧，tag 为空串时不加前缀。
 
 # Outputs
 data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
@@ -115,7 +115,7 @@ data 无负载；被代理拦截时 msg "ok"，否则 msg "success"。
 同步执行：文件代理判定 → 表查找（不惰性创建）→ 主闸 × 逐器门控 → 追加到该日志器内存缓冲。
 
 # Notes
-日志器不存在或 logger 为空 → Failed；未知 level 回退 Info 并 WARN；msg 非 LogOpts → Failed。
+日志器不存在或 logger_name 为空 → Failed；未知 level 回退 Info 并 WARN；msg 非 LogOpts → Failed。
 """
 LOG_FLUSH_FILE_LOGGER_DESC = """
 # Overview
@@ -151,10 +151,10 @@ data 无负载，msg "removed console:<N> file:<M>"（N/M 为各表实际删除�
 """
 LOG_ENABLE_CONSOLE_LOG_BY_LEVEL_DESC = """
 # Overview
-打开 LogOpts 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
+打开 LogOpts 包指定级别的控制台输出门控：logger_name 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
 # Inputs
-LogOpts 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
+LogOpts 包：level 目标级别（必填）；logger_name 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
 
 # Outputs
 data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
@@ -167,10 +167,10 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 """
 LOG_DISABLE_CONSOLE_LOG_BY_LEVEL_DESC = """
 # Overview
-关闭 LogOpts 包指定级别的控制台输出门控：logger 为空改全局主闸，非空改指定控制台日志器的逐器门控。
+关闭 LogOpts 包指定级别的控制台输出门控：logger_name 为空改全局主闸，非空改指定控制台日志器的逐器门控。
 
 # Inputs
-LogOpts 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
+LogOpts 包：level 目标级别（必填）；logger_name 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
 
 # Outputs
 data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
@@ -183,10 +183,10 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 """
 LOG_ENABLE_FILE_LOG_BY_LEVEL_DESC = """
 # Overview
-打开 LogOpts 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
+打开 LogOpts 包指定级别的文件输出门控：logger_name 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
 # Inputs
-LogOpts 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
+LogOpts 包：level 目标级别（必填）；logger_name 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
 
 # Outputs
 data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。
@@ -199,10 +199,10 @@ data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留
 """
 LOG_DISABLE_FILE_LOG_BY_LEVEL_DESC = """
 # Overview
-关闭 LogOpts 包指定级别的文件输出门控：logger 为空改全局主闸，非空改指定文件日志器的逐器门控。
+关闭 LogOpts 包指定级别的文件输出门控：logger_name 为空改全局主闸，非空改指定文件日志器的逐器门控。
 
 # Inputs
-LogOpts 包：level 目标级别（必填）；logger 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
+LogOpts 包：level 目标级别（必填）；logger_name 日志器名（空=全局主闸路径，非空=逐器路径）；log/tag 忽略。
 
 # Outputs
 data 无负载，msg "success"（未知 level 亦返回 Succeeded，仅 WARN 留痕）。

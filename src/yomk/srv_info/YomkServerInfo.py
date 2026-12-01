@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 class YomkServerInfo(YomkService):
-    # 服务表内省服务：四端点 /services /functions /function /all；
+    # 服务表内省服务：四端点 /services /functions /entry_info /all；
     # 经 weakref 判活（server 销毁后四端点均返 Failed）。
     # 诊断契约：WARN = 空参/url 解析失败/服务未命中，ERROR = server 已销毁；
     # 失败路径不再重复打诊断（Response.msg 已携带同信息），msg 类型错配无诊断。

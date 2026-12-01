@@ -14,6 +14,7 @@ from yomk.msgs import String
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.YomkMsg import unpack
 
+
 class MyBoot(YomkBoot):
     def __init__(self, srv_names):
         super().__init__()
@@ -58,7 +59,7 @@ class MyBoot(YomkBoot):
             return -1
         log().tag("MyBoot::after").info("config name: ", resp.data.value)
 
-        # 测试版本号接口：获取并输出工程版本号（typedefine/TypeDefine.py 定义的 APP_VERSION 常量）
+        # 验证版本号接口：获取并输出工程版本号（typedefine/TypeDefine.py 定义的 APP_VERSION 常量）
         resp = server().url(CFG_VERSION).request()
         if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("get version failed: ", resp.msg)

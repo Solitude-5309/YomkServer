@@ -32,7 +32,7 @@ class FunctionOpts(YomkMsg):
 
 
 class FunctionCaller(YomkMsg):
-    """FunctionOpts call payload.
+    """Function call payload.
 
     函数调用载荷：函数名与入参。
     """

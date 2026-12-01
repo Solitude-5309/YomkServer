@@ -2,7 +2,7 @@
 启动编排样例：继承 YomkBoot 组织机械臂多服务工程启动
 
 server().boot(boot).run() 按固定顺序执行三阶段，任一阶段返回非 0 即终止启动：
-1. before()：服务启动前准备资源（ContextOpts、EventLoop、公共函数等）
+1. before()：服务启动前准备资源（上下文键、EventLoop、公共函数等）
 2. start() ：创建并注册服务（各服务 init() 由框架在此阶段调用）
 3. after() ：启动后善后（预热、通知、自启动任务等）
 
@@ -17,6 +17,7 @@ from yomk.log import log
 from services.MotionService import MotionService
 from services.TelemetryService import TelemetryService
 
+
 class ArmBoot(YomkBoot):
     def __init__(self, start_srv_names=None):
         super().__init__()
@@ -28,8 +29,9 @@ class ArmBoot(YomkBoot):
         }
 
     def before(self) -> int:
-        # 服务启动前的资源准备：创建 ContextOpts、EventLoop、注册公共函数、日志代理等
-        log().tag("arm.boot").info("before: prepare resources before services (none needed here)")
+        # 服务启动前的资源准备：创建上下文键、EventLoop、注册公共函数、日志代理等
+        log().tag("arm.boot").info(
+            "before: prepare resources before services (none needed here)")
         return 0
 
     def start(self) -> int:

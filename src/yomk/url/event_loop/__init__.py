@@ -156,5 +156,5 @@ data 为 EventLoopEntryInfoList 包，msg "ok"。
 同步执行：锁内拷贝循环引用，锁外逐循环取快照（每个固定采样队列头 3 条 tag）；幂等。
 
 # Notes
-采样条数固定 3，需自定义请用 /loop 的 tag_count；跨循环快照非原子一致；无循环时返回空表。
+采样条数固定 3，需自定义请用 /entry_info 的 tag_count；跨循环快照非原子一致；无循环时返回空表。
 """
