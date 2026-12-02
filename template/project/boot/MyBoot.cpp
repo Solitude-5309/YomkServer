@@ -66,6 +66,11 @@ int MyBoot::after()
     }
 
     auto name = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+    if (!name)
+    {
+        yomk::log().tag("MyBoot::after").error("unpack config name failed: ", name.error());
+        return -1;
+    }
     yomk::log().tag("MyBoot::after").info("config name: ", name->d);
 
     // 测试版本号接口：获取并输出工程版本号（来自 CMake project() 定义的 VERSION，编译期注入）
@@ -77,6 +82,11 @@ int MyBoot::after()
     }
 
     auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+    if (!version)
+    {
+        yomk::log().tag("MyBoot::after").error("unpack version failed: ", version.error());
+        return -1;
+    }
     yomk::log().tag("MyBoot::after").info("project version: ", version->d);
 
     resp = yomk::server()
@@ -90,6 +100,11 @@ int MyBoot::after()
     }
 
     auto description = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+    if (!description)
+    {
+        yomk::log().tag("MyBoot::after").error("unpack config description failed: ", description.error());
+        return -1;
+    }
     yomk::log().tag("MyBoot::after").info("config description: ", description->d);
 
     // 内省演示：经 /YomkServerInfo 查询 ConfigService 函数清单——

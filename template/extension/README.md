@@ -105,6 +105,11 @@ int main(int argc, char *argv[])
     if (resp.status == yomk::payload::ResStatus::Succeeded)
     {
         auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+        if (!version)
+        {
+            yomk::log().error("unpack version failed: ", version.error());
+            return 1;
+        }
         yomk::log().info("version: ", version->d); // 输出: extension v0.0.1
     }
 
@@ -113,6 +118,11 @@ int main(int argc, char *argv[])
     if (echo.status == yomk::payload::ResStatus::Succeeded)
     {
         auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(echo.data);
+        if (!rsp)
+        {
+            yomk::log().error("unpack echo response failed: ", rsp.error());
+            return 1;
+        }
         yomk::log().info("echo: ", rsp->d.text); // 输出: hello
     }
 

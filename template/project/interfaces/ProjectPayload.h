@@ -18,4 +18,4 @@ struct ConfigKeyValue
     std::string key;
     std::string value;
 };
-} // namespace yomk::payload::prj
+}  // namespace yomk::payload::prj

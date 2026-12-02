@@ -14,10 +14,14 @@
 | `yomk::event_loop()` | YomkEventLoop | 具名单线程 FIFO 事件循环 |
 | `yomk::fn_pool()` | YomkFunctionPool | 动态函数池（注册 / 调用 / 热替换） |
 
+**术语口径（全文唯一权威出处）**：**模块** = 六个功能组件（YomkServer / YomkServerInfo / YomkLogger / YomkContext / YomkEventLoop / YomkFunctionPool，对应 `<yomk/>` 下六个 Api 头）；**入口** = 七个链式域入口函数（上表；log 模块拆 `log()` 发射与 `log_mgr()` 管理两个入口）。全文统一口径为「**六模块七入口**」。
+
 **builder 通用规则（必须遵守）**：
 
-- builder 按值传递，链式表达式须**单表达式内联**使用，接收变量一律 `auto` 或不接收；部分 builder 内部持 `string_view`（server/ctx 域），其余持拷贝（event_loop/fn_pool/srv_info 域及 log 域 `tag` 等累积字段）——统一按各头文件 warning 缓存复用即悬垂/失效，不缓存复用。
-- `yomk::log()` 域入口在**调用行**捕获位置前缀，缓存 builder 还会导致位置错误。
+- builder 按值传递，链式表达式须**单表达式内联**使用，接收变量一律 `auto` 或不接收，**任何域的 builder 都不要存变量跨语句缓存复用**：
+  - server / ctx 域 builder 内部持 `string_view`（引用调用方字符串）：链式表达式结束后原字符串若为临时量即悬垂，缓存复用必然悬垂引用（各 Api 头 `@warning` 注释即此规则）。
+  - event_loop / fn_pool / srv_info 域 builder 累积字段持拷贝（内部 `std::string`），无悬垂风险，但缓存复用会累积脏状态，同样禁止。
+  - log 域 `log()` 的位置前缀（默认仅行号 `[N]`）在**调用行**经默认实参捕获：缓存 builder 复用会让位置前缀错指首次调用行。
 - 按模块头导入（无伞形聚合头）：`<yomk/server/YomkServerApi.h>`、`YomkServerInfoApi.h`、`YomkLoggerApi.h`、`YomkContextApi.h`、`YomkEventLoopApi.h`、`YomkFunctionPoolApi.h`；自定义消息包含 `<yomk/msg/YomkMsg.h>` 使用 `YOMK_DEFINE_MSG` 与 `yomk::msgs::unpack`，标准类型见 `<yomk/msg/YomkStdMsg.h>`，核心载荷消息见 `<yomk/server/YomkServerMsg.h>`，模块专属消息/载荷见 `<yomk/{ctx,event_loop,fn_pool,log,srv_info}/Yomk{Module}Msg.h>` / `Yomk{Module}Payload.h`（对应 `*Api.h` 已按需包含）；`YOMK_DEFINE_MSG` 生成类型位于 `yomk::msgs` 命名空间。
 
 ## 状态码约定
@@ -30,15 +34,35 @@
 
 未初始化守卫（全框架统一约定）：
 
-| 入口形态 | 未初始化行为 |
-|---|---|
-| request / status / 各域写与内省终结 | `ResStatus::Invalid` |
-| create / add / remove（服务注册类终结） | `-1` |
-| `.async_cb()` 异步请求 | 静默丢弃，回调不触发 |
-| `ctx().msg<T>().get()` 类型化读 | 原样返回调用方默认值 |
-| `.version()` / `.instance()` / `.shutdown()` | 免初始化安全 |
+| 入口形态 | 返回体系 | 未初始化行为 |
+|---|---|---|
+| request / status / 各域写与内省终结 | `ResStatus` / `Response.status`（三态） | `ResStatus::Invalid` |
+| create / add / remove（服务注册类终结） | 裸 `int`（0 成功 / -1 失败） | `-1` |
+| `.async_cb()` 异步请求 | 无返回（结果经回调送达） | 静默丢弃，回调不触发 |
+| `ctx().msg<T>().get()` 类型化读 | `shared_ptr<const T>` | 原样返回调用方默认值 |
+| `.version()` / `.instance()` / `.shutdown()` | 各自类型 | 免初始化安全 |
+
+两套返回体系并行，按终结方法声明的返回类型区分：域终结类返回 `ResStatus`/`Response`（三态），服务注册类（`create`/`add`/`remove`）返回裸 `int`（0/-1）。裸 `int` 的 `-1` 是独立失败值，与 `ResStatus::Invalid`（枚举值同为 -1）数值巧合但体系独立，不做换算、不混用比较。
 
 均记录错误诊断日志，不抛异常。判断"目标是否存在"用 `Failed`，判断"参数是否合法"用 `Invalid`，不要混用。
+
+## 并发语义总览
+
+全部域入口可多线程并发调用，单例内部状态均有同步设施保护；builder 为栈上临时对象（单表达式内联使用，见 builder 通用规则），不得跨线程共享。
+
+| 域 | 内部同步设施 | 多线程结论 |
+|---|---|---|
+| `server()` | 服务表 `shared_mutex`；异步任务池（mutex + worker 线程）；`init` 经 `call_once` 幂等 | 同步 `request()` 在**调用方线程**直调目标服务函数；`async_cb()` 任务在池线程执行、回调也在池线程送达（生命周期约束见 "installFunc / weakFunc"）；服务增删与请求并发安全 |
+| `srv_info()` | 无自有状态，经 server 拓扑快照读取（server 侧共享锁） | 只读查询，任意线程并发安全 |
+| `log()` / `log_mgr()` | console/file 日志器表各持 `shared_mutex`，代理回调独立加锁，级别开关 atomic；文件日志器写缓冲有内部锁 | 任意线程并发发射安全；文件日志器写盘串行化 |
+| `ctx()` | 组表与键表 `shared_mutex`（读共享、写独占） | 多线程读写安全；**checker 回调在写锁内执行**——回调内重入 `set` 死锁（Context 域已述） |
+| `event_loop()` | 每循环独立队列 mutex + 专属线程 | 同循环事件 FIFO 串行、不同循环并行；`post/stop/destroy` 可任意线程调用，回调与等待者约束见 EventLoop 域 |
+| `fn_pool()` | 函数表 `shared_mutex` | `install/call` 多线程安全；`call` 阻塞执行于**调用方线程** |
+
+跨域规则：
+
+- 弱绑定判活：`weakFunc` 包装的回调经原子注销标志 + funcMap 锁判活，服务删除后并发到达的回调安全丢弃（不会悬垂 `this`）；`installFunc` 与请求并发安全（funcMap 内部有锁）
+- `shutdown()` 假定主线程调用（拒新 → 排空 → join）；其余生命周期细节见 server 域生命周期表
 
 ## 核心类型
 
@@ -103,7 +127,9 @@ YOMK_DEFINE_MSG(MyData, MyData, d);   // 生成 yomk::msgs::MyData / MyDataPtr�
 - `msg->clone()` — `make_shared<MsgName>(*this)` 按拷贝构造整条重建（返回只读 `YomkConstMsgPtr`），**不调用载荷上任何名为 clone() 的成员函数**；隔离深度跟随载荷拷贝构造：值成员（标量/string/vector）天然隔离，裸指针/句柄成员浅拷贝共享底层。指针成员需深拷贝时在载荷上写拷贝构造/拷贝赋值（Rule of Three，保留默认构造——宏里 `DataType VarName{};` 是值初始化），clone/ContextOpts 入库/get_copy 随之自动加深；明确不许拷贝就 `= delete` 载荷拷贝构造，宏内 `static_assert(is_copy_constructible)` 即时报错。`void*` 无法深拷贝（无类型/长度信息），需深拷贝用类型化指针+长度或值类型成员。
 - `yomk::msgs::unpack<yomk::msgs::MyData>(msg)` — 按运行期类型名解包，返回 `UnpackResult<MyData>`；msg 为空或类型不匹配时结果判假、`error()` 给出标准文案 `"msg is not <期望>, got '<实际>'"`（内部判空取实际类型，空包报 `"null"`），不抛异常。
 - 结果对象用法：`if (!x)` 语境化判假（`explicit operator bool`，不与 `nullptr` 比较）、`x->字段` / `*x` / `x.msg()` 取成功解出的消息；失败分支统一写 `return {yomk::payload::ResStatus::Failed, x.error()};`，不手拼字符串。
-- 运行期类型名 `kTypeName` 为全限定名（根级 `"yomk::msgs::MsgName"`、NS 形式 `"yomk::msgs::NS::MsgName"`），恒等于 C++ 全限定名；是类型身份唯一权威常量（基类纯虚 `typeName()` 直接返回它、`std::string_view` 零分配且不可伪造，是运行期反查实际类型的唯一入口；判空与自有 `std::string` 拼接由调用方负责）。各处声明的"期望消息类型名"（`installFunc` 第三参、`fn_pool().msg_name()`、`event_loop().msg_name()`）一律引用 `T::kTypeName`、禁止手写字符串；仅作内省元数据、不拦截调用。
+- 运行期类型名 `kTypeName` 为全限定名（根级 `"yomk::msgs::MsgName"`、NS 形式 `"yomk::msgs::NS::MsgName"`），恒等于 C++ 全限定名：
+  - **类型身份唯一权威常量**：基类纯虚 `typeName()` 直接返回它，`std::string_view` 零分配且不可伪造，是运行期反查实际类型的唯一入口；判空与自有 `std::string` 拼接由调用方负责。
+  - **唯一权威出处**：各处声明的"期望消息类型名"（`installFunc` 第三参、`fn_pool().msg_name()`、`event_loop().msg_name()`）一律引用 `T::kTypeName`、禁止手写字符串；仅作内省元数据、不拦截调用。
 
 **内置标准类型**（成员名均为 `d`，共 30 种）：`Bool`、`Char`、`UChar`、`Byte`、`Int8`、`Uint8`、`Int16`、`Uint16`、`Int32`、`Uint32`、`Int64`、`Uint64`、`Float32`、`Float64`、`String` 及对应 `XxxArray`（如 `StringArray`、`Int32Array`）。
 
@@ -113,8 +139,11 @@ YOMK_DEFINE_MSG(MyData, MyData, d);   // 生成 yomk::msgs::MyData / MyDataPtr�
 installFunc("/x", &C::m)                         // 成员函数直装本服务 funcMap（内部自动 weakFunc 包装）
 installFunc("/x", &C::m, yomk::msgs::MsgName::kTypeName)              // 第三参：期望消息类型名（引用 T::kTypeName 禁手写，仅内省元数据）
 installFunc("/x", &C::m, yomk::msgs::MsgName::kTypeName, "Description")  // 第四参：语义描述（惯例见下）
+installFunc("/x", &C::m, "", "Description")      // 无期望类型但有描述：第三参显式传 "" 占位（C++ 不支持跳参）
 weakFunc(&Class::Method)                         // 弱绑定成员函数（不装 funcMap），注册到外部子系统必用
 ```
+
+第三/四参均有默认值 `""`：**省略第三参与传 `""` 完全等价**（同一形参的默认值，无语义差异）；需要第四参描述而无期望类型时，第三参必须显式写 `""` 占位（示例0 的 `/load` `/reload` `/version` 端点即此形态）。
 
 **第四参语义描述惯例**（非强制约束，语义澄清，越清晰越好）：描述常量与 URL 常量同置各域 `XxxUrl.h`（URL 常量集中在前、语义描述常量集中在后按序一一对应，命名对称 `<常量名>` 与 `<常量名>Desc`，如 `kCtxCreate` / `kCtxCreateDesc`；URL 常量为 `k` + 域 + 端点，描述常量 `inline constexpr const char*`），installFunc 第四参仅引用常量，安装表一行一端点。一律多行 `R"(...)"` 块，固定五章节且顺序不变：`# Overview`（做什么、语义边界）、`# Inputs`（载荷字段与前置参数）、`# Outputs`（status/msg/data 与回调载荷）、`# Behavior`（同步/异步、阻塞语义、副作用、线程上下文）、`# Notes`（约束、前置条件、线程安全、生命周期陷阱、失败归因）；某章节无内容时保留标题、正文留空。文案必须与实现相符（依据处理函数真实分支写，不确定的分支不写）；失败按三态归因写在 Notes（Invalid=入参非法，Failed=业务未命中/冲突）。框架全部内置端点已按此填写，见 `src/` 各文件描述常量块与 `docs/YomkServer.md`「内省描述惯例」。
 
@@ -231,6 +260,18 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 
 内省归因：`info`/`all()` 条目报**逐器门控层**；条目 on 但无输出时查 `.status()` 确认**全局主闸**——两层各自独立。
 
-## 常用失败契约字符串（断言/排障用）
+## 常用失败契约字符串（触发场景 → 处置，断言/排障用）
 
-`"context key '{k}' does not exist"` / `"context key '{k}' already exists"` / `"context type not match: ..."` / `"set context key '{k}' rejected by checker"` / `"group name is empty"` / `"event loop '{n}' does not exist"` / `"event loop '{n}' not running, post rejected"` / `"logger '{n}' already exists"` / `"service has been deleted or unregistered, callback ignored"`（弱绑定丢弃；`{k}`/`{n}` 为实际名值）
+| 契约字符串 | 触发场景 | 处置方向 |
+|---|---|---|
+| `"context key '{k}' does not exist"` | get/set/destroy 或 checker·monitor 注册时键未创建 | 先 `create()` 再操作（键级回调只能注册到已存在键） |
+| `"context key '{k}' already exists"` | `create()` 时键已存在 | 改用 `set()` 整体替换 |
+| `"context type not match: ..."` | 类型化读 `msg<T>()` 的 T 与入库类型不一致 | 核对 T 与 create/set 时的载荷类型（kTypeName 运行期比对） |
+| `"set context key '{k}' rejected by checker"` | 组开关 ON 且该键 checker 结论 Reject | 检查 checker 逻辑与本次写入值 |
+| `"group name is empty"` | `.group("")` 空组名 | 补组名或省略 `.group()`（缺省 `"main"`） |
+| `"event loop '{n}' does not exist"` | post/post_wait/stop/destroy 指向未创建的循环名 | 先 `start()`；核对循环名拼写 |
+| `"event loop '{n}' not running, post rejected"` | 循环已 stop 未 destroy 时投递 | 重新 `start()`（队列保留，停止后续跑）或调整设计 |
+| `"logger '{n}' already exists"` | 文件日志器 `.create()` 同名重复 | 换名或先 `.remove()` |
+| `"service has been deleted or unregistered, callback ignored"` | weakFunc 包装的回调触发时服务已删除 | 正常丢弃语义（排障时核对服务生命周期是否符合预期） |
+
+（`{k}`/`{n}` 为实际名值）

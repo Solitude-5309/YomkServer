@@ -1,13 +1,24 @@
 # YomkServer 工程示例
 
-> 示例0 / 示例7 以仓库内 `template/project/`、`template/extension/` 为蓝本（模板中 `TemplateProject`/`extension` 即占位符实例），核心代码与模板一致，README 为删节版。**生成工程/扩展时优先复制模板目录**并替换工程名；模板目录不存在时按下文逐文件生成。
+> 示例0 / 示例7 以框架仓库 `template/project/`、`template/extension/` 为蓝本，核心代码与模板一致，README 为删节版。**模板为权威源：修改模板必须同步本文对应文件段**（模板中 `TemplateProject`/`extension` 即占位符实例）。**生成工程/扩展时优先复制模板目录并替换占位符（复制时排除 `build/`、`install/` 等构建产物）**；模板目录不存在时按下文逐文件生成。
+
+## 目录
+
+- [示例0：标准工程模板（创建新工程时必须生成）](#示例0标准工程模板创建新工程时必须生成)
+- [示例1：扩展业务服务（在已有工程中添加新服务）](#示例1扩展业务服务在已有工程中添加新服务)
+- [示例2：ContextOpts Checker/Monitor](#示例2contextopts-checkermonitor)
+- [示例3：EventLoopOpts 异步事件处理](#示例3eventloopopts-异步事件处理)
+- [示例4：FunctionPool 公共函数池](#示例4functionpool-公共函数池)
+- [示例5：服务内省（调试）](#示例5服务内省调试)
+- [示例6：文件日志与门控/代理](#示例6文件日志与门控代理)
+- [示例7：标准扩展模板（创建新扩展时必须生成）](#示例7标准扩展模板创建新扩展时必须生成)
 
 ## 示例0：标准工程模板（创建新工程时必须生成）
 
 将 `ProjectName` 替换为用户指定的工程名，所有文件必须完整生成。
 
 ### 目录结构
-```
+```text
 ProjectName/
 ├── main.cpp
 ├── boot/
@@ -141,6 +152,11 @@ int MyBoot::after()
     }
 
     auto name = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+    if (!name)
+    {
+        yomk::log().tag("MyBoot::after").error("unpack config name failed: ", name.error());
+        return -1;
+    }
     yomk::log().tag("MyBoot::after").info("config name: ", name->d);
 
     // 测试版本号接口：获取并输出工程版本号（来自 CMake project() 定义的 VERSION，编译期注入）
@@ -152,6 +168,11 @@ int MyBoot::after()
     }
 
     auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+    if (!version)
+    {
+        yomk::log().tag("MyBoot::after").error("unpack version failed: ", version.error());
+        return -1;
+    }
     yomk::log().tag("MyBoot::after").info("project version: ", version->d);
 
     resp = yomk::server()
@@ -165,6 +186,11 @@ int MyBoot::after()
     }
 
     auto description = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+    if (!description)
+    {
+        yomk::log().tag("MyBoot::after").error("unpack config description failed: ", description.error());
+        return -1;
+    }
     yomk::log().tag("MyBoot::after").info("config description: ", description->d);
 
     // 内省演示：经 /YomkServerInfo 查询 ConfigService 函数清单——
@@ -258,6 +284,7 @@ constexpr const char* const CTX_CONFIG_PATH = "config_path";
 
 namespace yomk::payload::prj
 {
+// ConfigService 消息包
 // 配置键：用于 /get
 struct ConfigKey
 {
@@ -346,7 +373,7 @@ ConfigService::ConfigService(YomkServer* server) : YomkService(server)
 
 int ConfigService::init()
 {
-    // 安装功能函数
+    // 安装功能函数（URL 与语义描述常量见 interfaces/ConfigServiceUrl.h）
     installFunc("/load", &ConfigService::loadConfig, "", yomk::url::kCfgLoadDesc);
     installFunc("/get", &ConfigService::getConfig, yomk::msgs::prj::ConfigKey::kTypeName, yomk::url::kCfgGetDesc);
     installFunc("/set", &ConfigService::setConfig, yomk::msgs::prj::ConfigKeyValue::kTypeName, yomk::url::kCfgSetDesc);
@@ -507,6 +534,9 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="${SCRIPT_DIR}/build"
+# 安装目录在 source setup.bash 前取快照：被 source 的脚本会覆盖同名变量 SCRIPT_DIR，
+# 安装成功横幅若直接用 SCRIPT_DIR 会拼出 install/install/ 双层路径
+INSTALL_DIR="${SCRIPT_DIR}/install"
 _ORIG_DIR="$(pwd)"
 
 # 交互询问 YomkServer 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH
@@ -551,13 +581,15 @@ if [ $? -ne 0 ]; then
 fi
 
 # 加载运行环境
-source "${SCRIPT_DIR}/install/setup.bash"
+source "${INSTALL_DIR}/setup.bash"
 
 # 恢复原始目录
 cd "${_ORIG_DIR}"
 unset _ORIG_DIR
 
-echo "编译完成"
+echo "编译完成，运行以下命令启动（新开终端需先 source setup.bash 加载环境）："
+echo "    source ${INSTALL_DIR}/setup.bash"
+echo "    TemplateProject"
 ```
 
 ### setup.bash.in
@@ -566,13 +598,14 @@ echo "编译完成"
 # 环境配置脚本
 # 用法: source install/setup.bash
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# 变量名带前缀：本脚本被 source 时处于调用方作用域，避免覆盖调用方的同名变量（如 SCRIPT_DIR）
+YOMK_SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-export PATH="${SCRIPT_DIR}/bin:$PATH"
+export PATH="${YOMK_SETUP_DIR}/bin:$PATH"
 export LD_LIBRARY_PATH="@YomkServer_LIB_DIR@:$LD_LIBRARY_PATH"
 
 echo "environment loaded."
-echo "  bin: ${SCRIPT_DIR}/bin"
+echo "  bin: ${YOMK_SETUP_DIR}/bin"
 echo "  lib: @YomkServer_LIB_DIR@"
 ```
 
@@ -608,6 +641,23 @@ ProjectName
 | `test/` | 单元测试文件 |
 | `scripts/` | 项目辅助脚本 |
 ````
+
+**运行输出**（实测：模板工程按代理验收轨道 `cmake -S <工程> -B <工程>/build -DCMAKE_PREFIX_PATH="$YOMK_PREFIX_PATH" && cmake --build <工程>/build` 构建后运行，YomkServer 3.9.1；节选）：
+
+```text
+[2026-12-02 15:33:57.780] [INFO ] [MyBoot::before] [17] starting...
+[2026-12-02 15:33:57.780] [INFO ] [ConfigService::init] [36] install func [ /load /get /set /reload /version ] to /ConfigService
+[2026-12-02 15:33:57.780] [INFO ] [MyBoot::after] [56] started successfully.
+[2026-12-02 15:33:57.780] [INFO ] [MyBoot::after] [74] config name:  TemplateProject
+[2026-12-02 15:33:57.780] [INFO ] [MyBoot::after] [90] project version:  0.0.1
+[2026-12-02 15:33:57.780] [INFO ] [MyBoot::after] [108] config description:  Create a new project based on YomkServer
+[2026-12-02 15:33:57.780] [INFO ] [MyBoot::after] [125] ---- ConfigService 内省 （/functions， 5  个端点）----
+...（中略：/get /load /reload /set /version 五端点的期望消息与语义描述逐条输出）...
+[2026-12-02 15:33:57.780] [INFO ] [MyBoot::after] [171] fn_pool concat:  TemplateProject!
+[2026-12-02 15:33:57.780] [INFO ] [main] [11] running, press Enter to exit.
+[2026-12-02 15:33:57.780] [INFO ] [MyBoot::after] [138] async get name:  TemplateProject
+[2026-12-02 15:33:57.780] [INFO ] [MyBoot::after] [149] event loop got:  hello from loop
+```
 
 ---
 
@@ -704,8 +754,8 @@ yomk::payload::Response UserService::createUser(YomkConstMsgPtr msg)
     }
     yomk::log().tag("UserService::createUser").info("create user: ", user->d.name);
 
-    // 跨服务调用示例：读取配置（请求域链，单表达式内联）
-    yomk::payload::Response cfgResp = yomk::server().url("/ConfigService/get")
+    // 跨服务调用示例：读取配置（请求域链，单表达式内联；kCfgGet 见 interfaces/ConfigServiceUrl.h，需引入该头）
+    yomk::payload::Response cfgResp = yomk::server().url(yomk::url::kCfgGet)
                                          .msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"server.name"})).request();
 
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "user created");
@@ -737,6 +787,29 @@ add_executable(${PROJECT_NAME}
 ```
 
 ---
+
+**运行输出**（实测：`LD_LIBRARY_PATH=bin ./bin/ExampleYomkService`，YomkServer 3.9.1，节选。该程序为框架核心 API 全景演示，与示例0/示例1 的服务编写方式互为参照）：
+
+```text
+[2026-12-02 15:26:59.969] [INFO ] [arm.demo] [478] 机械臂控制 x YomkService 示例：控制柜一次上电会话贯穿 8 个场景，覆盖服务定义与调用全部用户接口
+[2026-12-02 15:26:59.969] [INFO ] [arm.demo] [479] 日志按 tag 分层：arm.demo=叙事与结果 / arm.boot=启动编排 / arm.motion=运动服务函数体 / arm.telemetry=留痕服务函数体（同步调用在调用方线程执行）
+[2026-12-02 15:26:59.969] [INFO ] [arm.demo] [97] ========== 场景 1：控制柜上电与工位注册（version() / instance() / create() / run() / services()）==========
+[2026-12-02 15:26:59.969] [INFO ] [arm.demo] [222] [yomk::server().version()] version=3.9.1
+[2026-12-02 15:26:59.969] [INFO ] [arm.demo] [225] [yomk::server().instance()] instance=ready
+[2026-12-02 15:26:59.969] [INFO ] [arm.demo] [156] 开始执行 运动工位上线：一步创建并注册 /MotionService
+[2026-12-02 15:26:59.969] [INFO ] [arm.motion] [15] init: install /echo (no meta), /move [MoveCmd] + description
+[2026-12-02 15:26:59.969] [INFO ] [arm.demo] [160] [create() /MotionService] ret=0(成功)
+[2026-12-02 15:26:59.969] [INFO ] [arm.boot] [11] before: prepare resources before services (none needed here)
+[2026-12-02 15:26:59.969] [INFO ] [arm.boot] [17] start: register services from creator map
+[2026-12-02 15:26:59.970] [INFO ] [arm.boot] [46] after: post-start tasks (warmup, notify, ...)
+[2026-12-02 15:26:59.970] [INFO ] [arm.demo] [160] [run() ArmBoot] ret=0(成功)
+...（中略）...
+[2026-12-02 15:26:59.970] [INFO ] [arm.demo] [97] ========== 场景 2：通讯自检与寻址异常（REQUEST）==========
+[2026-12-02 15:26:59.970] [INFO ] [arm.motion] [28] 通讯自检回环：收到 "ping"
+[2026-12-02 15:26:59.970] [INFO ] [arm.demo] [130] [REQUEST /MotionService/echo] status=0(ResStatus::Succeeded 成功), msg="echo success", data="echo: ping"
+[2026-12-02 15:26:59.970] [INFO ] [arm.demo] [130] [REQUEST /GhostService/echo] status=1(ResStatus::Failed 拒绝或不存在), msg="service not found: /GhostService"
+[2026-12-02 15:26:59.970] [INFO ] [arm.demo] [130] [REQUEST /MotionService/not_exist] status=1(ResStatus::Failed 拒绝或不存在), msg="function not found: /not_exist"
+```
 
 ## 示例2：ContextOpts Checker/Monitor
 
@@ -808,6 +881,25 @@ int MyService::init() {
 
 > 提示：正式工程建议 ContextOpts key 用 typedefine 常量定义（示例0 的 `CTX_CONFIG_PATH` 即范例），避免散落的裸字符串。
 
+**运行输出**（实测：`LD_LIBRARY_PATH=bin ./bin/ExampleYomkContext`，YomkServer 3.9.1，节选）：
+
+```text
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [653] 机械臂控制 x YomkContext 示例：一次作业会话贯穿 8 个场景，覆盖全部上下文 API
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [654] 日志按 tag 分层：arm.demo=叙事与结果 / arm.guard=校验 / arm.watch=通知 / arm.telemetry=上报
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [105] ========== 场景 1：控制柜上电初始化（yomk::ctx().key().create()）==========
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [150] 开始执行 写入初始运行模式
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [138] [CREATE arm.mode] status: ResStatus::Succeeded
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [150] 开始执行 重复创建同名键
+[2026-12-02 15:27:19.974] [WARN ] [Yomk] [/home/fastdds/workspace/git_store/YomkServer/src/ctx/ContextGroup.cpp:66] [create] context key 'arm.mode' already exists
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [138] [CREATE arm.mode (重复)] status: ResStatus::Failed
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [174] [验证] 重复创建同名键 -> ResStatus::Failed(key already exists)：创建排他，更新请用 SET
+...（中略）...
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [105] ========== 场景 2：示教器读取状态（yomk::ctx().key().msg<T>().get()）==========
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [168] [GET] arm.speed_ratio = 0.5（命中）
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [168] [GET] arm.payload_kg = 0.0（兜底默认值）
+[2026-12-02 15:27:19.974] [INFO ] [arm.demo] [174] [验证] 查询未注册的键 -> 返回兜底默认值 0.0（指针相等），调用方永不拿到空指针
+```
+
 ## 示例3：EventLoopOpts 异步事件处理
 
 ```cpp
@@ -862,6 +954,22 @@ yomk::event_loop().loop("worker_loop").destroy();
 
 失败契约：循环不存在 `Failed` "event loop '{n}' does not exist"；已停止（未销毁）时投递 `Failed` "event loop '{n}' not running, post rejected"（post_wait 同款 "...post wait rejected"）；`destroy()` 丢弃在队事件时等待者 / 回调收到 `Failed` "event loop destroyed, pending event discarded"；处理函数抛异常收敛为 `Failed` "event handler threw: <what>"（循环继续存活）；`.on_done()` 与 `post_wait()` 互斥（同时设置返回 `Invalid` 且不发请求）。
 
+**运行输出**（实测：`LD_LIBRARY_PATH=bin ./bin/ExampleYomkEventLoop`，YomkServer 3.9.1，节选）：
+
+```text
+[2026-12-02 15:27:39.977] [INFO ] [arm.demo] [556] 机械臂产线 x YomkEventLoop 示例：一次班次贯穿 9 个场景，覆盖全部事件循环 API
+[2026-12-02 15:27:39.977] [INFO ] [arm.demo] [557] 日志按 tag 分层：arm.demo=叙事与结果 / arm.motion=运动循环线程 / arm.teach=示教循环线程
+[2026-12-02 15:27:39.977] [INFO ] [arm.demo] [77] ========== 场景 1：产线开班启动运动循环（loop(name).handle_fn(fn).msg_name(m).start() / info()）==========
+[2026-12-02 15:27:39.977] [INFO ] [arm.demo] [110] [loop(motionLoop).start()] status: ResStatus::Succeeded
+[2026-12-02 15:27:39.978] [INFO ] [arm.demo] [100] [loop(motionLoop).info()] status=0(ResStatus::Succeeded 成功), msg="ok"
+[2026-12-02 15:27:39.978] [INFO ] [arm.demo] [141] [info()] - motionLoop
+[2026-12-02 15:27:39.978] [INFO ] [arm.demo] [145] [info()]     running: on
+[2026-12-02 15:27:39.978] [INFO ] [arm.demo] [149] [info()]     pendingCount: 0
+[2026-12-02 15:27:39.978] [INFO ] [arm.demo] [153] [info()]     defaultFunc: on
+[2026-12-02 15:27:39.978] [INFO ] [arm.demo] [157] [info()]     msgName: yomk::msgs::String
+[2026-12-02 15:27:39.978] [INFO ] [arm.demo] [176] [验证] running=on、defaultFunc=on：专用线程已就绪，未指定函数的事件由 motionHandle 处理
+```
+
 ## 示例4：FunctionPool 公共函数池
 
 ```cpp
@@ -905,6 +1013,24 @@ void MyService::deinit() {
 }
 ```
 
+**运行输出**（实测：`LD_LIBRARY_PATH=bin ./bin/ExampleYomkFunctionPool`，YomkServer 3.9.1，节选）：
+
+```text
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [408] 机械臂产线 x YomkFunctionPool 示例：一次班次贯穿 6 个场景，覆盖全部函数池 API
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [409] 日志按 tag 分层：arm.demo=叙事与结果 / arm.tool=工具函数体（调用方线程同步执行）
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [64] ========== 场景 1：开班登记工具函数（install()(name+fn 二步) / call()）==========
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [107] [install() tool.payloadSum] status: ResStatus::Succeeded
+[2026-12-02 15:28:07.224] [INFO ] [arm.tool] [179] 负载合计工具执行：收到 3 轴负载（调用方线程同步执行）
+[2026-12-02 15:28:07.224] [INFO ] [arm.tool] [189] 负载合计工具完成：payload=25kg
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [97] [call() tool.payloadSum] status=0(ResStatus::Succeeded 成功), msg="payload=25kg", data="25"
+...（中略）...
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [64] ========== 场景 2：带元数据登记工具（install()(四步带元数据) / info() / call()）==========
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [107] [install() tool.handshake (4参)] status: ResStatus::Succeeded
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [138] [info()] - tool.handshake
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [142] [info()]     msgName: yomk::msgs::String
+[2026-12-02 15:28:07.224] [INFO ] [arm.demo] [142] [info()]     description: 班次握手：向指定操作工回执问候
+```
+
 ## 示例5：服务内省（调试）
 
 内省类型元数据由 installFunc 第三参声明（引用 `T::kTypeName`、禁手写）、函数说明由第四参声明（多行五章节块，仅作内省元数据，不参与运行时校验）：
@@ -934,9 +1060,11 @@ data 无负载，msg "ok"。
     return 0;
 }
 
+// 内省查询以演示服务 /DemoService 为例；实际工程中 URL 一律引用各自 XxxUrl.h 常量，不裸写字符串字面量
 // 全部服务名清单（StringArray）
 yomk::payload::Response resp = yomk::srv_info().services();
-auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(resp.data);  // arr->d: ["/DemoService", "/YomkServerInfo", ...]
+auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(resp.data);
+if (arr) { /* arr->d: ["/DemoService", "/YomkServerInfo", ...] */ }
 
 // 指定服务的函数清单（FunctionEntryInfoList 结构化清单：funcName/msgName/description，msg 恒 "ok"）
 resp = yomk::srv_info().srv_name("/DemoService").functions();
@@ -1050,6 +1178,27 @@ yomk::log_mgr().console("auto_logger").level(yomk::payload::LogLevel::Info).disa
 yomk::log_mgr().console("auto_logger").level(yomk::payload::LogLevel::Info).enable();   // 恢复
 ```
 
+**运行输出**（实测：`LD_LIBRARY_PATH=bin ./bin/ExampleYomkServerInfo`，YomkServer 3.9.1，节选）：
+
+```text
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [502] 机械臂产线 x YomkServerInfo 示例：一次班次贯穿 6 个场景，覆盖全部服务自省 API
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [503] 日志按 tag 分层：arm.demo=叙事与结果 / arm.station=装配工位服务函数体（REQUEST 调用方线程同步执行）
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [73] ========== 场景 1：开班点名与工位上线（services() / create() / REQUEST）==========
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [106] [services()] status=0(ResStatus::Succeeded 成功), msg="ok"
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [142] [services()] - /YomkContext
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [142] [services()] - /YomkEventLoop
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [142] [services()] - /YomkFunctionPool
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [142] [services()] - /YomkLogger
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [142] [services()] - /YomkServerInfo
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [210] [验证] 5 项即内置服务（/YomkContext /YomkEventLoop /YomkFunctionPool /YomkLogger /YomkServerInfo），自省服务开箱即用无需注册
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [132] 开始执行 装配工位上线：注册 /ArmStation
+[2026-12-02 15:28:47.231] [INFO ] [arm.station] [244] init: install /report (no meta), /quality_check [QualityCheckReq] + description
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [136] [create() /ArmStation] ret=0(成功)
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [125] 开始执行 复查在册服务清单
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [142] [services()] - /ArmStation
+[2026-12-02 15:28:47.231] [INFO ] [arm.demo] [210] [验证] 清单多一项 /ArmStation 且排最前：服务名按字典序排列，注册即时反映到下一次查询
+```
+
 ## 示例6：文件日志与门控/代理
 
 ```cpp
@@ -1092,6 +1241,21 @@ yomk::log_mgr().location().show_line(false).apply();                  // 关断�
 
 输出行格式：`[YYYY-MM-DD HH:MM:SS.mmm] [INFO ] [tag] [42] 内容`（级别定宽 5；默认前缀仅行号）。
 
+**运行输出**（实测：`LD_LIBRARY_PATH=bin ./bin/ExampleYomkLogger`，YomkServer 3.9.1，节选）：
+
+```text
+[2026-12-02 15:28:27.227] [INFO ] [arm.demo] [606] 机械臂产线 x YomkLogger 示例：一次班次贯穿 6 个场景，覆盖全部日志 API
+[2026-12-02 15:28:27.228] [INFO ] [arm.demo] [607] 日志按 tag 分层：arm.demo=叙事与结果 / main=默认日志器 / arm.joint=关节模块（演示自定义 tag）/ blackbox、shiftlog=文件器
+[2026-12-02 15:28:27.251] [INFO ] [arm.demo] [75] ========== 场景 1：班前点检报文分级（log().info/warn/error/debug + .tag(...) 版）==========
+[2026-12-02 15:28:27.251] [DEBUG] [main] [242] 插补周期 4ms，指令缓冲占用 12%
+[2026-12-02 15:28:27.251] [INFO ] [main] [243] 班前点检通过：产线就绪，工单 W-1024 下发
+[2026-12-02 15:28:27.251] [WARN ] [main] [244] 减速器油温 68℃，接近 70℃ 预警线
+[2026-12-02 15:28:27.251] [ERROR] [main] [245] j2 轴伺服过流，已触发保护区急停
+[2026-12-02 15:28:27.251] [INFO ] [arm.demo] [169] [验证] 四条日志级别字段各异、[行号] 即调用处：被演示的日志行夹在开始行与结果行之间，归属一目了然
+[2026-12-02 15:28:27.251] [INFO ] [arm.joint] [250] j1 轴到位，定位偏差 0.02mm
+[2026-12-02 15:28:27.251] [DEBUG] [arm.joint] [252] j1 轴电流 3.2A，力矩 12Nm
+```
+
 ---
 
 ## 示例7：标准扩展模板（创建新扩展时必须生成）
@@ -1099,7 +1263,7 @@ yomk::log_mgr().location().show_line(false).apply();                  // 关断�
 将 `ExtensionName` 替换为用户指定的扩展名，所有文件必须完整生成。
 
 ### 目录结构
-```
+```text
 ExtensionName/
 ├── include/
 │   └── extension/            // 小写扩展名目录，安装后对外引用统一 <yomk/<扩展名小写>/...>
@@ -1112,7 +1276,7 @@ ExtensionName/
 │   └── ExtensionService.cpp
 ├── test/
 │   ├── CMakeLists.txt
-│   └── TestExtensionName.cpp
+│   └── TestExtension.cpp
 ├── cmake/
 │   └── ProjectConfig.cmake.in
 ├── build_ubuntu.sh
@@ -1347,26 +1511,24 @@ yomk::payload::Response ExtensionService::echo(YomkConstMsgPtr msg)
 ### test/CMakeLists.txt
 ```cmake
 cmake_minimum_required(VERSION 3.14)
-project(TestExtensionName LANGUAGES CXX)
+project(TestExtension LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(YomkServer REQUIRED)
-find_package(ExtensionName REQUIRED)
+find_package(extension REQUIRED)
 
-message(STATUS "ExtensionName version: ${ExtensionName_VERSION}")
-message(STATUS "ExtensionName include dirs: ${ExtensionName_INCLUDE_DIRS}")
-message(STATUS "ExtensionName lib dir: ${ExtensionName_LIB_DIR}")
-message(STATUS "ExtensionName libraries: ${ExtensionName_LIBRARIES}")
+message(STATUS "extension version: ${extension_VERSION}")
+message(STATUS "extension include dirs: ${extension_INCLUDE_DIRS}")
+message(STATUS "extension lib dir: ${extension_LIB_DIR}")
+message(STATUS "extension libraries: ${extension_LIBRARIES}")
 
-add_executable(TestExtensionName TestExtensionName.cpp)
-target_link_libraries(TestExtensionName PRIVATE ExtensionName::ExtensionName YomkServer::YomkServer)
-
-# 测试程序仅供扩展开发验证使用，仅编译到扩展根构建树的 build/test/，不随扩展安装
+add_executable(TestExtension TestExtension.cpp)
+target_link_libraries(TestExtension PRIVATE extension::extension YomkServer::YomkServer)
 ```
 
-### test/TestExtensionName.cpp
+### test/TestExtension.cpp
 ```cpp
 #include <yomk/extension/ExtensionApi.h>
 #include <yomk/extension/ExtensionService.h>
@@ -1513,7 +1675,7 @@ set(@PROJECT_NAME@_LIBRARIES @PROJECT_NAME@::@PROJECT_NAME@)
 set(@PROJECT_NAME@_VERSION "@PROJECT_VERSION@")
 ```
 
-> **补充第三方依赖**：模板默认只有 YomkServer 一个依赖。扩展以 PUBLIC 链接的额外第三方库分两类——自带 CMake 包的：必须在 `find_dependency(YomkServer)` 之后（同样处于路径固化之后的区域）追加 `find_dependency(<第三方包>)`，使下游的裸库名解析为带全路径的导入 target，否则任何下游工程链接 `ExtensionName::ExtensionName` 都会因找不到库而失败；不带包、仅以裸库名 `-l` 链接的（如 fastddsgen 生成库，测试工程以裸名链接）：导出配置不记录它，由测试工程用 `link_directories(${ExtensionName_LIB_DIR})` 补库搜索路径。
+> **补充第三方依赖**：模板默认只有 YomkServer 一个依赖。扩展以 PUBLIC 链接的额外第三方库分两类——自带 CMake 包的：必须在 `find_dependency(YomkServer)` 之后（同样处于路径固化之后的区域）追加 `find_dependency(<第三方包>)`，使下游的裸库名解析为带全路径的导入 target，否则任何下游工程链接 `extension::extension`（导出 target 名 = 包名蛇形小写）都会因找不到库而失败；不带包、仅以裸库名 `-l` 链接的（如 fastddsgen 生成库，测试工程以裸名链接）：导出配置不记录它，由测试工程用 `link_directories(${extension_LIB_DIR})` 补库搜索路径。
 
 ### build_ubuntu.sh
 ```bash
@@ -1522,6 +1684,7 @@ set(@PROJECT_NAME@_VERSION "@PROJECT_VERSION@")
 # 用法: source build_ubuntu.sh（也兼容直接执行 ./build_ubuntu.sh，两种方式失败均正确退出）
 # 依次交互询问 YomkServer 安装路径（前置路径）与扩展安装路径，默认均取环境变量 YOMK_PREFIX_PATH，可修改
 # 扩展库与 YomkServer 安装到一起（头文件由 YomkServer::YomkServer 的 INTERFACE include 统一提供）
+# 构建产物只落扩展根下一棵构建树 build/（测试程序在其内 build/test），test/ 下不生成 build 目录
 # 安装后将扩展 lib 注册到系统动态库搜索路径（复用 yomk.conf）并刷新 ldconfig 缓存，新开任意终端即可找到扩展 so
 
 # 兼容直接执行：脚本内部以 return 表达失败（source 语义），直接执行时 return 在顶层非法
@@ -1532,9 +1695,10 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_NAME="ExtensionName"
+PROJECT_NAME="extension"
 BUILD_DIR="${SCRIPT_DIR}/build"
 TEST_DIR="${SCRIPT_DIR}/test"
+# 测试程序复用扩展根下唯一的构建目录（build/test），test/ 下不再生成 build/
 TEST_BUILD_DIR="${BUILD_DIR}/test"
 _ORIG_DIR="$(pwd)"
 
@@ -1589,7 +1753,7 @@ fi
 # 编译安装主库
 mkdir -p "${BUILD_DIR}"
 # 清除历史运行可能遗留的暂存安装目录（如 build/install/）——其中陈旧的包配置/头文件
-# 会经 find_package 缓存（ExtensionName_DIR）或目录搜索遮蔽真实安装路径，导致用旧 API 编译
+# 会经 find_package 缓存（extension_DIR）或目录搜索遮蔽真实安装路径，导致用旧 API 编译
 rm -rf "${BUILD_DIR}/install"
 cd "${BUILD_DIR}" || return 1
 
@@ -1631,10 +1795,10 @@ if [ "${BUILD_TEST}" = "ON" ]; then
     mkdir -p "${TEST_BUILD_DIR}"
     cd "${TEST_BUILD_DIR}" || return 1
 
-    # -U 清除上次运行缓存下来的包定位（ExtensionName_DIR/YomkServer_DIR），
+    # -U 清除上次运行缓存下来的包定位（extension_DIR/YomkServer_DIR），
     # 强制按本次 CMAKE_PREFIX_PATH 重新查找，避免 find_package 钉死在陈旧安装目录
     cmake "${TEST_DIR}" -DCMAKE_PREFIX_PATH="${INSTALL_DIR};${YOMK_SERVER_PATH}" \
-        -UExtensionName_DIR -UYomkServer_DIR
+        -Uextension_DIR -UYomkServer_DIR
     if [ $? -ne 0 ]; then
         echo "测试程序 cmake 配置失败"
         cd "${_ORIG_DIR}"
@@ -1655,14 +1819,15 @@ unset _ORIG_DIR
 echo "编译完成，扩展库已注册到系统动态库缓存，新开任意终端即可使用"
 ldconfig -p | grep -i "${PROJECT_NAME}" || true
 if [ "${BUILD_TEST}" = "ON" ]; then
-    echo "测试程序已编译到 ${TEST_BUILD_DIR}，可在该目录运行 TestExtensionName 验证"
+    echo "测试程序已编译到 ${TEST_BUILD_DIR}，运行以下命令验证："
+    echo "    ${TEST_BUILD_DIR}/TestExtension"
 fi
 ```
 
 ### CMakeLists.txt
 ```cmake
 cmake_minimum_required(VERSION 3.14)
-project(ExtensionName VERSION 0.0.1 LANGUAGES CXX)
+project(extension VERSION 0.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -1762,7 +1927,7 @@ ExtensionName/
 │   └── ExtensionService.cpp
 ├── test/
 │   ├── CMakeLists.txt      # 测试程序构建
-│   └── TestExtensionName.cpp
+│   └── TestExtension.cpp
 ├── cmake/
 │   └── ProjectConfig.cmake.in
 ├── CMakeLists.txt
@@ -1781,7 +1946,7 @@ ExtensionName/
 
 using namespace yomk;
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     yomk::server().init();
 
@@ -1793,7 +1958,12 @@ int main(int argc, char* argv[])
     if (resp.status == yomk::payload::ResStatus::Succeeded)
     {
         auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
-        yomk::log().info("version: ", version->d);   // 输出: extension v0.0.1
+        if (!version)
+        {
+            yomk::log().error("unpack version failed: ", version.error());
+            return 1;
+        }
+        yomk::log().info("version: ", version->d); // 输出: extension v0.0.1
     }
 
     // 回显：带包请求（自定义消息 ExtEchoReq 进、ExtEchoRsp 出）
@@ -1801,7 +1971,12 @@ int main(int argc, char* argv[])
     if (echo.status == yomk::payload::ResStatus::Succeeded)
     {
         auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(echo.data);
-        yomk::log().info("echo: ", rsp->d.text);   // 输出: hello
+        if (!rsp)
+        {
+            yomk::log().error("unpack echo response failed: ", rsp.error());
+            return 1;
+        }
+        yomk::log().info("echo: ", rsp->d.text); // 输出: hello
     }
 
     // 异步请求：async_cb(func).msg(msg).request()，回调内拿应答
@@ -1815,3 +1990,19 @@ int main(int argc, char* argv[])
 }
 ```
 ````
+
+**运行输出**（实测：扩展主库与测试程序构建后运行 `TestExtension`，YomkServer 3.9.1；测试程序只编译不安装，运行验证见上方 build_ubuntu.sh 结尾提示）：
+
+```text
+[2026-12-02 15:34:33.793] [INFO ] [ExtensionService::init] [18] install func [ /version /echo ] to /ExtensionService
+[PASS] version request: extension v0.0.1
+[PASS] ext().version(): succeeded
+[PASS] echo round-trip: hello
+[PASS] echo utf-8 round-trip: 你好，扩展
+[PASS] echo async request: async
+[PASS] echo wrong-type failure: msg is not yomk::msgs::ext::ExtEchoReq, got 'yomk::msgs::String'
+
+========== Test Summary ==========
+PASS: 6
+FAIL: 0
+```
