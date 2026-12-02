@@ -73,11 +73,19 @@ if [ "${YOMK_ENV_SKIP_SYSTEM}" = "1" ]; then
 else
     # /etc/profile.d/ 只对登录 shell（ssh、tty）生效，
     # 桌面终端模拟器打开的是非登录交互式 shell，只读 /etc/bash.bashrc，
-    # 因此需同时配置两处，保证新开任意终端都能直接生效（幂等，重复执行不会叠加）
+    # 因此需同时配置两处，保证新开任意终端都能直接生效；
+    # 幂等两层: 安装器重复运行（tee 整文件覆盖）+ 运行时重复 source
+    # （case 完整路径段判断，防 shell 嵌套与双通道叠加——profile.d 与 bash.bashrc 引用同一文件）
     echo "-- 写入环境变量配置: ${PROFILE_SCRIPT}"
     sudo tee "${PROFILE_SCRIPT}" >/dev/null <<EOF
 export YOMK_PREFIX_PATH="${INSTALL_PREFIX}"
-export PYTHONPATH="\$YOMK_PREFIX_PATH/${PY_REL_SITE}:\$PYTHONPATH"
+
+_yomk_site="\$YOMK_PREFIX_PATH/${PY_REL_SITE}"
+case ":\$PYTHONPATH:" in
+    *":\$_yomk_site:"*) ;;                                # 已存在则跳过
+    *) export PYTHONPATH="\$_yomk_site:\$PYTHONPATH" ;;
+esac
+unset _yomk_site
 EOF
 
     YOMK_BASHRC_MARK="# >>> YomkServerPy environment >>>"
