@@ -169,9 +169,12 @@ sudo cmake --install "${BUILD_DIR}" || fail "安装失败"
 # 由本脚本与 README 手动 CMake 安装共用，保证两种安装方式最终结果完全一致
 echo "-- 执行安装后系统级配置（环境变量 / 动态库路径 / 安装校验）..."
 "${SCRIPT_DIR}/scripts/install_env.sh" "${INSTALL_PREFIX}" || fail "安装后环境配置失败"
-# 子进程内的 export 不会带回本脚本，此处同步当前会话变量
+# 子进程内的 export 不会带回本脚本，此处同步当前会话变量（PATH 叠加幂等，同一会话内重跑构建不叠加）
 export YOMK_PREFIX_PATH="${INSTALL_PREFIX}"
-export PATH="${YOMK_PREFIX_PATH}/bin:${PATH}"
+case ":${PATH}:" in
+    *":${YOMK_PREFIX_PATH}/bin:"*) ;;
+    *) export PATH="${YOMK_PREFIX_PATH}/bin:${PATH}" ;;
+esac
 # -------------el 4. 安装后系统级配置（与手动 CMake 安装共用 scripts/install_env.sh） ----------------
 
 # -------------sl 5. 安装成功提示 ----------------

@@ -56,11 +56,18 @@ if [ "${YOMK_ENV_SKIP_SYSTEM}" = "1" ]; then
 else
     # /etc/profile.d/ 只对登录 shell（ssh、tty）生效，
     # 桌面终端模拟器打开的是非登录交互式 shell，只读 /etc/bash.bashrc，
-    # 因此需同时配置两处，保证新开任意终端都能直接生效（幂等，重复执行不会叠加）
+    # 因此需同时配置两处，保证新开任意终端都能直接生效；
+    # PATH 叠加的幂等在生成脚本运行时做 case 守卫——两处入口嵌套 source 只生效一次，不会叠加
     echo "-- 写入环境变量配置: ${PROFILE_SCRIPT}"
     sudo tee "${PROFILE_SCRIPT}" >/dev/null <<EOF
 export YOMK_PREFIX_PATH="${INSTALL_PREFIX}"
-export PATH="\$YOMK_PREFIX_PATH/bin:\$PATH"
+
+_yomk_bin="\$YOMK_PREFIX_PATH/bin"
+case ":\$PATH:" in
+    *":\$_yomk_bin:"*) ;;
+    *) export PATH="\$_yomk_bin:\$PATH" ;;
+esac
+unset _yomk_bin
 EOF
 
     YOMK_BASHRC_MARK="# >>> YomkServer environment >>>"
@@ -83,7 +90,11 @@ fi
 
 # -------------sl 3. 当前会话立即生效与完成摘要 ----------------
 export YOMK_PREFIX_PATH="${INSTALL_PREFIX}"
-export PATH="${YOMK_PREFIX_PATH}/bin:${PATH}"
+# PATH 叠加幂等：安装器在同一会话内重跑时不叠加
+case ":${PATH}:" in
+    *":${YOMK_PREFIX_PATH}/bin:"*) ;;
+    *) export PATH="${YOMK_PREFIX_PATH}/bin:${PATH}" ;;
+esac
 
 echo "-- 安装后配置完成:"
 echo "   - 环境变量:   YOMK_PREFIX_PATH=${YOMK_PREFIX_PATH}"
