@@ -103,7 +103,12 @@ fi
 
 # -------------sl 3. 当前会话立即生效与完成摘要 ----------------
 export YOMK_PREFIX_PATH="${INSTALL_PREFIX}"
-export PYTHONPATH="${PY_SITE_DIR}:${PYTHONPATH}"
+# PYTHONPATH 叠加幂等：安装器在同一会话内重跑时不叠加
+# （source 执行本脚本时 export 落当前会话，case 守卫防重跑叠加；./ 子进程执行时本段仅进程内生效）
+case ":${PYTHONPATH}:" in
+    *":${YOMK_PREFIX_PATH}/${PY_REL_SITE}:"*) ;;
+    *) export PYTHONPATH="${YOMK_PREFIX_PATH}/${PY_REL_SITE}:${PYTHONPATH}" ;;
+esac
 
 echo "-- 安装后配置完成:"
 echo "   - 环境变量:   YOMK_PREFIX_PATH=${YOMK_PREFIX_PATH}"

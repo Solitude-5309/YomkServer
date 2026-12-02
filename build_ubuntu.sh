@@ -177,10 +177,14 @@ sudo cmake --install "${BUILD_DIR}" || fail "安装失败"
 echo "-- 执行安装后系统级配置（环境变量 / 安装校验）..."
 "${SCRIPT_DIR}/scripts/install_env.sh" "${INSTALL_PREFIX}" || fail "安装后环境配置失败"
 # 子进程内的 export 不会带回本脚本，此处同步当前会话变量
+# （PYTHONPATH 叠加幂等：同一会话内重跑构建不叠加）
 export YOMK_PREFIX_PATH="${INSTALL_PREFIX}"
 PY_SITE_DIR=$(ls -d "${INSTALL_PREFIX}"/lib/python*[0-9].[0-9]*/site-packages 2>/dev/null | head -1)
 if [ -n "${PY_SITE_DIR}" ]; then
-    export PYTHONPATH="${PY_SITE_DIR}:${PYTHONPATH}"
+    case ":${PYTHONPATH}:" in
+        *":${PY_SITE_DIR}:"*) ;;
+        *) export PYTHONPATH="${PY_SITE_DIR}:${PYTHONPATH}" ;;
+    esac
 fi
 # -------------el 4. 安装后系统级配置（与手动 CMake 安装共用 scripts/install_env.sh） ----------------
 
