@@ -5,6 +5,17 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 
 # YomkServerPy 模块化编程框架
 
+## 分发与适用版本
+
+- 本 skill 面向基于 YomkServerPy 开发的下游用户（人类开发者与 AI 助手），**可被下游工程携带使用**：`template/`、`examples/`、`docs/`、`test/run_*.sh` 质量工具均属框架仓库（YomkServerPy 仓库），下游仓库中不存在属正常现象，不影响本 skill 的使用（生成工程/扩展时按 [examples.md](examples.md) 逐文件生成即可）。
+- **适用 YomkServerPy ≥ 2.6.2**（verified 2026-12-04，取自框架 `CMakeLists.txt` `project(... VERSION 2.6.2)`）；框架破坏性变更时本 skill 随框架版本同步升级。
+- **前置条件**：Ubuntu 22.04、Python ≥ 3.10、YomkServerPy 已安装且 `YOMK_PREFIX_PATH`/`PYTHONPATH` 已由框架 `build_ubuntu.sh` 配置；`sudo` 仅扩展 `install.sh` 写 site-packages 阶段按需使用。
+- frontmatter description 中的英文片段为 AI 检索触发词，正文知识均为中文。
+
+## 文档导读
+
+三文件分工：**SKILL.md**（本文件）= 工作流与约定（做什么、按什么规则做）；**[reference.md](reference.md)** = API 契约速查（签名/返回/失败契约/并发语义）；**[examples.md](examples.md)** = 完整文件内容与运行输出（照抄可运行、对照可核验）。按下方「需求导航」直达对应章节。
+
 ## 框架概述
 
 基于 Python 的模块化服务框架，核心理念：**「一切皆服务，一切皆请求」**。
@@ -20,7 +31,34 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 | **YomkLogger** | 六级日志（控制台/文件、两级门控、代理、内省） | 发射 `log()` / 管理 `log_mgr()` |
 | **YomkServerInfo** | 服务内省（服务清单/函数清单/单函数元信息/全量拓扑） | 独立内省域入口 `srv_info()`（`services/functions/fn_url/all`） |
 
-唯一形态：按域显式导入（`from yomk.server import server` 等，无伞门面）。全部能力经七个链式域入口暴露（内省读族在 `srv_info()` 域）：**累积环节**（`url/msg/srv/key/group/value/fn_name/fn/loop/handle_fn/msg/tag` 等）定位目标并返回 builder 自身，**终结环节**（`request/init/create/add/remove/set/install/uninstall/call/post/post_wait/start/stop/destroy/get/apply/run` 与内省读族）无参执行并返回结果。链须单表达式内联使用；`log()` 域入口在调用行捕获位置前缀，**禁止缓存 builder 对象**。三态返回统一口径 `ResStatus.Succeeded/Failed/Invalid`。
+唯一形态：按域显式导入（`from yomk.server import server` 等，无伞门面）。全部能力经七入口链式域暴露（**六模块七入口**口径：模块 = 六个功能组件，入口 = 七个链式域入口——log 模块拆 `log()`/`log_mgr()` 两个，内省读族在 `srv_info()` 域；口径唯一权威出处见 [reference.md](reference.md) 开头「术语口径」节）：**累积环节**（`url/msg/srv/key/group/value/fn_name/fn/loop/handle_fn/msg/tag` 等）定位目标并返回 builder 自身，**终结环节**（`request/init/create/add/remove/set/install/uninstall/call/post/post_wait/start/stop/destroy/get/apply/run` 与内省读族）无参执行并返回结果。链须单表达式内联使用；`log()` 域入口在调用行捕获位置前缀，**禁止缓存 builder 对象**。三态返回统一口径 `ResStatus.Succeeded/Failed/Invalid`。
+
+## 快速上手（端到端）
+
+从零到跑通的最短路径（人类用户线性走完即完成首次集成；AI 生成代理按任务一/二/三的执行指令工作）：
+
+1. **生成工程**：按任务一生成完整骨架（或复制框架仓库 `template/project/`，排除 `__pycache__` 等构建产物）
+2. **检查环境**：工程目录 `bash check_env.sh`——环境/依赖就绪检查（PYTHONPATH 由框架安装环节配置）
+3. **运行**：`python3 main.py`——内置服务与 `/ConfigService` 启动日志输出即跑通（真实输出样例见 [examples.md](examples.md) 示例0「运行输出」；非交互环境 `input()` 遇 EOF 走优雅关闭自动退出）
+4. **改一行业务**：按任务二给服务加一个端点（载荷/URL 常量/服务方法/init 安装四处），重新运行，新端点出现在启动日志
+5. **核验理解**：对照 [examples.md](examples.md) 各示例「运行输出」块核对链式调用的实际行为
+
+## 需求导航
+
+| 需求 | 入口 |
+|---|---|
+| 创建新工程 | 任务一（examples.md 示例0） |
+| 工程中添加服务/新功能 | 任务二（examples.md 示例1） |
+| 全局状态（Context） | [reference.md](reference.md) Context 域（examples.md 示例2） |
+| 事件循环（EventLoop） | [reference.md](reference.md) EventLoop 域（示例3） |
+| 公共函数池（FunctionPool） | [reference.md](reference.md) FunctionPool 域（示例4） |
+| 日志（Logger） | [reference.md](reference.md) Logger 域（示例6） |
+| 调试/内省 | 任务二「服务内省」+ reference.md srv_info 域（示例5） |
+| 创建独立扩展库 | 任务三（examples.md 示例7） |
+| 优雅关闭/服务删除/弱绑定 | 任务二对应小节 + reference.md server 域 |
+| 运行报错 | reference.md「常用失败契约字符串」表 |
+| API 签名/返回/并发语义/失败契约 | [reference.md](reference.md) |
+| 完整文件内容/运行输出 | [examples.md](examples.md) |
 
 ### 触发条件与强制行为
 
@@ -41,7 +79,7 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 
 ### 目录结构
 
-```
+```text
 TemplateProject/
 ├── main.py               // 入口：server().boot(MyBoot(...)).run() 启动
 ├── boot/
@@ -70,11 +108,24 @@ TemplateProject/
 5. 运行方式：`bash check_env.sh` 检查环境（PYTHONPATH 由框架安装环节配置）→ `python3 main.py`
 6. **版本号传递**：工程版本在 `typedefine/TypeDefine.py` 定义 `APP_VERSION` 常量（单一来源：本文件），由 `ConfigService` 的 `/version` 接口返回（不放 config.json），`MyBoot.after()` 请求该接口并输出版本号
 
-### 生成规则
+### 生成规则（本节为生成代理的执行指令；其余章节面向开发者阅读）
 
-- **优先复制模板**：本 skill 所在 `skills/` 目录的上层即 YomkServerPy 仓库根；若其下存在 `template/project/` 目录，**优先整体复制并替换 `TemplateProject` 占位符**——与模板零漂移且省时；目录不存在时按 [examples.md](examples.md) 示例0 逐文件生成
+- **优先复制模板**：若框架仓库（YomkServerPy 仓库）存在 `template/project/` 目录，优先整体复制并替换 `TemplateProject` 占位符（替换范围见下方「占位符与替换自检清单」）——与模板零漂移且省时；**复制时排除 `__pycache__` 等构建产物**；模板目录不存在（下游工程未携带框架仓库）属正常，按 [examples.md](examples.md) 示例0 逐文件生成
+- 完整文件内容参见 [examples.md](examples.md) 示例0
 - 将 `TemplateProject` 替换为用户指定名称
-- 所有文件必须完整生成，确保 `python3 main.py` 可直接运行
+- 所有文件必须完整生成，确保 `python3 main.py` 可直接运行；**验收双轨**（同「验证与质量」）：生成代理环境（无 sudo/非交互）以 `bash check_env.sh` 通过 + `python3 main.py` 启动日志正常为准（`input()` 遇 EOF 走优雅关闭自动退出，无交互可行）；完整验收（交互观察日志、回车退出）留给具备 sudo 与交互条件的人类用户
+
+### 占位符与替换自检清单（工程）
+
+| 占位符 | 出现位置 | 替换为 |
+|---|---|---|
+| `TemplateProject` | 工程根目录名、README 标题、启动日志 `config name` 输出 | 工程名（PascalCase） |
+| `/ConfigService` 等路由名 | 服务 `set_name(...)`、启动列表、URL 常量 | 实际服务名（保留 `/` 前缀） |
+| `XxxService` / `Xxx` | 新增业务服务的文件名、类名、路由名 | 业务名（PascalCase） |
+
+Python 版无 C++ `prj` 命名空间占位（消息 `TYPE_NAME` 随模块自动生成，无需替换）；扩展占位符清单见任务三。
+
+替换完成后自检（应零命中）：`grep -rn "TemplateProject" <工程目录>/`
 
 ## 任务二：扩展业务服务
 
@@ -188,7 +239,7 @@ srv_info().all()                                   # 全量拓扑（ServiceInfo 
 
 ### 目录结构（模板实名）
 
-```
+```text
 ExtensionName/                        // 扩展仓库根（域名 extension → 用户指定名）
 ├── src/yomk/
 │   ├── msgs/<域>/            // 消息子包（并入框架 yomk.msgs 命名空间段）
@@ -225,18 +276,34 @@ ExtensionName/                        // 扩展仓库根（域名 extension → 
 9. **README 使用示例完整可复制**：使用示例必须提供完整的 main.py（含按域 import、`server().init()`、`server().srv(...).create()` 显式注册扩展服务、`url(...).msg(...).request()` 与输出），用户复制后即可运行；不得只提供请求代码片段
 10. **不适用项（语言差异）**：无 CMake 包导出（原生 import 即引用）、无 ldconfig 注册（site-packages 已在 PYTHONPATH 内）、无 include/src 头文件分层（域 `__init__.py` re-export 即对外接口）
 
-### 生成规则
+### 生成规则（本节为生成代理的执行指令；其余章节面向开发者阅读）
 
-- **优先复制模板**：本 skill 所在 `skills/` 目录的上层即 YomkServerPy 仓库根；若其下存在 `template/extension/` 目录，优先复制并替换域名/类名占位符（模板实名：`src/yomk/extension/` + `src/yomk/msgs/extension/` + `src/yomk/url/extension/`、服务文件 `ExtensionService.py`、消息文件 `ExtensionMsg.py`、测试 `test/test_extension.py`）；目录不存在时按 [examples.md](examples.md) 示例7 逐文件生成
-- 将扩展名（域名）替换为用户指定名称
-- 所有文件必须完整生成，确保 `bash install.sh` 可直接安装运行
+- **优先复制模板**：若框架仓库（YomkServerPy 仓库）存在 `template/extension/` 目录，优先复制并替换域名/类名占位符（模板实名：`src/yomk/extension/` + `src/yomk/msgs/extension/` + `src/yomk/url/extension/`、服务文件 `ExtensionService.py`、消息文件 `ExtensionMsg.py`、测试 `test/test_extension.py`；替换范围见下方「占位符与替换自检清单（扩展）」）——与模板零漂移且省时；**复制时排除 `__pycache__` 等构建产物**；模板目录不存在（下游工程未携带框架仓库）属正常，按 [examples.md](examples.md) 示例7 逐文件生成
+- 完整文件内容参见 [examples.md](examples.md) 示例7
+- 按「占位符与替换自检清单（扩展）」替换占位符：域目录名用扩展名蛇形小写，类名/文件名用扩展名 PascalCase
+- 所有文件必须完整生成，确保 `bash install.sh` 可直接安装运行；**验收双轨**（同「验证与质量」）：生成代理环境以 staging 方式（扩展 `src/` 三个叶子目录并入框架安装树的 `yomk/` 下，不安装、不动 site-packages）运行 `test/test_extension.py` 通过为准；完整验收（`bash install.sh` 安装 + 仅含 site-packages 的 PYTHONPATH 新终端验证 `import yomk.<域>`）留给具备 sudo 与交互条件的人类用户
+
+### 占位符与替换自检清单（扩展）
+
+| 占位符 | 出现位置 | 替换为 |
+|---|---|---|
+| `ExtensionName` | 扩展根目录名、README 标题 | 扩展名（PascalCase） |
+| `extension` 域名 | 域目录（`src/yomk/extension/`、`src/yomk/msgs/extension/`、`src/yomk/url/extension/`）、import 语句、安装目标路径 | 扩展名蛇形小写 |
+| `ExtensionService` / `XxxService` | 服务文件名、类名、服务路由 `/ExtensionService` | `<扩展名>Service`（PascalCase） |
+| `ExtensionMsg` / `ExtEchoReq` / `ExtEchoRsp` | 消息文件名、消息类名 | `<扩展名>Msg` / `<业务>Req` / `<业务>Rsp` |
+| `EXTENSION_ECHO` / `EXTENSION_VERSION` | URL 常量名（URL 常量池） | `<扩展名全大写>_<端点>` |
+| `test_extension` | 测试文件名 `test/test_extension.py` | `test_<扩展名>`（snake_case） |
+
+Python 版无 C++ `ext` 命名空间段占位（消息 `TYPE_NAME` 随模块自动生成，如 `yomk.msgs.extension.ExtEchoReq` 随域名替换自动跟随）；工程占位符清单见任务一。
+
+替换完成后自检（应零命中）：`grep -rn "ExtensionName\|EXTENSION_" <扩展目录>/`
 
 ### 继续扩展
 
 在已有扩展中添加新功能：
 
 1. **服务类添加功能函数**（`src/yomk/<域>/ExtensionService.py`）：`install_func` + 实现
-2. **测试程序添加测试用例**（`test/test_extension_name.py`，与包内测试文件同步改名）
+2. **测试程序添加测试用例**（`test/test_extension.py`，域名替换时文件名同步改名）
 3. **README 功能表添加行**
 
 ## 服务删除与弱绑定回调
@@ -261,7 +328,7 @@ class MyService(YomkService):
         return 0
 ```
 
-- `weak_func(func, discard=None)` 的 `discard` 声明失效丢弃形态（三种形态均同时打错误日志）：`"response"` → `Failed` + 契约消息 `"service has been deleted or unregistered, callback ignored."`；`"check"`（checker 用）→ 放行 `CheckStatus.eAccept`；`"none"`（void 语义回调）→ `None`。`discard=None` 未显式声明时由**消费槽位注册期按 API 形态自动填充缺省**（checker→`"check"`、monitor→`"none"`、函数池/事件循环→`"response"`，未过槽位直调兜底 `"response"`）；显式声明与槽位不符时**注册期立即 diag_error**（早于回调真正被调用），携带具体值。
+- `weak_func(func, discard=None)` 声明失效丢弃形态；三形态契约值、槽位自动填充缺省与注册期 diag_error 规则详见 [reference.md](reference.md)「weak_func 与 discard 三形态」节（本节保留用法与四类场景示例）。
 - **双层判活**：包装层查服务注销标志，调用层查服务表命中；服务删除即刻失效。
 - `install_func("/x", self.method)` 注册到**本服务**函数表已自动弱绑定，无需手动处理。
 - 覆写 `deinit()` 主动停止**非弱绑定路径**的残留引用（如自持线程、外部订阅句柄）并注销外部子系统登记。
@@ -269,7 +336,7 @@ class MyService(YomkService):
 
 ## 优雅关闭（shutdown）
 
-`server().shutdown()` 关闭服务器：**幂等**，假定主线程调用。序列为——拒绝新请求并排空/join 异步请求池 → 清空服务表逐个 `deinit`，在途请求安全执行完毕后服务才释放（排空路径不置位注销标志、不记删除 WARN）。
+`server().shutdown()` 关闭服务器：**幂等**，假定主线程调用；排空序列步骤细节（拒新 → 排空/join 异步请求池 → 清空服务表逐个 `deinit` → 在途请求安全执行完毕后服务才释放）见 [reference.md](reference.md) server() 域「shutdown 排空序列」。
 
 - **deinit 的四个触发时机**：`srv_name(n).remove()` 删除单个服务；`shutdown()` 关闭全部服务；同名服务被 `add()` 热替换（旧服务先置位注销标志并 deinit，新服务随后 init）；进程退出 atexit 兜底（忘记 shutdown 时）。
 - **关闭后不支持二次 init**：init 进程内幂等由 once 标志把关，`shutdown()` 之后再次 `init()` 不会重建服务器，全部入口回到未初始化守卫态（终结动作 `Invalid`/`-1`、异步丢弃并记诊断、类型化读回退默认值；守卫消息 `"YomkServer is not initialized"`）。
@@ -303,20 +370,20 @@ class MyService(YomkService):
 - 文件日志先注册再发射：`log_mgr().dir(d).file(name).create()` → `log().to_file(name).tag(tag).info(*args)`（`to_file` 未知名 `Failed`、不惰性创建）
 - 输出行格式：`[YYYY-MM-DD HH:MM:SS.mmm] [INFO ] [tag] [行号] 内容`
 - 叙事横幅/演示输出走 `print`，不占日志通道
-- 详细语义（两级门控、代理、内省归因）见仓库根 [docs/YomkLogger.md](../../docs/YomkLogger.md)
+- 详细语义（两级门控、代理、内省归因）见框架仓库根 [docs/YomkLogger.md](../../docs/YomkLogger.md)
 
 ## 验证与质量
 
-工程生成后按下述口径自证：
+工程/扩展生成或修改后按下述口径自证。**验收双轨**：生成代理环境（无 sudo/非交互）以代理轨道通过为准；完整验收（交互观察日志、回车退出、新终端 import 验证）留给具备 sudo 与交互条件的人类用户。
 
-1. **运行验证**：工程目录 `bash check_env.sh`（环境/依赖就绪）→ `python3 main.py`；观察六级别日志行与业务请求响应输出，进程退出无未捕获异常
+1. **运行验证（代理轨道）**：工程目录 `bash check_env.sh`（环境/依赖就绪）→ `python3 main.py`（stdin 可为 /dev/null——`input()` 遇 EOF 走优雅关闭自动退出），启动日志（install func / started successfully / config name 等）输出正常、无未捕获异常；扩展以 staging 方式运行 `test/test_extension.py` 通过（方式见任务三「生成规则」）
 2. **测试约定**：工程 `test/` 内为独立可执行脚本，逐用例输出 `[PASS]/[FAIL]` 与 `Test Summary`，存在失败时退出码为 1；驱动侧 `print`，服务体内走日志通道
-3. **框架全量回归**（改动框架源码后）：仓库根 `./build_ubuntu.sh` 构建 → `./test/run_tests.sh` 全量用例全绿
-4. **静态检查**（改动框架源码后）：仓库根 `bash test/run_static_checks.sh`——ruff（E4/E7/E9/F 规则集，零告警）+ mypy（零告警）双门禁，输出 `[PASS]` 与日志目录
+3. **框架全量回归**（改动框架源码后，框架仓库内轨道）：框架仓库根 `./build_ubuntu.sh` 构建 → `./test/run_tests.sh` 全量用例全绿 → `./test/run_examples.sh` 六示例冒烟全过（29/29 + 6/6 为验收口径）
+4. **静态检查**（改动框架源码后）：框架仓库根 `bash test/run_static_checks.sh`——ruff（E4/E7/E9/F 规则集，零告警）+ mypy（零告警）双门禁，输出 `[PASS]` 与日志目录
 
 ## 详细参考
 
-- 完整工程代码与逐场景示例：[examples.md](examples.md)（示例0–7）
-- API 与数据结构详细参考：[reference.md](reference.md)
-- 语义文档（契约实串与注意事项权威源，仓库根 `docs/`）：[YomkServer](../../docs/YomkServer.md)、[YomkMsg](../../docs/YomkMsg.md)、[YomkLogger](../../docs/YomkLogger.md)、[YomkContext](../../docs/YomkContext.md)、[YomkEventLoop](../../docs/YomkEventLoop.md)、[YomkFunctionPool](../../docs/YomkFunctionPool.md)、[YomkServerInfo](../../docs/YomkServerInfo.md)
-- 可运行示例（仓库根 `examples/`）：`ExampleYomkService.py`、`ExampleYomkContext.py`、`ExampleYomkEventLoop.py`、`ExampleYomkFunctionPool.py`、`ExampleYomkLogger.py`、`ExampleYomkServerInfo.py`
+- 完整工程代码与逐场景示例：[examples.md](examples.md)（顶部目录：示例0 工程模板 / 示例1 添加服务 / 示例2 Context / 示例3 EventLoop / 示例4 FunctionPool / 示例5 内省 / 示例6 Logger / 示例7 扩展库；各示例附「运行输出」实测块，可对照核验链式调用的实际行为）
+- 六模块七入口链式 API 速查（签名/返回值/失败契约/并发语义；术语口径见 reference.md 开头「术语口径」节）：[reference.md](reference.md)
+- 语义文档（契约实串与注意事项权威源，框架仓库根 `docs/`）：[YomkServer](../../docs/YomkServer.md)、[YomkMsg](../../docs/YomkMsg.md)、[YomkLogger](../../docs/YomkLogger.md)、[YomkContext](../../docs/YomkContext.md)、[YomkEventLoop](../../docs/YomkEventLoop.md)、[YomkFunctionPool](../../docs/YomkFunctionPool.md)、[YomkServerInfo](../../docs/YomkServerInfo.md)
+- 可运行示例程序（框架仓库 `examples/`）：`ExampleYomk{Service,Context,EventLoop,FunctionPool,Logger,ServerInfo}.py`（分步覆盖各模块全部 API），配套运行输出样例见 [examples.md](examples.md) 各示例的「运行输出」块

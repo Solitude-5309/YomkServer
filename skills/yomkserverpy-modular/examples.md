@@ -1,13 +1,24 @@
 # YomkServerPy 工程示例
 
-创建新工程**优先复制仓库根 `template/project/`**（扩展库复制 `template/extension/`）并替换占位符——与模板零漂移且省时；以下示例0/示例7 即模板的等价逐文件生成形态，模板目录不存在时按此逐文件生成。所有 API 均为七域入口链式形态（`server()/ctx()/fn_pool()/event_loop()/log()/log_mgr()/srv_info()`，累积前置、无参终结）。
+> 示例0 / 示例7 以框架仓库（YomkServerPy 仓库）`template/project/`、`template/extension/` 为蓝本，核心代码与模板一致，README 为删节版。**模板为权威源：修改模板必须同步本文对应文件段**（模板中 `TemplateProject`/`extension` 即占位符实例）。**生成工程/扩展时优先复制模板目录并替换占位符（复制时排除 `__pycache__` 等构建产物）**；模板目录不存在时按下文逐文件生成。所有 API 均为六模块七入口链式形态（`server()/ctx()/fn_pool()/event_loop()/log()/log_mgr()/srv_info()`，累积前置、无参终结；术语口径唯一权威出处见 [reference.md](reference.md) 开头「术语口径」节）。
+
+## 目录
+
+- [示例0：标准工程模板（创建新工程时必须生成）](#示例0标准工程模板创建新工程时必须生成)
+- [示例1：扩展业务服务（在已有工程中添加新服务）](#示例1扩展业务服务在已有工程中添加新服务)
+- [示例2：上下文 Checker/Monitor](#示例2上下文-checkermonitor)
+- [示例3：EventLoop 异步事件处理](#示例3eventloop-异步事件处理)
+- [示例4：FunctionPool 公共函数池](#示例4functionpool-公共函数池)
+- [示例5：服务内省（调试）](#示例5服务内省调试)
+- [示例6：日志](#示例6日志)
+- [示例7：创建扩展库（yomk 命名空间并入形态）](#示例7创建扩展库yomk-命名空间并入形态)
 
 ## 示例0：标准工程模板（创建新工程时必须生成）
 
-将 `TemplateProject` 替换为用户指定的工程名，所有文件必须完整生成。本节与仓库根 `template/project/` 逐文件零漂移（漂移即以模板为准修正本节）。
+将 `TemplateProject` 替换为用户指定的工程名，所有文件必须完整生成。本节与框架仓库根 `template/project/` 逐文件零漂移（漂移即以模板为准修正本节）。
 
 ### 目录结构
-```
+```text
 TemplateProject/
 ├── main.py
 ├── boot/
@@ -61,6 +72,7 @@ from yomk.log import log
 from yomk.msgs import String
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs.YomkMsg import unpack
+
 
 class MyBoot(YomkBoot):
     def __init__(self, srv_names):
@@ -526,6 +538,23 @@ main.py → boot/MyBoot.py 一条线读完全部要素，启动运行即可在�
 > 更多框架能力（call 服务内直调、日志代理与文件日志、EventLoop 内省/stop/destroy、FunctionPool 卸载与元信息查询等）模板不演示，见 docs/ 各文档。
 ````
 
+**运行输出**（实测：临时目录复制模板工程后运行 `python3 main.py`（stdin=/dev/null，EOF 触发优雅关闭自动退出），YomkServerPy 2.6.2；节选）：
+
+```text
+[2026-12-04 16:16:15.020] [INFO ] [MyBoot::before] [24] starting...
+[2026-12-04 16:16:15.020] [INFO ] [ConfigService::init] [30] install func [ /load /get /set /reload /version ] to  /ConfigService
+[2026-12-04 16:16:15.020] [INFO ] [MyBoot::after] [54] started successfully.
+[2026-12-04 16:16:15.020] [INFO ] [MyBoot::after] [60] config name:  TemplateProject
+[2026-12-04 16:16:15.020] [INFO ] [MyBoot::after] [67] project version:  0.0.1
+[2026-12-04 16:16:15.020] [INFO ] [MyBoot::after] [73] config description:  Create a new project based on YomkServerPy
+[2026-12-04 16:16:15.020] [INFO ] [MyBoot::after] [83] ---- ConfigService 内省（/functions， 5  个端点）----
+...（中略：/get /load /reload /set /version 五端点的期望消息与语义描述逐条输出）...
+[2026-12-04 16:16:15.021] [INFO ] [MyBoot::after] [93] async get name:  TemplateProject
+[2026-12-04 16:16:15.021] [INFO ] [MyBoot::after] [120] fn_pool concat:  TemplateProject!
+[2026-12-04 16:16:15.021] [INFO ] [main] [6] running, press Enter to exit.
+[2026-12-04 16:16:15.022] [INFO ] [MyBoot::after] [103] event loop got:  hello from loop
+```
+
 ## 示例1：扩展业务服务（在已有工程中添加新服务）
 
 演示在示例0基础上添加 `UserService`，展示完整的扩展流程。
@@ -549,6 +578,7 @@ class UserInfo(YomkMsg):
 ### 2. 创建服务（services/UserService.py）
 ```python
 from interfaces.ProjectMsg import *
+from interfaces.ConfigServiceUrl import CFG_GET   # URL 常量（请求链一律引用常量，不裸写字符串字面量）
 
 class UserService(YomkService):
     def __init__(self, server):
@@ -574,8 +604,8 @@ class UserService(YomkService):
 
     def create_user(self, msg):
         log().tag("UserService").info("create user: ", msg.name)
-        # 跨服务调用示例：读取配置
-        cfg_resp = server().url("/ConfigService/get").msg(ConfigKey("name")).request()
+        # 跨服务调用示例：读取配置（请求链一律引用 URL 常量，不裸写字符串字面量）
+        cfg_resp = server().url(CFG_GET).msg(ConfigKey("name")).request()
         return Response(ResStatus.Succeeded, "user created")
 ```
 
@@ -598,6 +628,28 @@ cur_srvs = {
 server().boot(MyBoot(["/ConfigService", "/UserService"])).run()
 ```
 
+**运行输出**（实测：`PYTHONPATH=<框架 site-packages> python3 examples/ExampleYomkService.py`（stdin=/dev/null，末尾按回车退出），YomkServerPy 2.6.2，节选。该程序为框架核心 API 全景演示，与示例1 的服务编写方式互为参照）：
+
+```text
+[2026-12-04 16:22:14.837] [INFO ] [arm.demo] [384] 机械臂控制 x YomkService 示例：控制柜一次上电会话贯穿 8 个场景，覆盖服务定义与调用全部用户接口
+[2026-12-04 16:22:14.837] [INFO ] [arm.demo] [385] 日志按 tag 分层：arm.demo=叙事与结果 / arm.boot=启动编排 / arm.motion=运动服务函数体 / arm.telemetry=留痕服务函数体（同步调用在调用方线程执行）
+[2026-12-04 16:22:14.837] [INFO ] [arm.demo] [98] ========== 场景 1：控制柜上电与工位注册（server().version() / server().instance() / server().create() / server().boot().run() / srv_info().services()）==========
+[2026-12-04 16:22:14.838] [INFO ] [arm.demo] [182] [server().version()] version=2.6.2
+[2026-12-04 16:22:14.838] [INFO ] [arm.demo] [183] [server().instance()] instance=ready
+[2026-12-04 16:22:14.838] [INFO ] [arm.motion] [30] init: install /echo (no meta), /move [msgs.MoveCmd] + description
+[2026-12-04 16:22:14.838] [INFO ] [arm.demo] [142] [server().create() /MotionService] ret=0(成功)
+[2026-12-04 16:22:14.838] [INFO ] [arm.boot] [33] before: prepare resources before services (none needed here)
+[2026-12-04 16:22:14.838] [INFO ] [arm.boot] [38] start: register services from creator map
+[2026-12-04 16:22:14.838] [INFO ] [arm.telemetry] [33] 留痕服务实例 #1 创建
+[2026-12-04 16:22:14.838] [INFO ] [arm.telemetry] [52] init: install /record, register telemetry_hook
+[2026-12-04 16:22:14.838] [INFO ] [arm.boot] [51] after: post-start tasks (warmup, notify, ...)
+[2026-12-04 16:22:14.838] [INFO ] [arm.demo] [142] [server().boot().run() ArmBoot] ret=0(成功)
+...（中略）...
+[2026-12-04 16:22:14.838] [INFO ] [arm.demo] [98] ========== 场景 2：通讯自检与寻址异常（server().url().request()）==========
+[2026-12-04 16:22:14.838] [INFO ] [arm.demo] [120] [server().url().request() /MotionService/echo] status=0(Succeeded 成功), msg="echo success", data="echo: ping"
+[2026-12-04 16:22:14.839] [INFO ] [arm.demo] [120] [server().url().request() /GhostService/echo] status=1(Failed 拒绝或不存在), msg="service not found: /GhostService"
+```
+
 ---
 
 ## 示例2：上下文 Checker/Monitor
@@ -607,10 +659,10 @@ from yomk.msgs import String
 from yomk.msgs.ctx import CheckStatus
 from yomk.msgs.YomkMsg import unpack
 
-# 检查函数：只允许非空字符串（ctx.value 是消息实例，先 unpack 再取值）
+# 检查函数：只允许非空字符串（ctx.value 是消息实例；unpack 结果判真假——判真取 r.msg.value）
 def non_empty_checker(ctx) -> CheckStatus:
-    text = unpack(ctx.value, String)
-    if text is None or text.value.strip() == "":
+    r = unpack(ctx.value, String)
+    if not r or r.msg.value.strip() == "":
         return CheckStatus.eReject
     return CheckStatus.eAccept
 
@@ -676,6 +728,23 @@ class GuardService(YomkService):
         log().info("guard changed:", ctx.value)
 ```
 
+**运行输出**（实测：`PYTHONPATH=<框架 site-packages> python3 examples/ExampleYomkContext.py`（stdin=/dev/null），YomkServerPy 2.6.2，节选）：
+
+```text
+[2026-12-04 16:22:15.187] [INFO ] [arm.demo] [550] 机械臂控制 x YomkContext 示例：一次作业会话贯穿 8 个场景，覆盖全部上下文 API
+[2026-12-04 16:22:15.188] [INFO ] [arm.demo] [551] 日志按 tag 分层：arm.demo=叙 事与结果 / arm.guard=校验 / arm.watch=通知 / arm.telemetry=上报
+[2026-12-04 16:22:15.188] [INFO ] [arm.demo] [91] ========== 场景 1：控制柜上电 初始化（/YomkContext/create）==========
+[2026-12-04 16:22:15.188] [INFO ] [arm.demo] [109] [/YomkContext/create arm.mode] status=0(Succeeded 成功)
+[2026-12-04 16:22:15.188] [INFO ] [arm.demo] [109] [/YomkContext/create arm.speed_ratio] status=0(Succeeded 成功)
+[2026-12-04 16:22:15.188] [INFO ] [arm.demo] [109] [/YomkContext/create arm.servo_power] status=0(Succeeded 成功)
+[2026-12-04 16:22:15.187] [WARN ] [Yomk] [/home/fastdds/workspace/git_store/YomkServerPython/examples/ExampleYomkContext.py:122] [log_action] context key 'arm.mode' already exists
+[2026-12-04 16:22:15.188] [INFO ] [arm.demo] [109] [/YomkContext/create arm.mode (重复)] status=1(Failed 拒绝或不存在)
+[2026-12-04 16:22:15.188] [INFO ] [arm.demo] [144] [验证] 重复创建同名键 -> Failed(context key 'arm.mode' already exists)：创建排他，更新请用 SET
+...（中略）...
+[2026-12-04 16:22:15.492] [INFO ] [arm.demo] [144] [验证] 键值表已空：机械臂会话结束，共享状态全部下线
+[2026-12-04 16:22:15.493] [INFO ] [arm.demo] [563] ========== 示例结束：按回车退出 ==========
+```
+
 ---
 
 ## 示例3：EventLoop 异步事件处理
@@ -687,7 +756,7 @@ from yomk.msgs.YomkMsg import unpack
 
 def task_handler(msg) -> Response:
     text = unpack(msg, String)
-    log().tag("worker").info("processing: ", text.value if text else "<non-String>",
+    log().tag("worker").info("processing: ", text.msg.value if text else "<non-String>",
                              " in thread ", threading.get_ident())
     return Response(ResStatus.Succeeded, "task done")
 
@@ -730,6 +799,26 @@ event_loop().loop("worker_loop").destroy()
 ```
 
 注：`post()` 三态仅表示入队结果，执行结果经 `.on_done(cb)` 回调恰一次（未注册则丢弃；handler 异常/销毁丢弃同样经其以 Failed 终结）；`post_wait()` 返回值即处理函数的执行结果（语义同 request）；事件未带 handler 回落默认处理函数，两者皆空结果为 Failed "event has no handler bound"；工作线程内调用 `post_wait` 触发死锁自检（本线程直接执行该事件就地返回，诊断 `"EventLoop: <loop名> post wait in worker thread detected deadlock, directly execute current event to resolve deadlock"`）；服务成员函数作处理函数或 on_done 回调须 `self.weak_func(...)`。
+
+**运行输出**（实测：`PYTHONPATH=<框架 site-packages> python3 examples/ExampleYomkEventLoop.py`（stdin=/dev/null），YomkServerPy 2.6.2，节选）：
+
+```text
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [445] 机械臂产线 x YomkEventLoop 示例：一次班次贯穿 8 个场景，覆盖全部事件循环 API
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [446] 日志按 tag 分层：arm.demo=叙 事与结果 / arm.motion=运动循环线程 / arm.teach=示教循环线程
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [76] ========== 场景 1：产线开班启 动运动循环（/YomkEventLoop/start(loop+handle_fn+msg_name 全累积) / /YomkEventLoop/entry_info）==========
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [94] [/YomkEventLoop/start motionLoop] status=0(Succeeded 成功)
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [96] [/YomkEventLoop/entry_info motionLoop] status=0(Succeeded 成功), msg="ok"
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [123] [/YomkEventLoop/entry_info] - motionLoop
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [124] [/YomkEventLoop/entry_info]     running: on
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [126] [/YomkEventLoop/entry_info]     pending: 0
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [127] [/YomkEventLoop/entry_info]     defaultFunc: on
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [131] [/YomkEventLoop/entry_info]     msgName: yomk.msgs.String
+[2026-12-04 16:22:15.540] [INFO ] [arm.demo] [139] [验证] running=on、defaultFunc=on：专用线程已就绪，未指定函数的事件由 motion_handle 处理
+...（中略）...
+[2026-12-04 16:22:18.752] [INFO ] [arm.demo] [96] [/YomkEventLoop/entry_info motionLoop (已销毁)] status=1(Failed 拒绝或不存在), msg="event loop 'motionLoop' does not exist"
+[2026-12-04 16:22:18.752] [INFO ] [arm.demo] [139] [验证] 对已销毁循环的一切操作 -> Failed(event loop 'motionLoop' does not exist)：not-found 惯例，销毁不可续跑
+[2026-12-04 16:22:18.752] [INFO ] [arm.demo] [458] ========== 示例结束：按回车退出 ==========
+```
 
 ---
 
@@ -799,6 +888,21 @@ class PoolUserService(YomkService):
         fn_pool().fn_name("pool_task").uninstall()
 ```
 
+**运行输出**（实测：`PYTHONPATH=<框架 site-packages> python3 examples/ExampleYomkFunctionPool.py`（stdin=/dev/null），YomkServerPy 2.6.2，节选）：
+
+```text
+[2026-12-04 16:22:18.799] [INFO ] [arm.demo] [342] 机械臂产线 x YomkFunctionPool 示例：一次班次贯穿 6 个场景，覆盖全部函数池 API
+[2026-12-04 16:22:18.799] [INFO ] [arm.demo] [343] 日志按 tag 分层：arm.demo=叙 事与结果 / arm.tool=工具函数体（调用方线程同步执行）
+[2026-12-04 16:22:18.799] [INFO ] [arm.demo] [66] ========== 场景 1：开班登记工 具函数（/YomkFunctionPool/install(name+fn) / /YomkFunctionPool/call）==========
+[2026-12-04 16:22:18.800] [INFO ] [arm.demo] [86] [/YomkFunctionPool/install tool.payloadSum] status=0(Succeeded 成功)
+[2026-12-04 16:22:18.800] [INFO ] [arm.tool] [152] 负载合计工具执行：收到 3 轴负载（调用方线程同步执行）
+[2026-12-04 16:22:18.800] [INFO ] [arm.tool] [157] 负载合计工具完成：payload=25kg
+[2026-12-04 16:22:18.800] [INFO ] [arm.demo] [91] [/YomkFunctionPool/call tool.payloadSum] status=0(Succeeded 成功), msg="payload=25kg", data="25"
+...（中略）...
+[2026-12-04 16:22:18.802] [INFO ] [arm.demo] [134] [验证] 函数清单已空：班次结束，工具柜清空，班次闭环
+[2026-12-04 16:22:18.802] [INFO ] [arm.demo] [352] ========== 示例结束：按回车退出 ==========
+```
+
 ---
 
 ## 示例5：服务内省（调试）
@@ -853,6 +957,28 @@ resp = srv_info().all()
 ```
 
 说明：自省读的是运行期服务表，注册/删除即时反映到下一次查询；函数池动态注册函数的类型元数据由 `fn_pool().msg_name(m)` 声明，未声明内省显示为空。四个内置模块另提供模块内层内省链（上下文的 `ctx().keys()/key(k).info()/groups()/all()`、EventLoop 的 `event_loop().loops()/loop(n).tag_count(n).info()/all()`、FunctionPool 的 `fn_pool().fn_names()/fn_name(n).info()/all()`、Logger 的 `log_mgr().console()/file().loggers()/info()/status()` 与 `log_mgr().all()`），API 见 [reference.md](reference.md)。完整可运行示例见仓库 `examples/ExampleYomkServerInfo.py`。
+
+**运行输出**（实测：`PYTHONPATH=<框架 site-packages> python3 examples/ExampleYomkServerInfo.py`（stdin=/dev/null），YomkServerPy 2.6.2，节选）：
+
+```text
+[2026-12-04 16:22:18.909] [INFO ] [arm.demo] [429] 机械臂产线 x YomkServerInfo  示例：一次班次贯穿 6 个场景，覆盖全部服务自省 API
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [430] 日志按 tag 分层：arm.demo=叙 事与结果 / arm.station=装配工位服务函数体（request 调用方线程同步执行）
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [73] ========== 场景 1：开班点名与 工位上线（srv_info().services() / server().create() / server().url().request()）==========
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [97] [srv_info().services()] status=0(Succeeded 成功), msg="ok"
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [132] [srv_info().services()] - /YomkContext
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [132] [srv_info().services()] - /YomkEventLoop
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [132] [srv_info().services()] - /YomkFunctionPool
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [132] [srv_info().services()] - /YomkLogger
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [132] [srv_info().services()] - /YomkServerInfo
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [181] [验证] 5 项即内置服务（/YomkContext /YomkEventLoop /YomkFunctionPool /YomkLogger /YomkServerInfo），自省服务 开箱即用无需注册
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [123] 开始执行 装配工位上线：注册 /ArmStation
+[2026-12-04 16:22:18.910] [INFO ] [arm.station] [211] init: install /report (no meta), /quality_check [__main__.QualityCheckReq] + description
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [125] [server().create() /ArmStation] ret=0(成功)
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [125] 开始执行 复查在册服务清单
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [97] [srv_info().services()] status=0(Succeeded 成功), msg="ok"
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [132] [srv_info().services()] - /ArmStation
+[2026-12-04 16:22:18.910] [INFO ] [arm.demo] [181] [验证] 清单多一项 /ArmStation 且排最前：服务名按字典序排列，注册即时反映到下一次查询
+```
 
 ## 示例6：日志
 
@@ -910,6 +1036,21 @@ log_mgr().location().show_file(True).show_func(True).apply()   # [main.py:42:<mo
 
 完整可运行示例见仓库 `examples/ExampleYomkLogger.py`（六级别、两级开关、代理消费/放行、文件日志回读与删除后惰性重建）。
 
+**运行输出**（实测：`PYTHONPATH=<框架 site-packages> python3 examples/ExampleYomkLogger.py`（stdin=/dev/null），YomkServerPy 2.6.2，节选）：
+
+```text
+[2026-12-04 16:22:18.854] [INFO ] [arm.demo] [561] 机械臂产线 x YomkLogger 示例 ：一次班次贯穿 6 个场景，覆盖全部日志 API
+[2026-12-04 16:22:18.854] [INFO ] [arm.demo] [562] 日志按 tag 分层：arm.demo=叙 事与结果 / main=默认日志器 / arm.joint=关节模块（演示自定义 tag）/ blackbox、shiftlog=文件器
+[2026-12-04 16:22:18.854] [INFO ] [arm.demo] [78] ========== 场景 1：班前点检报 文分级（log().info/warn/error/debug（六级发射，演示常用四级）+ tag 形态）==========
+[2026-12-04 16:22:18.854] [DEBUG] [main] [220] 插补周期 4ms，指令缓冲占用 12%
+[2026-12-04 16:22:18.854] [INFO ] [main] [222] 班前点检通过：产线就绪，工单 W-1024 下发
+[2026-12-04 16:22:18.854] [WARN ] [main] [224] 减速器油温 68℃，接近 70℃ 预警线
+[2026-12-04 16:22:18.854] [ERROR] [main] [226] j2 轴伺服过流，已触发保护区急停
+[2026-12-04 16:22:18.854] [INFO ] [arm.demo] [159] [验证] 四条日志级别字段各异、[行号] 即调用处：被演示的日志行夹在开始行与结果行之间，归属一目了然
+[2026-12-04 16:22:18.854] [INFO ] [arm.joint] [231] j1 轴到位，定位偏差 0.02mm
+[2026-12-04 16:22:18.854] [DEBUG] [arm.joint] [233] j1 轴电流 3.2A，力矩 12Nm
+```
+
 ---
 
 ## 示例7：创建扩展库（yomk 命名空间并入形态）
@@ -918,7 +1059,7 @@ log_mgr().location().show_file(True).show_func(True).apply()   # [main.py:42:<mo
 
 ### 目录结构（模板实名）
 
-```
+```text
 ExtensionName/
 ├── src/yomk/
 │   ├── msgs/extension/      # 消息子包（并入框架 yomk.msgs 包）
@@ -1381,7 +1522,7 @@ echo "    python3 ${SCRIPT_DIR}/test/test_extension.py"
 
 ## 框架要素对照表
 
-模板以最小业务覆盖框架扩展接入的全部核心要素（对齐 main 重设计口径）：
+模板以最小业务覆盖框架扩展接入的全部核心要素：
 
 | # | 框架要素 | 演示落点 |
 | --- | --- | --- |
@@ -1465,13 +1606,13 @@ python3 test/test_extension.py         # 就地运行测试（退出码 0 = 通�
 from yomk.server import server
 from yomk.msgs.extension import ExtEchoReq, ExtEchoRsp
 from yomk.extension import ExtensionService, extension
-from yomk.url.extension import EXTENSION_ECHO                  # 扩展 URL 常量（并入框架 yomk.url 常量池）
+from yomk.url.extension import EXTENSION_ECHO, EXTENSION_VERSION   # 扩展 URL 常量（并入框架 yomk.url 常量池）
 
 server().async_thread(1).init()
 server().srv(ExtensionService).create()   # 显式注册后 /ExtensionService/* 才可达
 
-# 版本查询：扩展链式域入口（推荐）与裸 URL 请求等价
-server().url("/ExtensionService/version").request()   # data 为 String 包 "extension v0.0.1"
+# 版本查询：统一请求接口（URL 常量）与扩展链式域入口等价
+server().url(EXTENSION_VERSION).request()              # data 为 String 包 "extension v0.0.1"
 extension().version()                                  # 同上（builder 薄封装）
 
 # 回显：链式带参终结与统一请求接口等价
@@ -1516,3 +1657,14 @@ class ExtEchoReq(YomkMsg):
 3. **调用方构造**：`server().url(EXTENSION_ECHO).msg(ExtEchoReq("hi")).request()`
    ——发送侧载荷任意（裸值也可直传），强类型由端点自行 `unpack` 守卫：传错类型时端点判假返回 `Failed` + 实际类型文案（`msg is not ...`），不再入口 `TypeError`。
 ````
+
+**运行输出**（实测：扩展 `src/` 三个叶子目录并入框架安装树的 `yomk/` 下（与 `install.sh` 装载同构的 staging 方式，不安装、不动 site-packages）后运行 `python3 test/test_extension.py`，YomkServerPy 2.6.2）：
+
+```text
+[2026-12-04 16:28:14.929] [INFO ] [test_extension] [32] version: framework=2.6.2 extension=0.0.1
+[2026-12-04 16:28:14.929] [INFO ] [ExtensionService::init] [25] install func [ /echo /version ] to  /ExtensionService
+[2026-12-04 16:28:14.929] [INFO ] [test_extension] [47] extension version OK: extension v0.0.1
+[2026-12-04 16:28:14.930] [INFO ] [test_extension] [57] extension echo OK: hello 世界
+[2026-12-04 16:28:14.930] [INFO ] [test_extension] [73] extension async OK: async
+[2026-12-04 16:28:14.931] [INFO ] [test_extension] [87] all 6 cases PASS
+```
