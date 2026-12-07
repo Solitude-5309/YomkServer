@@ -211,8 +211,8 @@ class ContextBuilder:
         self._cb_kind = "monitor"
         return self
 
-    def async_(self, on=True):
-        # 监听通知形态：缺省同步
+    def queued(self, on=True):
+        # 监听通知形态：缺省同步，true 经组监控池排队投递
         self._async_monitor = on
         return self
 

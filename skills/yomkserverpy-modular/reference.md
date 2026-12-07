@@ -153,7 +153,7 @@ class ContextChecker:
 class ContextMonitor:
     def __init__(self, key="", monitor_func=None, enable_async=False, group="main")
         # monitor_func: (ContextOpts) -> None；enable_async=False 同步形态；
-        # async 形态经 ctx().monitor_fn(fn).async_(True).apply() 设置
+        # queued 形态经 ctx().monitor_fn(fn).queued(True).apply() 设置
 
 class ContextEntryInfo:                        # /YomkContext/entry_info 单查数据；亦是 ContextGroupInfo.keys 元素
     key / type_name / enable_checker / monitor_count / async_monitor_count / group
@@ -267,7 +267,7 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 | `ctx().key(k).group(g).msg(cls)` | 切入类型化读分面，`.with_default(d).get()` → 消息实例（字段经 `.value` / `.items` 读取；`with_default` 省略回退 `None`）；`cls` **必填**且须为具体消息类（违例 → `TypeError`），`d` 须同 `TYPE_NAME` 消息或 `None`（违例 → `TypeError`）；**命中后做类型名比对**，不符记 WARN `"typed read context key '<k>' type mismatch, expect '<期望>', got '<实际>', return default value"` 并回退 `d` |
 | 同上 + `.get_copy()` | → 独立副本消息实例（读-改-写第二段：`get()` 结果的 `clone()`，命中含 default 回退；无 default 未命中返回 `None`）——改副本不写穿存储，改完经 `.value(copy).set()` 提交 |
 | `ctx().key(k).group(g).checker_fn(fn)` | `.apply()` → `ResStatus`；fn: `(ContextOpts) -> CheckStatus`；未累积任何回调直接 `apply()` 返回 `Invalid` |
-| `ctx().key(k).group(g).monitor_fn(fn).async_(on=True)` | `.apply()` → `ResStatus`；`.async_(on)` 可省略 = 同步 |
+| `ctx().key(k).group(g).monitor_fn(fn).queued(on=True)` | `.apply()` → `ResStatus`；`.queued(on)` 可省略 = 同步 |
 | `ctx().group(g).checker()` / `.monitor()` | 组级开关分面 `GroupSwitch`：`.enable()` / `.disable()` → `ResStatus`（**建组默认关**，须显式开启；开关只关断不删回调） |
 | `ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键 `ContextEntryInfo` / `.groups()` 全部组名 / `.all()` 跨组聚合 `ContextGroupInfo`，均 → `Response` |
 | — | `ctx().version()` → `str` 模块版本号（免初始化，不经请求通道；与 `yomk.ctx.__version__` 同源） |
@@ -277,7 +277,7 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 - **写路径失败契约**（裸链查 msg）：入参非法 `Invalid`——键名为空 `"context key is empty"`、set 时键空 `"set context key is empty"`、set 时 value 为空 `"set context key '<k>' failed: value is empty"`、create 时 value 为空 `"create context key '<k>' failed: value is empty"`、回调注册时键空/回调空 `"set checker/monitor key is empty"` / `"set checker key '<k>' failed: checkFunc is empty"` / `"set monitor key '<k>' failed: monitor function is empty"`、组名为空 `"group name is empty"`；业务未命中/冲突 `Failed`——键不存在 `"context key '<k>' does not exist"`、键已存在 `"context key '<k>' already exists"`、类型不匹配 `"context type not match: key '<k>', msg is not <期望 TYPE_NAME>, got '<实际>'"`、被门控拦截 `"set context key '<k>' rejected by checker"`。
 - **键级回调前提**：`checker_fn`/`monitor_fn` 只能注册到**已存在**的键（先 `create()` 再注册，未命中 `"context key '<k>' does not exist"`）。
 - **Checker 生效条件**：组开关 ON **且**该键已注册 checker 才参与门控；门控在**写锁内**执行，回调内重入 set 会死锁。
-- **Monitor 执行语义**：`async_(True)` 经该组单线程池按 set 提交序**保序**送达并排空；同步形态在写锁外即时执行（并发 set 不保证跨线程顺序）。回调收本次 set 的 `ContextOpts` 键值快照，**不保证快照实时性**（读最新值请再 `get()`）；原地修改快照与并发读竞争，禁止。
+- **Monitor 执行语义**：`queued(True)` 经该组单线程池按 set 提交序**保序**送达并排空；同步形态在写锁外即时执行（并发 set 不保证跨线程顺序）。回调收本次 set 的 `ContextOpts` 键值快照，**不保证快照实时性**（读最新值请再 `get()`）；原地修改快照与并发读竞争，禁止。
 - **组约定**：`.group()` 省略 = 缺省 `"main"`；非 main 组首次寻址惰性自动创建（组名唯一、同名复用、**不支持销毁组**、组表只增不减）；异步监控池每组自持（单线程）。
 - **值语义**：`create`/`set` 锁外 `clone()` 入表——调用方提交后改写自己句柄不影响存储、不绕过 checker/monitor；checker/monitor 收到的 `ctx.value` 即入库快照（checker 与 monitor 同一对象，与调用方句柄物理隔离）；`get()` 返回存储对象本体（零拷贝），set 后旧快照冻结（无撕裂读）。**只读契约**：python 无 const，get 出口按只读约定使用（原地修改即违约），合法修改路径是 `get_copy()` 三段式。
 - 内省：`info()` 命中 `msg` 恒 `"ok"`、`data` 为 `ContextEntryInfo`（含所属 `group`）；空 key 返回 `Invalid`、不存在 key 返回 `Failed`。

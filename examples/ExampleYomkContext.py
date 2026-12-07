@@ -437,7 +437,7 @@ def show_arm_report_pose():
     log_action("开启全局监控", "/YomkContext/enable_monitor",
                lambda: ctx().monitor().enable())
     log_action("数字孪生订阅异步位姿上报", "/YomkContext/set_monitor arm.tcp_pose (async)",
-               lambda: ctx().key("arm.tcp_pose").monitor_fn(monitor_pose_telemetry).async_(True).apply())
+               lambda: ctx().key("arm.tcp_pose").monitor_fn(monitor_pose_telemetry).queued(True).apply())
 
     log().tag("arm.demo").info(f"主线程 id: {threading.current_thread().name}")
 

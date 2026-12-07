@@ -56,7 +56,7 @@ EXPECTED_HEADS = {
         "add", "remove", "boot", "run"]),
     "ctx": ("ContextBuilder", [
         "key", "group", "value", "create", "set", "destroy", "checker_fn",
-        "monitor_fn", "async_", "apply", "checker", "monitor", "keys", "info",
+        "monitor_fn", "queued", "apply", "checker", "monitor", "keys", "info",
         "groups", "all", "msg", "version"]),
     "fn_pool": ("FnPoolBuilder", [
         "fn_name", "fn", "msg_name", "description", "msg", "install",

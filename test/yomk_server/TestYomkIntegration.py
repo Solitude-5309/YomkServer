@@ -44,6 +44,7 @@ from yomk.log.YomkLogger import YomkLogger  # 白盒测试直用内部类，非�
 
 g_failed = 0
 
+
 def check(cond, msg):
     global g_failed
     line = sys._getframe(1).f_lineno
@@ -53,13 +54,15 @@ def check(cond, msg):
         print(f"[FAIL] [line {line}] {msg}")
         g_failed += 1
 
+
 def raw_ctx(endpoint, msg):
     # 写路径链式终结收敛为 ResStatus（无 msg）；契约消息断言经 server 域
     # url/msg/request 裸链直取 Response（端点行为与链式终结一致）
     return server().url("/YomkContext/" + endpoint).msg(msg).request()
 
+
 def wait_until(
-cond, timeout_ms):
+        cond, timeout_ms):
     # 限时轮询：条件满足返回 True，超时返回 False
     deadline = time.time() + timeout_ms / 1000.0
     while time.time() < deadline:
@@ -68,24 +71,30 @@ cond, timeout_ms):
         time.sleep(0.01)
     return cond()
 
+
 def test_tmp_root():
     # 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退系统临时目录
     return os.environ.get("YOMK_TEST_TMP_ROOT") or tempfile.gettempdir()
 
+
 # ---- S3 观测计数（list.append GIL 原子承载，写于监控池线程、读于收敛等待后） ----
 g_reentry_async = []
 g_reentry_sync = []
+
 
 def on_reentry_async(ctx_obj):
     # 异步 monitor：监控池线程内同步重入 /YomkContext/set（无捕获 + append 计数）
     g_reentry_async.append(1)
     ctx().key("reentry_out").value(String("out_" + str(len(g_reentry_async)))).set()
 
+
 def on_reentry_sync(ctx_obj):
     # 同步 monitor：重入 SET 的内联观察点（每次重入 SET 恰好触发一次）
     g_reentry_sync.append(1)
 
 # S3. 异步回调内重入（async monitor -> 同步 set -> 同步 monitor）
+
+
 def test_s3_reentry(K):
     print("===== S3. 异步回调内重入（async monitor -> 同步 set -> 同步 monitor） =====")
     del g_reentry_async[:]
@@ -98,7 +107,7 @@ def test_s3_reentry(K):
           "创建 reentry_out 成功")
 
     check(ctx().key("reentry_key").monitor_fn(on_reentry_async)
-          .async_(True).apply() == ResStatus.Succeeded,
+          .queued(True).apply() == ResStatus.Succeeded,
           "挂异步 monitor（监控池线程内同步重入 /YomkContext/set）")
     check(ctx().key("reentry_out").monitor_fn(on_reentry_sync).apply() == ResStatus.Succeeded,
           "挂同步 monitor（重入 SET 的内联观察点）")
@@ -124,9 +133,12 @@ def test_s3_reentry(K):
     check(cleanup_ok, "S3 清场：OFF_MONITOR 与两键 DESTROY 全部 Succeeded")
 
 # S2. 删除内置服务契约与恢复（/YomkLogger）
+
+
 def test_s2_restore():
     print("===== S2. 删除内置服务契约与恢复（/YomkLogger） =====")
-    check(server().srv_name("/YomkLogger").remove() == 0, "删除内置 /YomkLogger 返回 0")
+    check(server().srv_name("/YomkLogger").remove()
+          == 0, "删除内置 /YomkLogger 返回 0")
     after_del = log_mgr().console().loggers()
     check(after_del.status == ResStatus.Failed
           and after_del.msg == "service not found: /YomkLogger",
@@ -142,16 +154,21 @@ def test_s2_restore():
     check(log().tag("main").info("[integration]", "s2 relink marker") == ResStatus.Succeeded,
           "重注册后日志 API 全链路可用（console_log Succeeded）")
 
+
 # ---- S1 观测计数 ----
 g_drain_calls = []
+
 
 def on_drain(ctx_obj):
     g_drain_calls.append(1)
 
 # S1. shutdown 全链路统一收尾（压轴）
+
+
 def test_s1_shutdown(N):
     print("===== S1. shutdown 全链路统一收尾（压轴） =====")
-    tmp_dir = os.path.join(test_tmp_root(), "yomk_integration_s1_" + str(os.getpid()))
+    tmp_dir = os.path.join(
+        test_tmp_root(), "yomk_integration_s1_" + str(os.getpid()))
     try:
         os.makedirs(tmp_dir, exist_ok=True)
         check(True, "S1 临时目录创建成功: " + tmp_dir)
@@ -176,10 +193,11 @@ def test_s1_shutdown(N):
 
     # 异步 monitor 投递（shutdown 排空断言主体；S3 清场时开关已关，此处重新开启）
     check(ctx().monitor().enable() == ResStatus.Succeeded, "重新开启 monitor 开关")
-    check(ctx().key("drain_key").value(String("d0")).create() == ResStatus.Succeeded, "创建 drain_key 成功")
+    check(ctx().key("drain_key").value(String("d0")).create()
+          == ResStatus.Succeeded, "创建 drain_key 成功")
     del g_drain_calls[:]
     check(ctx().key("drain_key").monitor_fn(on_drain)
-          .async_(True).apply() == ResStatus.Succeeded,
+          .queued(True).apply() == ResStatus.Succeeded,
           "挂 drain_key 异步 monitor")
     drain_set_ok = True
     for i in range(N):
@@ -227,6 +245,7 @@ def test_s1_shutdown(N):
 
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
+
 def main():
     server().async_thread(1).init()
 
@@ -240,6 +259,7 @@ def main():
         return 0
     print(f"TestYomkIntegration FAILED ({g_failed} failed)")
     return 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

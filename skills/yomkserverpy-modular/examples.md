@@ -676,7 +676,7 @@ server().init()
 ctx().key("config").value(String("default")).create()
 ctx().key("config").checker_fn(non_empty_checker).apply()          # 同步 checker
 ctx().key("config").monitor_fn(change_logger).apply()              # 同步 monitor（写锁外即时执行）
-ctx().key("config").monitor_fn(change_logger).async_(True).apply() # 异步 monitor：该组单线程池按提交序保序送达
+ctx().key("config").monitor_fn(change_logger).queued(True).apply() # 异步 monitor：该组单线程池按提交序保序送达
 
 # 组开关：建组默认关，注册回调后必须显式 enable 才生效（disable 只关断、回调保留不删除）
 ctx().group("main").checker().enable()
@@ -687,7 +687,7 @@ ctx().key("config").value(String("")).set()            # 被拒：Failed（契�
 
 # 自定义组：非 main 组首次寻址即惰性自动创建（组不支持销毁、组表只增不减；异步监控池每组自持单线程）
 ctx().group("motion").key("state").value(String("idle")).create()
-ctx().group("motion").key("state").monitor_fn(change_logger).async_(True).apply()
+ctx().group("motion").key("state").monitor_fn(change_logger).queued(True).apply()
 ctx().group("motion").monitor().enable()                          # 自定义组同样默认关，须显式开
 ctx().group("motion").key("state").value(String("running")).set()
 

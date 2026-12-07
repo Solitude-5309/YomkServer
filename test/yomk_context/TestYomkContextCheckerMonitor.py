@@ -44,6 +44,7 @@ from yomk.ctx import ctx
 
 g_failed = 0
 
+
 def check(cond, msg):
     global g_failed
     line = sys._getframe(1).f_lineno
@@ -53,6 +54,7 @@ def check(cond, msg):
         print(f"[FAIL] [line {line}] {msg}")
         g_failed += 1
 
+
 def wait_for_count(bucket, target, timeout_s):
     # 10ms 步进轮询等待计数达到 target
     for _ in range(int(timeout_s / 0.01)):
@@ -60,6 +62,7 @@ def wait_for_count(bucket, target, timeout_s):
             return True
         time.sleep(0.01)
     return len(bucket) >= target
+
 
 # ---- 文件级观测变量（每节首重置；计数用 list.append 原子承载，读取用 len） ----
 g_checker_calls = []       # checker 被调用计数
@@ -72,6 +75,7 @@ g_last_sync_value = [""]   # 最近一次同步 monitor 看到的 value（单元
 g_order = []               # 多同步 monitor 触发顺序（单次 set 内串行 append）
 g_async_order = []         # 异步 monitor 到达顺序（单线程池 worker 内 append，序即执行序）
 
+
 def reset_globals():
     g_checker_calls.clear()
     g_sync_monitor_calls.clear()
@@ -83,13 +87,16 @@ def reset_globals():
     g_order.clear()
     g_async_order.clear()
 
+
 def raw_ctx(endpoint, msg):
     # 写路径链式终结收敛为 ResStatus（无 msg）；契约消息断言经 server 域
     # url/msg/request 裸链直取 Response（端点行为与链式终结一致）
     return server().url("/YomkContext/" + endpoint).msg(msg).request()
 
-_accept = lambda c: CheckStatus.eAccept
-_noop = lambda c: None
+
+def _accept(c): return CheckStatus.eAccept
+def _noop(c): return None
+
 
 def main():
 
@@ -108,11 +115,13 @@ def main():
     check(resp.msg == "set checker key is empty", "set_checker 空 key 消息一致")
 
     resp = raw_ctx("set_checker", ContextChecker("ck_key", None, "main"))
-    check(resp.status == ResStatus.Invalid, "set_checker None checkFunc 返回 Invalid")
+    check(resp.status == ResStatus.Invalid,
+          "set_checker None checkFunc 返回 Invalid")
     check(resp.msg == "set checker key 'ck_key' failed: checkFunc is empty",
           "set_checker None checkFunc 消息一致")
 
-    resp = raw_ctx("set_checker", ContextChecker("no_such_key", _accept, "main"))
+    resp = raw_ctx("set_checker", ContextChecker(
+        "no_such_key", _accept, "main"))
     check(resp.status == ResStatus.Failed, "set_checker 不存在 key 返回 Failed")
     check(resp.msg == "context key 'no_such_key' does not exist",
           "set_checker 不存在 key 消息一致")
@@ -132,7 +141,8 @@ def main():
 
     # ============ Section 3: checker accept/reject ============
     # accept-checker，全局开启
-    ctx().key("ck_key").checker_fn(lambda c: (g_checker_calls.append(1), CheckStatus.eAccept)[1]).apply()
+    ctx().key("ck_key").checker_fn(lambda c: (
+        g_checker_calls.append(1), CheckStatus.eAccept)[1]).apply()
     ctx().checker().enable()
 
     g_checker_calls.clear()
@@ -141,7 +151,8 @@ def main():
     check(len(g_checker_calls) == 1, "accept-checker 被调用 1 次")
 
     # reject-checker 覆盖
-    ctx().key("ck_key").checker_fn(lambda c: (g_checker_calls.append(1), CheckStatus.eReject)[1]).apply()
+    ctx().key("ck_key").checker_fn(lambda c: (
+        g_checker_calls.append(1), CheckStatus.eReject)[1]).apply()
     g_checker_calls.clear()
     resp = raw_ctx("set", ContextOpts("ck_key", String("rejected"), "main"))
     check(resp.status == ResStatus.Failed, "reject-checker 下 set 返回 Failed")
@@ -183,17 +194,20 @@ def main():
     check(resp.status == ResStatus.Invalid, "set_monitor 空 key 返回 Invalid")
     check(resp.msg == "set monitor key is empty", "set_monitor 空 key 消息一致")
 
-    resp = raw_ctx("set_monitor", ContextMonitor("mon_bound", None, False, "main"))
+    resp = raw_ctx("set_monitor", ContextMonitor(
+        "mon_bound", None, False, "main"))
     check(resp.status == ResStatus.Invalid, "set_monitor None func 返回 Invalid")
     check(resp.msg == "set monitor key 'mon_bound' failed: monitor function is empty",
           "set_monitor None func 消息一致")
 
-    resp = raw_ctx("set_monitor", ContextMonitor("no_such_key", _noop, False, "main"))
+    resp = raw_ctx("set_monitor", ContextMonitor(
+        "no_such_key", _noop, False, "main"))
     check(resp.status == ResStatus.Failed, "set_monitor 不存在 key 返回 Failed")
     check(resp.msg == "context key 'no_such_key' does not exist",
           "set_monitor 不存在 key 消息一致")
 
-    resp = raw_ctx("set_monitor", ContextMonitor("mon_bound", _noop, False, "main"))
+    resp = raw_ctx("set_monitor", ContextMonitor(
+        "mon_bound", _noop, False, "main"))
     check(resp.status == ResStatus.Succeeded, "set_monitor 正常设置返回 Succeeded")
     check(resp.msg == "set context monitor success", "set_monitor 成功消息一致")
 
@@ -239,10 +253,10 @@ def main():
 
     # monitor A：抛 RuntimeError
     ctx().key("mon_throw").monitor_fn(lambda c: (g_throw_a_calls.append(1),
-                   (_ for _ in ()).throw(RuntimeError("sync monitor exception")))[0]).apply()
+                                                 (_ for _ in ()).throw(RuntimeError("sync monitor exception")))[0]).apply()
     # monitor B：抛自定义 Exception 子类
     ctx().key("mon_throw").monitor_fn(lambda c: (g_throw_b_calls.append(1),
-                   (_ for _ in ()).throw(ValueError("sync monitor custom exception")))[0]).apply()
+                                                 (_ for _ in ()).throw(ValueError("sync monitor custom exception")))[0]).apply()
     # monitor C：正常，验证异常不影响后续 monitor
     ctx().key("mon_throw").monitor_fn(lambda c: g_sync_monitor_calls.append(1)).apply()
 
@@ -285,7 +299,7 @@ def main():
         g_async_order.append(ctx_obj.value.value)
         g_async_calls.append(1)
 
-    ctx().key("mon_async").monitor_fn(on_async).async_(True).apply()
+    ctx().key("mon_async").monitor_fn(on_async).queued(True).apply()
 
     ctx().key("mon_async").value(String("a1")).set()
     ctx().key("mon_async").value(String("a2")).set()
@@ -309,7 +323,7 @@ def main():
         g_async_order.append(ctx_obj.value.value)
         g_async_calls.append(1)
 
-    ctx().key("mon_conc").monitor_fn(on_async_conc).async_(True).apply()
+    ctx().key("mon_conc").monitor_fn(on_async_conc).queued(True).apply()
 
     # N 个线程并发 set（各值可辨识）；C1 下异步入队在写锁内完成 ⇒ 入队序=提交序，
     # 单线程 FIFO 池 ⇒ 末条异步通知 = 最后一次提交的值 = 最终 CONTEXT_GET 值；
@@ -336,7 +350,8 @@ def main():
     check(reached, "并发 set 后异步 monitor 在等待窗口内全部触发（计数 == 总提交数）")
 
     # 所有写线程已 join，终值稳定
-    final_val = ctx().key("mon_conc").msg(String).with_default(String("default")).get()
+    final_val = ctx().key("mon_conc").msg(
+        String).with_default(String("default")).get()
     check(final_val.value != "default" and final_val.value != "", "读取 mon_conc 终值成功")
 
     check(len(g_async_order) == k_total, "异步顺序记录条数 == 总提交数")
@@ -390,7 +405,8 @@ def main():
     check(frozen.value == "snap2" and frozen is not ctx().key("snap_key").msg(String).get(),
           "RS.8 二次 set 后旧快照冻结（内容仍 snap2，整体替换非原地改）")
 
-    check(ctx().key("snap_key").destroy() == ResStatus.Succeeded, "RS.9 清理 snap_key")
+    check(ctx().key("snap_key").destroy() ==
+          ResStatus.Succeeded, "RS.9 清理 snap_key")
 
     # ============ Section 13: 异步 monitor 排空（deinit），末尾调用 shutdown ============
     ctx().monitor().enable()
@@ -398,7 +414,8 @@ def main():
     check(resp == ResStatus.Succeeded, "创建 mon_drain 成功")
 
     g_drain_calls.clear()
-    ctx().key("mon_drain").monitor_fn(lambda c: g_drain_calls.append(1)).async_(True).apply()
+    ctx().key("mon_drain").monitor_fn(
+        lambda c: g_drain_calls.append(1)).queued(True).apply()
 
     n = 50
     for i in range(n):
@@ -414,6 +431,7 @@ def main():
     print(("ALL PASSED" if g_failed == 0 else "SOME FAILED")
           + f" ({g_failed} failed)")
     return 0 if g_failed == 0 else 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

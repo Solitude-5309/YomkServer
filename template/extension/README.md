@@ -24,7 +24,7 @@
 | 4 | 标准消息（`String`） | version |
 | 5 | 失败分支（unpack 判假 → `Failed` + `r.error`） | echo |
 | 6 | 链式 API（`extension()` 薄封装统一请求接口） | `yomk/extension/builder.py` |
-| 7 | 同步与异步请求（`request()` / `async_(cb).request()`） | 测试程序（客户端侧） |
+| 7 | 同步与异步请求（`request()` / `async_cb(cb).request()`） | 测试程序（客户端侧） |
 | 8 | 注册与所有权（`srv(Cls).create()` 显式注册、弱绑定） | 测试程序注册行 |
 | 9 | 构建与导出（PEP 420 叶子并入 site-packages） | install.sh |
 | 10 | 发送侧载荷放行（裸值直传、接收端自守卫，Python 特有） | echo 裸值错型用例 |

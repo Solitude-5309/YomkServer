@@ -38,6 +38,7 @@ from yomk.ctx import ctx
 
 g_failed = 0
 
+
 def check(cond, msg):
     global g_failed
     line = sys._getframe(1).f_lineno
@@ -46,6 +47,7 @@ def check(cond, msg):
     else:
         print(f"[FAIL] [line {line}] {msg}")
         g_failed += 1
+
 
 def wait_for(pred, timeout_s, desc):
     # 10ms 步进轮询，超时打印 [TIMEOUT] 返回最终判定
@@ -56,6 +58,7 @@ def wait_for(pred, timeout_s, desc):
     print(f"[TIMEOUT] {desc} (timeout {int(timeout_s * 1000)} ms)")
     return pred()
 
+
 # ---- 文件级观测变量（每节首重置；计数用 list.append 原子承载，读取用 len） ----
 g_sync_mon = []        # 同步 monitor 调用计数
 g_async_mon = []       # 异步 monitor 调用计数
@@ -63,12 +66,14 @@ g_checker_calls = []   # checker 调用计数
 g_reentrant_ok = []    # monitor 内重入 ContextOpts API 成功计数
 g_illegal = []         # 非法响应计数
 
+
 def reset_globals():
     g_sync_mon.clear()
     g_async_mon.clear()
     g_checker_calls.clear()
     g_reentrant_ok.clear()
     g_illegal.clear()
+
 
 def main():
     server().async_thread(1).init()
@@ -219,14 +224,17 @@ def main():
     for w in workers:
         w.join()
 
-    check(len(ok_writer) == (t_cnt // 2) * k_cnt, "4.2 并发 set_checker 全部 Succeeded")
-    check(len(ok_reader) == (t_cnt // 2) * k_cnt, "4.3 并发 keyInfo 全部 Succeeded")
+    check(len(ok_writer) == (t_cnt // 2) * k_cnt,
+          "4.2 并发 set_checker 全部 Succeeded")
+    check(len(ok_reader) == (t_cnt // 2) *
+          k_cnt, "4.3 并发 keyInfo 全部 Succeeded")
     check(len(g_illegal) == 0, "4.4 读写并发无非法响应、无崩溃")
 
     # 并发注册后 checker 仍有效：开启 checker 后单次 set 调用 checker 一次
     ctx().checker().enable()
     g_checker_calls.clear()
-    ctx().key("conc_ck").checker_fn(lambda c: (g_checker_calls.append(1), CheckStatus.eAccept)[1]).apply()
+    ctx().key("conc_ck").checker_fn(lambda c: (
+        g_checker_calls.append(1), CheckStatus.eAccept)[1]).apply()
     sr = ctx().key("conc_ck").value(String("c1")).set()
     check(sr == ResStatus.Succeeded, "4.5 并发注册后 set 仍 Succeeded")
     check(len(g_checker_calls) == 1, "4.6 checker 有效并被调用 1 次")
@@ -237,7 +245,8 @@ def main():
     reset_globals()
     resp = ctx().key("conc_setck").value(String("s0")).create()
     check(resp == ResStatus.Succeeded, "5.1 创建 conc_setck 成功")
-    ctx().key("conc_setck").checker_fn(lambda c: (g_checker_calls.append(1), CheckStatus.eAccept)[1]).apply()
+    ctx().key("conc_setck").checker_fn(lambda c: (
+        g_checker_calls.append(1), CheckStatus.eAccept)[1]).apply()
     ctx().checker().enable()
 
     t_cnt, k_cnt = 8, 200
@@ -272,7 +281,8 @@ def main():
     resp = ctx().key("conc_setmon").value(String("n0")).create()
     check(resp == ResStatus.Succeeded, "6.1 创建 conc_setmon 成功")
     ctx().key("conc_setmon").monitor_fn(lambda c: g_sync_mon.append(1)).apply()
-    ctx().key("conc_setmon").monitor_fn(lambda c: g_async_mon.append(1)).async_(True).apply()
+    ctx().key("conc_setmon").monitor_fn(
+        lambda c: g_async_mon.append(1)).queued(True).apply()
     ctx().monitor().enable()
 
     t_cnt, k_cnt = 8, 200
@@ -467,13 +477,15 @@ def main():
           "9.4 原句柄并发改写期间读到的一直是入库快照（clone 隔离，dirty=%d）" % dirty_reads[0])
     check(ctx().key("conc_snap").msg(String).get().value == "snap1",
           "9.5 存储终值仍为入库快照内容")
-    check(ctx().key("conc_snap").destroy() == ResStatus.Succeeded, "9.6 清理 conc_snap")
+    check(ctx().key("conc_snap").destroy() ==
+          ResStatus.Succeeded, "9.6 清理 conc_snap")
 
     server().shutdown()
 
     print(("ALL PASSED" if g_failed == 0 else "SOME FAILED")
           + f" ({g_failed} failed)")
     return 0 if g_failed == 0 else 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

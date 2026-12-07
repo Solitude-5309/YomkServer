@@ -31,6 +31,7 @@ from yomk.ctx.YomkContext import YomkContext  # 白盒测试直用内部类，�
 
 g_failed = 0
 
+
 def check(cond, msg):
     global g_failed
     line = sys._getframe(1).f_lineno
@@ -40,6 +41,7 @@ def check(cond, msg):
         print(f"[FAIL] [line {line}] {msg}")
         g_failed += 1
 
+
 def wait_for_count(bucket, target, timeout_s):
     # 10ms 步进轮询等待计数达到 target
     for _ in range(int(timeout_s / 0.01)):
@@ -48,11 +50,13 @@ def wait_for_count(bucket, target, timeout_s):
         time.sleep(0.01)
     return len(bucket) >= target
 
+
 class ThrowContext(YomkContext):
     # init() 抛异常验证 add_service 的 try/catch 回滚路径
     #
     def init(self):
         raise MemoryError("mock bad_alloc")
+
 
 # init 装配的 14 个功能函数
 EXPECTED_FUNCS = {
@@ -64,6 +68,7 @@ EXPECTED_FUNCS = {
 
 # ---- 文件级观测变量 ----
 g_async_calls = []  # 异步 monitor 被调用计数
+
 
 def main():
     server().async_thread(1).init()
@@ -84,7 +89,8 @@ def main():
     check(resp == ResStatus.Succeeded, "创建 life_base 成功")
 
     g_async_calls.clear()
-    ctx().key("life_base").monitor_fn(lambda c: g_async_calls.append(1)).async_(True).apply()
+    ctx().key("life_base").monitor_fn(
+        lambda c: g_async_calls.append(1)).queued(True).apply()
 
     ctx().key("life_base").value(String("b1")).set()
     ctx().key("life_base").value(String("b2")).set()
@@ -100,7 +106,8 @@ def main():
     check(resp == ResStatus.Succeeded, "创建 life_drain 成功")
 
     g_async_calls.clear()
-    ctx().key("life_drain").monitor_fn(lambda c: g_async_calls.append(1)).async_(True).apply()
+    ctx().key("life_drain").monitor_fn(
+        lambda c: g_async_calls.append(1)).queued(True).apply()
 
     n = 50
     for i in range(n):
@@ -139,7 +146,8 @@ def main():
     check(resp == ResStatus.Succeeded, "重新注册后创建 life_rebuild 成功")
 
     g_async_calls.clear()
-    ctx().key("life_rebuild").monitor_fn(lambda c: g_async_calls.append(1)).async_(True).apply()
+    ctx().key("life_rebuild").monitor_fn(
+        lambda c: g_async_calls.append(1)).queued(True).apply()
 
     ctx().key("life_rebuild").value(String("r1")).set()
     ctx().key("life_rebuild").value(String("r2")).set()
@@ -151,7 +159,8 @@ def main():
     ctx().monitor().disable()
 
     # ============ Section 6: 异常安全（init 抛异常回滚）============
-    add_ret = server().srv_ptr(ThrowContext(server().instance())).srv_name("/ThrowContext").add()
+    add_ret = server().srv_ptr(ThrowContext(server().instance())
+                               ).srv_name("/ThrowContext").add()
     check(add_ret == -1, "init 抛异常时 add_service 返回 -1")
 
     names = server().instance().service_names()
@@ -167,6 +176,7 @@ def main():
     print(("ALL PASSED" if g_failed == 0 else "SOME FAILED")
           + f" ({g_failed} failed)")
     return 0 if g_failed == 0 else 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

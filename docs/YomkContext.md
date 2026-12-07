@@ -12,7 +12,7 @@
 | 读-改-写 | 同上（`msg(cls)`） | `.get_copy()` → 独立副本消息实例（`get()` 结果的 `clone()`，命中含 default 回退；无 default 未命中返回 `None`）：改副本不写穿存储，改完经 `.value(copy).set()` 提交 |
 | 销毁键 | `ctx().key(k).group(g)` | `.destroy()` → `ResStatus` |
 | 键级校验门控 | `ctx().key(k).group(g).checker_fn(fn)` | `.apply()` → `ResStatus` |
-| 键级变更监听 | `ctx().key(k).group(g).monitor_fn(fn).async_(on)` | `.apply()` → `ResStatus`；`.async_(on)` 可省略 = 同步 |
+| 键级变更监听 | `ctx().key(k).group(g).monitor_fn(fn).queued(on)` | `.apply()` → `ResStatus`；`.queued(on)` 可省略 = 同步 |
 | 组级开关 | `ctx().group(g).checker()` / `.monitor()` | `.enable()` / `.disable()` → `ResStatus`（**建组默认关**，须显式开启才生效；回调保留不删除） |
 | 内省 | `ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键元信息 / `.groups()` 全部组名 / `.all()` 跨组聚合，均 → `Response` |
 | 版本号 | — | `ctx().version()` → 模块版本号字符串（免初始化可用，不经请求通道；与 `yomk.ctx.__version__` 同源） |
@@ -79,7 +79,7 @@ ctx().key("config").destroy()          # 删除键
 - **只读契约（python 无 const，以约定承载）**：`get()` 出口按只读约定使用——python 无 `const` 类型系统（对齐 C++ `shared_ptr<const T>` 的语义而非机制），原地修改即违约（写穿存储、绕过门控）。合法修改路径是读-改-写三段式：`get()` 拿只读视图 → `get_copy()` 取独立副本并修改 → `.value(copy).set()` 提交；`get_copy()` 未命中回退 default 副本、无 default 时返回 `None`。
 - **键级回调注册前提**：`checker_fn`/`monitor_fn` 只能注册到**已存在**的键（键不存在返回 `Failed "context key '<key>' does not exist"`），即先 `create()` 再注册。
 - **Checker 生效条件**：组级开关 ON **且**该键已注册 checker 才参与门控；门控在写锁内执行，**回调内重入 set 会死锁**。
-- **Monitor 执行语义**：`.async_(True)` 经该组单线程池按 set 提交序保序送达；同步形态在写锁外即时执行，并发 set 下不保证跨线程顺序。仅通知"发生了一次 set"并回传该次键值快照（`ContextOpts` 包，`key/value/group` 字段，`value` 为**入库 clone 快照**，与调用方句柄物理隔离），**不保证快照实时性**（读最新值请再走 `get()`）。
+- **Monitor 执行语义**：`.queued(True)` 经该组单线程池按 set 提交序保序送达；同步形态在写锁外即时执行，并发 set 下不保证跨线程顺序。仅通知"发生了一次 set"并回传该次键值快照（`ContextOpts` 包，`key/value/group` 字段，`value` 为**入库 clone 快照**，与调用方句柄物理隔离），**不保证快照实时性**（读最新值请再走 `get()`）。
 - 服务成员函数注册为 checker/monitor 时须用 `self.weak_func(...)` 弱绑定，`discard` 可省略——消费槽位注册期按 API 形态自动填充缺省（checker→`"check"`、monitor→`"none"`）；也可显式声明，误配注册期即诊断。见 [YomkServer.md](YomkServer.md) 弱绑定一节。
 
 ## 内部结构
