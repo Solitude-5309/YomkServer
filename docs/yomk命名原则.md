@@ -52,7 +52,7 @@
    `kDdsGetVersion = "/YomkDdsHandler/get_version"`、`kCtxCreate = "/YomkContext/create"`；
    语义描述常量取同名 + `Desc`：`kCtxCreateDesc`。
 4. 现有产品域前缀速查（仅记录，非准入）：YomkServer `Ctx`/`Loop`/`Fp`/`Logger`/`Srv`、
-   YomkDds `Dds`、YomkPlugSys `Plugin`（即 `kCtxCreate`、`kLoopStart`、`kFpRegister`、
+   YomkDds `Dds`、YomkPlugSys `Plugin`（即 `kCtxCreate`、`kLoopStart`、`kFpInstall`、
    `kLoggerConsoleLog`、`kSrvServices`）。
 
 ## 6. 目录与文件

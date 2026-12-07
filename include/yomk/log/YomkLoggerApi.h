@@ -640,7 +640,7 @@ public:
     // @zh: return 三态 ResStatus
     yomk::payload::ResStatus apply()
     {
-        return yomk::server().url(yomk::url::kLoggerSetConsoleProxy).msg(yomk::msgs::ConsoleLogProxy::shared(yomk::payload::ConsoleLogProxy{m_proxy})).status();
+        return yomk::server().url(yomk::url::kLoggerSetConsoleLogProxy).msg(yomk::msgs::ConsoleLogProxy::shared(yomk::payload::ConsoleLogProxy{m_proxy})).status();
     }
     /**
      * @brief Query all console logger names

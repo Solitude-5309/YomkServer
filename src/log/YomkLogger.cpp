@@ -37,7 +37,7 @@ YomkLogger::~YomkLogger() {}
 
 int YomkLogger::init()
 {
-    installFunc("/set_console_log_proxy", &YomkLogger::setConsoleLogProxy, yomk::msgs::ConsoleLogProxy::kTypeName, yomk::url::kLoggerSetConsoleProxyDesc);
+    installFunc("/set_console_log_proxy", &YomkLogger::setConsoleLogProxy, yomk::msgs::ConsoleLogProxy::kTypeName, yomk::url::kLoggerSetConsoleLogProxyDesc);
     installFunc("/set_file_log_proxy", &YomkLogger::setFileLogProxy, yomk::msgs::FileLogProxy::kTypeName, yomk::url::kLoggerSetFileLogProxyDesc);
     installFunc("/console_log", &YomkLogger::consoleLog, yomk::msgs::LogOpts::kTypeName, yomk::url::kLoggerConsoleLogDesc);
     installFunc("/create_file_logger", &YomkLogger::createFileLogger, yomk::msgs::LogFileOpts::kTypeName, yomk::url::kLoggerCreateFileLoggerDesc);

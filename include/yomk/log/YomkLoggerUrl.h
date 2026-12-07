@@ -3,12 +3,12 @@
 
 // /YomkLogger/* 内置服务 URL 常量:inline constexpr std::string_view 编译期常量,
 // 请求链全程 string_view 透传,调用路径零堆分配.
-// 常量名 = k + 域前缀驼峰 + 端点驼峰（kLoggerSetConsoleProxy）；语义描述常量同名 + Desc（kLoggerSetConsoleProxyDesc）。规范见 docs/yomk命名原则.md
+// 常量名 = k + 域前缀驼峰 + 端点驼峰（kLoggerSetConsoleLogProxy）；语义描述常量同名 + Desc（kLoggerSetConsoleLogProxyDesc）。规范见 docs/yomk命名原则.md
 // yomk::url 为开放命名空间:用户自定义服务的 url 常量可按同风格直接追加.
 namespace yomk::url
 {
 // /YomkLogger/*
-inline constexpr std::string_view kLoggerSetConsoleProxy = "/YomkLogger/set_console_log_proxy";
+inline constexpr std::string_view kLoggerSetConsoleLogProxy = "/YomkLogger/set_console_log_proxy";
 inline constexpr std::string_view kLoggerSetFileLogProxy = "/YomkLogger/set_file_log_proxy";
 inline constexpr std::string_view kLoggerConsoleLog = "/YomkLogger/console_log";
 inline constexpr std::string_view kLoggerCreateFileLogger = "/YomkLogger/create_file_logger";
@@ -26,7 +26,7 @@ inline constexpr std::string_view kLoggerFileGlobalState = "/YomkLogger/file_glo
 inline constexpr std::string_view kLoggerConsoleGlobalState = "/YomkLogger/console_global_state";
 
 // 语义描述常量：与上方 URL 常量按序一一对应（installFunc 第四参引用；格式惯例见 docs/YomkServer.md「内省描述惯例」）
-inline constexpr const char* kLoggerSetConsoleProxyDesc = R"(
+inline constexpr const char* kLoggerSetConsoleLogProxyDesc = R"(
 # Overview
 安装控制台输出代理：全局唯一，任意 console 日志器发射的每条记录都先过该回调。
 

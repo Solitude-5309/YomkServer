@@ -160,7 +160,7 @@ public:
     // @zh: note 终结定名 install（register 为 C++ 保留字）；同名函数覆盖更新并返回 Succeeded
     yomk::payload::ResStatus install()
     {
-        return yomk::server().url(yomk::url::kFpRegister).msg(yomk::msgs::FunctionOpts::shared(yomk::payload::FunctionOpts{m_name, m_fn, m_msgName, m_desc})).status();
+        return yomk::server().url(yomk::url::kFpInstall).msg(yomk::msgs::FunctionOpts::shared(yomk::payload::FunctionOpts{m_name, m_fn, m_msgName, m_desc})).status();
     }
     /**
      * @brief Terminate the chain by uninstalling the function from the function pool
@@ -170,7 +170,7 @@ public:
     // @zh: return 三态 ResStatus；函数不存在返回 Failed
     yomk::payload::ResStatus uninstall()
     {
-        return yomk::server().url(yomk::url::kFpUnregister).msg(yomk::msgs::String::shared(m_name)).status();
+        return yomk::server().url(yomk::url::kFpUninstall).msg(yomk::msgs::String::shared(m_name)).status();
     }
     /**
      * @brief Terminate the chain by calling a function installed in the function pool (reads fn_name / msg accumulations)

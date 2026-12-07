@@ -3,20 +3,20 @@
 
 // /YomkFunctionPool/* 内置服务 URL 常量:inline constexpr std::string_view 编译期常量,
 // 请求链全程 string_view 透传,调用路径零堆分配.
-// 常量名 = k + 域前缀驼峰 + 端点驼峰（kFpRegister）；语义描述常量同名 + Desc（kFpRegisterDesc）。规范见 docs/yomk命名原则.md
+// 常量名 = k + 域前缀驼峰 + 端点驼峰（kFpInstall）；语义描述常量同名 + Desc（kFpInstallDesc）。规范见 docs/yomk命名原则.md
 // yomk::url 为开放命名空间:用户自定义服务的 url 常量可按同风格直接追加.
 namespace yomk::url
 {
 // /YomkFunctionPool/*
-inline constexpr std::string_view kFpRegister = "/YomkFunctionPool/install";
-inline constexpr std::string_view kFpUnregister = "/YomkFunctionPool/uninstall";
+inline constexpr std::string_view kFpInstall = "/YomkFunctionPool/install";
+inline constexpr std::string_view kFpUninstall = "/YomkFunctionPool/uninstall";
 inline constexpr std::string_view kFpCall = "/YomkFunctionPool/call";
 inline constexpr std::string_view kFpNames = "/YomkFunctionPool/names";
 inline constexpr std::string_view kFpEntryInfo = "/YomkFunctionPool/entry_info";
 inline constexpr std::string_view kFpAll = "/YomkFunctionPool/all";
 
 // 语义描述常量：与上方 URL 常量按序一一对应（installFunc 第四参引用；格式惯例见 docs/YomkServer.md「内省描述惯例」）
-inline constexpr const char* kFpRegisterDesc = R"(
+inline constexpr const char* kFpInstallDesc = R"(
 # Overview
 向函数池注册可调用函数：funcName 全池唯一，同名注册即热替换。
 
@@ -32,7 +32,7 @@ data 无负载；首次注册 msg "install function success"，同名热替换 m
 # Notes
 热替换为整条覆盖——用两参安装同名函数会清掉既有 msgName/description；Invalid=名/函数为空；请求消息非 FunctionOpts → Failed。
 )";
-inline constexpr const char* kFpUnregisterDesc = R"(
+inline constexpr const char* kFpUninstallDesc = R"(
 # Overview
 注销函数池中的函数。
 
