@@ -33,7 +33,7 @@ from yomk.url.log import (
     LOG_FLUSH_FILE_LOGGER,
     LOG_LOGGERS,
     LOG_REMOVE_FILE_LOGGER,
-    LOG_SET_CONSOLE_PROXY,
+    LOG_SET_CONSOLE_LOG_PROXY,
     LOG_SET_FILE_LOG_PROXY,
 )
 
@@ -193,7 +193,7 @@ class ConsoleMgrBuilder:
 
     def apply(self):
         return _facade.chain_status(_facade.api_request(
-            LOG_SET_CONSOLE_PROXY, ConsoleLogProxy(self._proxy)))
+            LOG_SET_CONSOLE_LOG_PROXY, ConsoleLogProxy(self._proxy)))
 
     def loggers(self):
         res = _facade.api_request(LOG_LOGGERS, String("console"))

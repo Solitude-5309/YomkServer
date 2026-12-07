@@ -36,7 +36,7 @@ from yomk.url.log import (
     LOG_FLUSH_FILE_LOGGER_DESC,
     LOG_LOGGERS_DESC,
     LOG_REMOVE_FILE_LOGGER_DESC,
-    LOG_SET_CONSOLE_PROXY_DESC,
+    LOG_SET_CONSOLE_LOG_PROXY_DESC,
     LOG_SET_FILE_LOG_PROXY_DESC,
 )
 
@@ -86,7 +86,7 @@ class YomkLogger(YomkService):
     def init(self):
         self.install_func("/set_console_log_proxy",
                           self.set_console_log_proxy, ConsoleLogProxy.TYPE_NAME,
-                          LOG_SET_CONSOLE_PROXY_DESC)
+                          LOG_SET_CONSOLE_LOG_PROXY_DESC)
         self.install_func("/set_file_log_proxy",
                           self.set_file_log_proxy, FileLogProxy.TYPE_NAME,
                           LOG_SET_FILE_LOG_PROXY_DESC)

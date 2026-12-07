@@ -7,25 +7,25 @@ __all__ = [
     "FP_ALL",
     "FP_CALL",
     "FP_ENTRY_INFO",
+    "FP_INSTALL",
     "FP_NAMES",
-    "FP_REGISTER",
-    "FP_UNREGISTER",
+    "FP_UNINSTALL",
     "FP_ALL_DESC",
     "FP_CALL_DESC",
     "FP_ENTRY_INFO_DESC",
+    "FP_INSTALL_DESC",
     "FP_NAMES_DESC",
-    "FP_REGISTER_DESC",
-    "FP_UNREGISTER_DESC",
+    "FP_UNINSTALL_DESC",
 ]
 
-FP_REGISTER = "/YomkFunctionPool/install"
-FP_UNREGISTER = "/YomkFunctionPool/uninstall"
+FP_INSTALL = "/YomkFunctionPool/install"
+FP_UNINSTALL = "/YomkFunctionPool/uninstall"
 FP_CALL = "/YomkFunctionPool/call"
 FP_NAMES = "/YomkFunctionPool/names"
 FP_ENTRY_INFO = "/YomkFunctionPool/entry_info"
 FP_ALL = "/YomkFunctionPool/all"
 
-FP_REGISTER_DESC = """
+FP_INSTALL_DESC = """
 # Overview
 向函数池注册可调用函数：name 全池唯一，同名注册即热替换。
 
@@ -41,7 +41,7 @@ data 无负载；首次注册 msg "install function success"，同名热替换 m
 # Notes
 热替换为整条覆盖——用缺省 msg_name/description 重装同名函数会清掉既有元数据；Invalid=name/func 为空；msg 非 FunctionOpts → Failed。
 """
-FP_UNREGISTER_DESC = """
+FP_UNINSTALL_DESC = """
 # Overview
 注销函数池中的函数。
 

@@ -10,9 +10,9 @@ from yomk.url.fn_pool import (
     FP_ALL_DESC,
     FP_CALL_DESC,
     FP_ENTRY_INFO_DESC,
+    FP_INSTALL_DESC,
     FP_NAMES_DESC,
-    FP_REGISTER_DESC,
-    FP_UNREGISTER_DESC,
+    FP_UNINSTALL_DESC,
 )
 
 
@@ -26,9 +26,9 @@ class YomkFunctionPool(YomkService):
     def init(self):
         # URL 装配顺序：/install /uninstall /call /names /entry_info /all
         self.install_func("/install", self.installFunction, FunctionOpts.TYPE_NAME,
-                          FP_REGISTER_DESC)
+                          FP_INSTALL_DESC)
         self.install_func("/uninstall", self.uninstallFunction, String.TYPE_NAME,
-                          FP_UNREGISTER_DESC)
+                          FP_UNINSTALL_DESC)
         self.install_func("/call", self.callFunction, FunctionCaller.TYPE_NAME,
                           FP_CALL_DESC)
         # 调试内省接口，端点挂在本服务 functions 表

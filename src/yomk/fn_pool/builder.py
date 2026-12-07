@@ -9,8 +9,8 @@ from yomk.msgs.std_msg import String, StringArray
 from yomk.msgs.YomkMsg import unpack
 from yomk.server import _facade
 from yomk.server.YomkService import _yomk_weak_slot_fill
-from yomk.url.fn_pool import (FP_ALL, FP_CALL, FP_ENTRY_INFO, FP_NAMES,
-                              FP_REGISTER, FP_UNREGISTER)
+from yomk.url.fn_pool import (FP_ALL, FP_CALL, FP_ENTRY_INFO, FP_INSTALL,
+                              FP_NAMES, FP_UNINSTALL)
 
 
 class FnPoolBuilder:
@@ -63,7 +63,7 @@ class FnPoolBuilder:
         注册累积的函数；名称为空或同名已存在时失败，返回三态 ResStatus。
         """
         return _facade.chain_status(_facade.api_request(
-            FP_REGISTER,
+            FP_INSTALL,
             FunctionOpts(self._name, self._fn, self._msg_name, self._description)))
 
     def uninstall(self):
@@ -72,7 +72,7 @@ class FnPoolBuilder:
         按名称注销函数；函数不存在时失败，返回三态 ResStatus。
         """
         return _facade.chain_status(
-            _facade.api_request(FP_UNREGISTER, String(self._name)))
+            _facade.api_request(FP_UNINSTALL, String(self._name)))
 
     def call(self):
         """Call the registered function synchronously.

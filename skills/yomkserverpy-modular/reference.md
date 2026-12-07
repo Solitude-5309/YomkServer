@@ -320,6 +320,8 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 
 示例：`/ConfigService/load`、`/UserService/get_user`、`/YomkContext/create`
 
+内置端点的 URL 常量集中于 `yomk.url.<域>` 常量池，命名 = 域前缀（`CTX_`/`LOOP_`/`FP_`/`LOG_`/`SRV_`/`EXTENSION_`）+ URL 末段大写下划线，常量名与 URL 字符串逐段一致（如 `FP_INSTALL` = `"/YomkFunctionPool/install"`、`LOG_SET_CONSOLE_LOG_PROXY` = `"/YomkLogger/set_console_log_proxy"`）；裸链与统一请求接口均可直接引用。
+
 ## 常用失败契约字符串
 
 契约消息原文（与 `src/yomk/` 源实串一致；测试与排障以此为准）：
