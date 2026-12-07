@@ -33,7 +33,7 @@
 // 场景 5 showArmWatchServoPower [yomk::ctx().key().monitor_fn(fn).apply() / ON_MONITOR / OFF_MONITOR]
 // 安全 PLC 订阅伺服电源指令：追加式多播（上电告警 + 操作黑匣子）；
 // 全局开/关控制通知启停——OFF 后 monitor 保留但不执行。
-// 场景 6 showArmReportPose      [yomk::ctx().key().monitor_fn(fn).async(true).apply()]
+// 场景 6 showArmReportPose      [yomk::ctx().key().monitor_fn(fn).queued(true).apply()]
 // 数字孪生异步上报末端位姿：单线程池按 set 提交序保序送达，
 // 执行线程是池线程——上报不阻塞运动控制回路。
 // 场景 7 showArmDashboard       [yomk::ctx().group().keys() / INFO_KEY / INFO_ALL]
@@ -507,8 +507,8 @@ static void showArmReportPose()
     logScene(
         6,
         "末端位姿遥测上报",
-        "yomk::ctx().key().monitor_fn(fn).async(true).apply()",
-        "数字孪生订阅末端位姿：async=true 的 monitor 经单线程池送达（按 set 提交序保序），"
+        "yomk::ctx().key().monitor_fn(fn).queued(true).apply()",
+        "数字孪生订阅末端位姿：queued=true 的 monitor 经单线程池送达（按 set 提交序保序），"
         "执行线程是池线程——上报不阻塞运动控制回路。");
 
     // 位姿键可能晚于主控创建（数字孪生模块后启动），幂等补建
@@ -519,7 +519,7 @@ static void showArmReportPose()
     logAction(
         "数字孪生订阅异步位姿上报",
         "SET_MONITOR arm.tcp_pose (async)",
-        [&] { return yomk::ctx().key("arm.tcp_pose").monitor_fn(monitorPoseTelemetry).async(true).apply(); });
+        [&] { return yomk::ctx().key("arm.tcp_pose").monitor_fn(monitorPoseTelemetry).queued(true).apply(); });
 
     std::ostringstream ossThreadId;
     ossThreadId << "主线程 id: " << std::this_thread::get_id();

@@ -191,7 +191,7 @@ int main()
                 {
                     for (int i = 0; i < K; ++i)
                     {
-                        auto r = yomk::ctx().key("conc_mon").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_syncMon; }).async(/*async=*/false).apply();
+                        auto r = yomk::ctx().key("conc_mon").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_syncMon; }).queued(/*queued=*/false).apply();
                         if (r == yomk::payload::ResStatus::Succeeded)
                             ++okMon;
                         else
@@ -319,8 +319,8 @@ int main()
         resetGlobals();
         auto cr = yomk::ctx().key("conc_setmon").value(yomk::msgs::String::shared(std::string("n0"))).create();
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "6.1 创建 conc_setmon 成功");
-        yomk::ctx().key("conc_setmon").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_syncMon; }).async(/*async=*/false).apply();
-        yomk::ctx().key("conc_setmon").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_asyncMon; }).async(/*async=*/true).apply();
+        yomk::ctx().key("conc_setmon").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_syncMon; }).queued(/*queued=*/false).apply();
+        yomk::ctx().key("conc_setmon").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_asyncMon; }).queued(/*queued=*/true).apply();
         yomk::ctx().monitor().enable();
 
         const int T = 8, K = 200;

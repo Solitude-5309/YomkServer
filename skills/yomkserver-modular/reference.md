@@ -189,13 +189,13 @@ weakFunc(&Class::Method)                         // 弱绑定成员函数（不�
 | 读-改-写 | `.key(k).group(g).msg<T>()` | `.get_copy()` → `shared_ptr<T>` 独立副本，改完经 `.value(copy).set()` 提交 |
 | 销毁键 | `.key(k).group(g)` | `.destroy()` → `ResStatus` |
 | 键级校验门控 | `.key(k).group(g).checker_fn(fn)` | `.apply()` → `ResStatus` |
-| 键级变更监听 | `.key(k).group(g).monitor_fn(fn).async(on)` | `.apply()` → `ResStatus`；`.async(on)` 可省略 = 同步 |
+| 键级变更监听 | `.key(k).group(g).monitor_fn(fn).queued(on)` | `.apply()` → `ResStatus`；`.queued(on)` 可省略 = 同步 |
 | 组级开关 | `.group(g).checker()` / `.monitor()` | `.enable()` / `.disable()` → `ResStatus`（**建组默认关**，须显式开启；回调保留不删除） |
 | 内省 | `.group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键元信息 / `.groups()` 全部组名 / `.all()` 跨组聚合（含组级 checker/monitor 开关状态），均 → `Response` |
 
 - 键级回调（`checker_fn`/`monitor_fn`）只能注册到**已存在**的键（否则 `Failed` "context key '{k}' does not exist"），即先 `create()` 再注册；monitors 为追加式（可注册多个）。
 - Checker 生效条件：组开关 ON **且**该键已注册 checker；门控在写锁内执行，**回调内重入 set 会死锁**。Reject 拦截 set（`Failed` "set context key '{k}' rejected by checker"），monitor 不触发。
-- Monitor 仅通知"发生了一次 set"并回传该次键值快照（不保证实时，留存请拷贝；需最新值回调内重读 `get()`）；`.async(true)` 经该组单线程池按 set 提交序保序送达；同步形态锁外即时执行、并发下不保证跨线程序、回调内重入 set 会递归。
+- Monitor 仅通知"发生了一次 set"并回传该次键值快照（不保证实时，留存请拷贝；需最新值回调内重读 `get()`）；`.queued(true)` 经该组单线程池按 set 提交序保序送达；同步形态锁外即时执行、并发下不保证跨线程序、回调内重入 set 会递归。
 - 组名约定：`.group()` 省略即 `"main"`；空组名 `Invalid` "group name is empty"；非 main 组首次寻址惰性自动创建，组名唯一、**不支持销毁组**，异步监控池每组自持。
 - 写路径失败契约：空键名 `Invalid` "context key is empty"（set 路径 detail 为 "set context key is empty"）；create 值空 `Invalid` "create context key '{k}' failed: value is empty"、键已存在 `Failed` "context key '{k}' already exists"；set 键不存在 `Failed` "context key '{k}' does not exist"、类型不符 `Failed` "context type not match: ..."。入参非法（空名/空值）一律 `Invalid`，运行期状态冲突（已存在/不存在）用 `Failed`。
 - `get()` 返回 `shared_ptr<const T>`：编译期即无法原地修改；需要修改走 `get_copy()` 拿独立副本，改完 `.value(copy).set()` 提交。写入侧 `create/set` 内部 `clone()` 入表，提交后改写原句柄不影响存储，checker/monitor 拿到的 `ctx.value` 也是同一入库快照。类型化读按 `kTypeName` 运行期比对（`unpack`），`T` 须为 `YomkMsg` 派生。

@@ -150,7 +150,7 @@ int main()
             {
                 g_reentryAsyncCalls.fetch_add(1, std::memory_order_relaxed);
                 yomk::ctx().key("reentry_out").value(yomk::msgs::String::shared(std::string("out_") + std::to_string(g_reentryAsyncCalls.load()))).set();
-            }).async(/*async=*/true).apply();
+            }).queued(/*queued=*/true).apply();
         // 同步 monitor：重入 SET 的内联观察点（每次重入 SET 恰好触发一次）
         yomk::ctx().key("reentry_out").monitor_fn([](const yomk::payload::ContextOpts&)
             {
@@ -236,7 +236,7 @@ int main()
         YOMK_TEST_CHECK(yomk::ctx().key("drain_key").value(yomk::msgs::String::shared(std::string("d0"))).create() == yomk::payload::ResStatus::Succeeded,
               "创建 drain_key 成功");
         g_drainCalls.store(0);
-        yomk::ctx().key("drain_key").monitor_fn([](const yomk::payload::ContextOpts&) { g_drainCalls.fetch_add(1, std::memory_order_relaxed); }).async(/*async=*/true).apply();
+        yomk::ctx().key("drain_key").monitor_fn([](const yomk::payload::ContextOpts&) { g_drainCalls.fetch_add(1, std::memory_order_relaxed); }).queued(/*queued=*/true).apply();
         const int N = 50;
         bool drainSetOk = true;
         for (int i = 0; i < N; ++i)

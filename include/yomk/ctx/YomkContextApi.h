@@ -29,8 +29,8 @@
  * @li yomk::ctx().key(n).group(g).value(ctx).set(): replace the whole context value
  * @li yomk::ctx().key(n).group(g).destroy(): destroy the specified context key
  * @li yomk::ctx().key(n).group(g).checker_fn(fn).apply(): set the key-level checker gating callback
- * @li yomk::ctx().key(n).group(g).monitor_fn(fn).async(on).apply(): set the key-level change monitor callback,
- *     on = true for asynchronous notification; .async(on) may be omitted, default on = false (synchronous)
+ * @li yomk::ctx().key(n).group(g).monitor_fn(fn).queued(on).apply(): set the key-level change monitor callback,
+ *     on = true for queued (single-thread FIFO pool) notification; .queued(on) may be omitted, default on = false (synchronous)
  * @li .value(ctx) sets the context value, a YOMK_DEFINE_MSG message object, shared by create/set
  * @li All of the above return the three-state ResStatus
  *
@@ -64,8 +64,8 @@
 // @zh: li yomk::ctx().key(n).group(g).value(ctx).set()：整体替换上下文值
 // @zh: li yomk::ctx().key(n).group(g).destroy()：销毁指定上下文键
 // @zh: li yomk::ctx().key(n).group(g).checker_fn(fn).apply()：设置键级校验门控回调
-// @zh: li yomk::ctx().key(n).group(g).monitor_fn(fn).async(on).apply()：设置键级变更监听回调，
-// @zh:     on = true 异步通知；.async(on) 可省略，缺省 on = false（同步）
+// @zh: li yomk::ctx().key(n).group(g).monitor_fn(fn).queued(on).apply()：设置键级变更监听回调，
+// @zh:     on = true 排队投递组监控池通知；.queued(on) 可省略，缺省 on = false（同步）
 // @zh: li .value(ctx) 设置上下文值，YOMK_DEFINE_MSG 消息对象，create/set 共用
 // @zh: li 以上均返回三态 ResStatus
 // @zh: par 组级开关（分面，均返回三态 ResStatus）
@@ -321,7 +321,7 @@ public:
     {
         return yomk::server().url(yomk::url::kCtxDestroy).msg(yomk::msgs::ContextLocator::shared(yomk::payload::ContextLocator{std::string(m_group), std::string(m_key)})).status();
     }
-    // —— 键级回调: checker_fn/monitor_fn 累积回调, async 累积通知形态, apply() 无参终结派发 ——
+    // —— 键级回调: checker_fn/monitor_fn 累积回调, queued 累积通知形态, apply() 无参终结派发 ——
     // 命名 _fn 后缀与组级开关分面 .checker()/.monitor() 按名字分层(不靠参数区分重载)
     /**
      * @brief Accumulate the key-level checker gating callback
@@ -357,13 +357,13 @@ public:
     }
     /**
      * @brief Accumulate the monitor notification form (use after monitor_fn)
-     * @param on true = asynchronous (single thread pool, ordered by set submission order), omitting it = false synchronous
+     * @param on true = queued to the group monitor pool (single-thread FIFO, ordered by set submission order), omitting it = false executes in place
      * @return Reference to self for chaining
      */
     // @zh: 累积监听通知形态（monitor_fn 之后使用）
-    // @zh: on true = 异步（单线程池按 set 提交序保序），省略 = false 同步
+    // @zh: on true = 排队投递组监控池（单线程 FIFO 按 set 提交序保序），省略 = false 就地执行
     // @zh: return 自身链式引用
-    ContextBuilder& async(bool on = true)
+    ContextBuilder& queued(bool on = true)
     {
         m_asyncMonitor = on;
         return *this;

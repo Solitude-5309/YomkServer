@@ -837,7 +837,7 @@ void changeLogger(const yomk::payload::ContextOpts& ctx)
 // 使用：键级回调只能注册到已存在的键，先 create 再注册
 yomk::ctx().key("config").value(yomk::msgs::String::shared("default")).create();
 yomk::ctx().key("config").checker_fn(nonEmptyChecker).apply();
-yomk::ctx().key("config").monitor_fn(changeLogger).async(true).apply();   // .async(true) 省略 = 同步
+yomk::ctx().key("config").monitor_fn(changeLogger).queued(true).apply();   // .queued(true) 省略 = 同步
 
 // 组级开关建组默认关，须显式开启（缺省组名 "main"）
 yomk::ctx().group("main").checker().enable();
@@ -866,16 +866,16 @@ int MyService::init() {
 }
 ```
 
-同步/异步 monitor 的值语义相同（都回传该次 set 的临时快照），区别在阻塞性与顺序保证：
+同步/排队 monitor 的值语义相同（都回传该次 set 的临时快照），区别在阻塞性与顺序保证：
 
 - **共同语义**：
   - monitor 仅通知发生了一次 set 事件，并回传该次 set 的键值快照——**不保证快照是最新值**；快照仅回调期有效，需留存请在回调内拷贝 ctx。
   - **值对象一经 set 发布即不可变**：`get()` 返回 `shared_ptr<const T>`、monitor 回调收到的是入库 clone 快照，类型系统上即无法原地修改；需要修改请 `get_copy()` 拿独立副本，改完 `.value(copy).set()` 提交。调用方在 set/create 之后继续改写自己的句柄也不影响存储（写时 clone 入表）。`clone()`/入库快照走**载荷拷贝构造**：值成员天然隔离，裸指针/句柄成员浅拷贝共享底层，需深拷贝时先在载荷上自定义拷贝构造/拷贝赋值（见 docs/YomkMsg.md「载荷拷贝语义」）。
   - 需最新值请在回调内用 `.msg<T>().with_default(...).get()` 重读；校验/拒绝请用 checker，勿用 monitor。
-- **同步（默认，`.async()` 省略或 false）**：
+- **同步（默认，`.queued()` 省略或 false）**：
   - 在 set 调用线程上锁外内联执行、通知及时；顺序 set 下按调用序通知，**并发 set 下不保证跨线程顺序**。
   - 回调内可安全调用 `get()`/`.keys()` 等，但**重入 `.set()`（含跨键环）会递归**，不收敛长链将栈溢出。
-- **异步（`.async(true)`）**：
+- **排队（`.queued(true)`）**：
   - 在 set 写锁内投入该组自持的单线程监控池、set 返回后延迟执行；**入队序=提交序 ⇒ 恒按 set 提交序送达（并发 set 亦然）**，随服务 deinit / `yomk::server().shutdown()` 排空停止、不丢。
   - 适合耗时回调（跨服务/落盘/通知）解耦；池线程迭代执行、平栈不溢出，**更适合会在回调内再 set 的状态机/级联回写**（仍需保证收敛，否则任务自续活锁）。
 
@@ -1085,7 +1085,7 @@ resp = yomk::srv_info().all();
 ```cpp
 yomk::ctx().key("str_key").value(yomk::msgs::String::shared("v1")).create();
 yomk::ctx().key("str_key").checker_fn(myChecker).apply();
-yomk::ctx().key("str_key").monitor_fn(myMonitor).async(true).apply();
+yomk::ctx().key("str_key").monitor_fn(myMonitor).queued(true).apply();
 
 // 键名清单（StringArray；末位可选组名，缺省 main）
 yomk::payload::Response resp = yomk::ctx().keys();                // arr->d: ["str_key"]

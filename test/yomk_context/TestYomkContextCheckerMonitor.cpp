@@ -344,7 +344,7 @@ int main()
                     g_asyncOrder.push_back(v);
                 }
                 ++g_asyncCalls;
-            }).async(/*async=*/true).apply();
+            }).queued(/*queued=*/true).apply();
 
         yomk::ctx().key("mon_async").value(yomk::msgs::String::shared(std::string("a1"))).set();
         yomk::ctx().key("mon_async").value(yomk::msgs::String::shared(std::string("a2"))).set();
@@ -381,7 +381,7 @@ int main()
                     g_asyncOrder.push_back(v);
                 }
                 ++g_asyncCalls;
-            }).async(/*async=*/true).apply();
+            }).queued(/*queued=*/true).apply();
 
         // N 个线程并发 set（各值可辨识）；C1 下异步入队在写锁内完成 ⇒ 入队序=提交序，
         // 单线程 FIFO 池 ⇒ 末条异步通知 = 最后一次提交的值 = 最终 ctx 值。
@@ -486,7 +486,7 @@ int main()
         YOMK_TEST_CHECK(cr == yomk::payload::ResStatus::Succeeded, "创建 mon_drain 成功");
 
         g_drainCalls.store(0);
-        yomk::ctx().key("mon_drain").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_drainCalls; }).async(/*async=*/true).apply();
+        yomk::ctx().key("mon_drain").monitor_fn([](const yomk::payload::ContextOpts&) { ++g_drainCalls; }).queued(/*queued=*/true).apply();
 
         const int N = 50;
         for (int i = 0; i < N; ++i)

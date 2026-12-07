@@ -24,7 +24,7 @@
 | 读-改-写 | 同上（`msg<T>()`） | `.get_copy()` → `shared_ptr<T>` 独立副本，改完经 `.value(copy).set()` 提交 |
 | 销毁键 | `yomk::ctx().key(k).group(g)` | `.destroy()` → `ResStatus` |
 | 键级校验门控 | `yomk::ctx().key(k).group(g).checker_fn(fn)` | `.apply()` → `ResStatus` |
-| 键级变更监听 | `yomk::ctx().key(k).group(g).monitor_fn(fn).async(on)` | `.apply()` → `ResStatus`；`.async(on)` 可省略 = 同步 |
+| 键级变更监听 | `yomk::ctx().key(k).group(g).monitor_fn(fn).queued(on)` | `.apply()` → `ResStatus`；`.queued(on)` 可省略 = 同步 |
 | 组级开关 | `yomk::ctx().group(g).checker()` / `.monitor()` | `.enable()` / `.disable()` → `ResStatus`（**建组默认关**，须显式开启才生效；回调保留不删除） |
 | 内省 | `yomk::ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键元信息 / `.groups()` 全部组名 / `.all()` 跨组聚合（含组级 checker/monitor 开关状态），均 → `Response` |
 | 版本 | `yomk::ctx().version()` | 模块版本号字符串（编译期常量，不经请求通道，返回 `std::string`） |
@@ -84,7 +84,7 @@ yomk::ctx().key("config").destroy();                   // 删除键
 - **读-改-写三段式**：`get()` 拿只读视图（零拷贝，与存储同一对象）→ `get_copy()` 拿独立副本并修改 → `.value(copy).set()` 提交；`get()` 结果可长期持有，set 之后它仍是冻结的旧快照（整体替换，无撕裂读）。
 - **键级回调注册前提**：`checker_fn`/`monitor_fn` 只能注册到**已存在**的键（键不存在返回 `Failed` "context key '<键>' does not exist"），即先 `create()` 再注册。
 - **Checker 生效条件**：组级开关 ON **且**该键已注册 checker 才参与门控；门控在写锁内执行，**回调内重入 set 会死锁**。
-- **Monitor 执行语义**：`.async(true)` 经该组单线程池按 set 提交序保序送达；同步形态在写锁外即时执行，并发 set 下不保证跨线程序。仅通知"发生了一次 set"并回传该次键值快照，**不保证快照实时性**（读最新值请再走 `get()`）。
+- **Monitor 执行语义**：`.queued(true)` 经该组单线程池按 set 提交序保序送达；同步形态在写锁外即时执行，并发 set 下不保证跨线程序。仅通知"发生了一次 set"并回传该次键值快照，**不保证快照实时性**（读最新值请再走 `get()`）。
 - **类型化读自带校验**：`get()` 经 `unpack<T>(response.data)` 按运行期类型名解包，`T` 须为 `YomkMsg` 派生（`static_assert` 编译期把关）；解包结果恒为 `const`。
 - 服务成员函数注册为 checker/monitor 时须用 `weakFunc(&Class::Method)` 弱绑定，见 [YomkServer.md](YomkServer.md) 弱绑定一节。
 
@@ -95,7 +95,7 @@ ctx 功能承载在 `ContextGroup`（底层实例组，不继承 YomkService）�
 ## 常见问题 FAQ
 
 - **checker 注册了却不生效？** 需组级开关 ON **且**该键已注册 checker，两者同时满足才参与门控（组开关建组默认关，须显式 enable）。
-- **monitor 同步回调里能再 set 吗？** 不能：同步回调虽在写锁外执行，但回调内重入 set 会递归不收敛（栈溢出）；级联状态机/回写请改用 `.async(true)`——经该组单线程池按提交序保序送达。
+- **monitor 同步回调里能再 set 吗？** 不能：同步回调虽在写锁外执行，但回调内重入 set 会递归不收敛（栈溢出）；级联状态机/回写请改用 `.queued(true)`——经该组单线程池按提交序保序送达。
 - **checker 回调内能读上下文吗？** 不能：门控在写锁内执行，回调内重入 get/set 等写路径会死锁。
 - **组什么时候创建？** 非 main 组首次寻址即惰性自动创建；`.group()` 省略即缺省 `"main"` 组。
 
