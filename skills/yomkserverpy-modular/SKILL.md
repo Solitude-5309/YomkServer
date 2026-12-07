@@ -31,7 +31,7 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 | **YomkLogger** | 六级日志（控制台/文件、两级门控、代理、内省） | 发射 `log()` / 管理 `log_mgr()` |
 | **YomkServerInfo** | 服务内省（服务清单/函数清单/单函数元信息/全量拓扑） | 独立内省域入口 `srv_info()`（`services/functions/fn_url/all`） |
 
-唯一形态：按域显式导入（`from yomk.server import server` 等，无伞门面）。全部能力经七入口链式域暴露（**六模块七入口**口径：模块 = 六个功能组件，入口 = 七个链式域入口——log 模块拆 `log()`/`log_mgr()` 两个，内省读族在 `srv_info()` 域；口径唯一权威出处见 [reference.md](reference.md) 开头「术语口径」节）：**累积环节**（`url/msg/srv/key/group/value/fn_name/fn/loop/handle_fn/msg/tag` 等）定位目标并返回 builder 自身，**终结环节**（`request/init/create/add/remove/set/install/uninstall/call/post/post_wait/start/stop/destroy/get/apply/run` 与内省读族）无参执行并返回结果。链须单表达式内联使用；`log()` 域入口在调用行捕获位置前缀，**禁止缓存 builder 对象**。三态返回统一口径 `ResStatus.Succeeded/Failed/Invalid`。
+唯一形态：按域显式导入（`from yomk.server import server` 等，无伞门面）。全部能力经七入口链式域暴露（**六模块七入口**口径：模块 = 六个功能组件，入口 = 七个链式域入口——log 模块拆 `log()`/`log_mgr()` 两个，内省读族在 `srv_info()` 域；口径唯一权威出处见 [reference.md](reference.md) 开头「术语口径」节）：**累积环节**（`url/msg/srv/key/group/value/fn_name/fn/loop/handle_fn/msg/tag` 等）定位目标并返回 builder 自身，**终结环节**（`request/init/create/add/remove/set/install/uninstall/call/post/post_wait/start/stop/destroy/get/apply/run/version` 与内省读族）无参执行并返回结果。链须单表达式内联使用；`log()` 域入口在调用行捕获位置前缀，**禁止缓存 builder 对象**。三态返回统一口径 `ResStatus.Succeeded/Failed/Invalid`。
 
 ## 快速上手（端到端）
 

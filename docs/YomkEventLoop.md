@@ -13,6 +13,7 @@
 | 异步取结果 | 同上 + `.on_done(cb)` | 链 `.on_done(cb)` 后 `.post()` → 事件执行完毕回调一次，参数即处理函数返回的 `Response`（回调在循环线程执行，四条硬约束见「异步完成回调 `.on_done()`」） |
 | 阻塞投递 | 同上 | `.post_wait()` → `Response`（阻塞等待执行完成，**返回值即处理函数的执行结果**，语义同 `request()`；与 `.on_done()` 互斥） |
 | 内省 | `event_loop().loop(name).tag_count(n)` / — | `.info()` 单循环状态 + 队列头 n 条 tag 采样（n 省略 = 缺省 3，`EventLoopLocator` 结构化请求包）/ `.loops()` 循环名清单 / `.all()` 全量状态，均 → `Response` |
+| 版本号 | — | `event_loop().version()` → 模块版本号字符串（免初始化可用，不经请求通道；与 `yomk.event_loop.__version__` 同源） |
 
 > 投递载荷为 `EventOpts`（`yomk.msgs.event_loop.EventOpts`）：仅用户输入（循环名 / 数据 / 单次处理器 / tag / 可选完成回调）；运行时状态（事件 id、合并后处理器、结果出口槽）在事件循环内部执行单元，不上 wire。
 

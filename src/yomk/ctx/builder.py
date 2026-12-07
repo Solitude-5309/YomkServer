@@ -105,7 +105,8 @@ class ContextValueBuilder:
         if _facade.current_server() is None:
             diag_error("YomkServer is not initialized")
             return self._default
-        res = _facade.api_request(CTX_GET, ContextOpts(self._key, self._default, self._group))
+        res = _facade.api_request(CTX_GET, ContextOpts(
+            self._key, self._default, self._group))
         if res.status == ResStatus.Succeeded:
             if res.data is None:
                 return self._default
@@ -314,6 +315,14 @@ class ContextBuilder:
         切入读路径分面；cls 为必填的期望消息类，get() 按 TYPE_NAME 精确比对。
         """
         return ContextValueBuilder(self._key, self._group, cls)
+
+    def version(self):
+        """Return the ctx module version string.
+
+        返回 ctx 模块版本号。
+        """
+        from yomk.ctx import __version__
+        return __version__
 
 
 def ctx():

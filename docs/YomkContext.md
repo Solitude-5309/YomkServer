@@ -15,6 +15,7 @@
 | 键级变更监听 | `ctx().key(k).group(g).monitor_fn(fn).async_(on)` | `.apply()` → `ResStatus`；`.async_(on)` 可省略 = 同步 |
 | 组级开关 | `ctx().group(g).checker()` / `.monitor()` | `.enable()` / `.disable()` → `ResStatus`（**建组默认关**，须显式开启才生效；回调保留不删除） |
 | 内省 | `ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键元信息 / `.groups()` 全部组名 / `.all()` 跨组聚合，均 → `Response` |
+| 版本号 | — | `ctx().version()` → 模块版本号字符串（免初始化可用，不经请求通道；与 `yomk.ctx.__version__` 同源） |
 
 键级回调（`checker_fn` / `monitor_fn`）与组级开关分面（`checker()` / `monitor()`）按命名分层，`apply()` 未累积任何回调时返回 `Invalid`。
 

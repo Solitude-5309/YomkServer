@@ -114,6 +114,14 @@ class FnPoolBuilder:
             res.data = r.msg.items
         return res
 
+    def version(self):
+        """Return the fn_pool module version string.
+
+        返回 fn_pool 模块版本号。
+        """
+        from yomk.fn_pool import __version__
+        return __version__
+
 
 def fn_pool():
     """Return the function pool domain chained entry.

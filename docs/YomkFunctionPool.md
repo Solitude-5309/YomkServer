@@ -10,6 +10,7 @@
 | 注销 | `fn_pool().fn_name(name)` | `.uninstall()` → `ResStatus`（名字不存在 `Failed`） |
 | 调用 | `fn_pool().fn_name(name).msg(msg)` | `.call()` → `Response`（即函数返回值）；`msg` 可为任意对象（推荐消息实例，便于被调函数 `unpack`），省略 = `None`；**阻塞至函数执行完成**；名字不存在 `Failed` |
 | 内省 | `fn_pool().fn_name(name)` / — | `.info()` 单函数元信息 / `.fn_names()` 函数名清单 / `.all()` 全量元信息（`FunctionEntryInfo` 列表），均 → `Response` |
+| 版本号 | — | `fn_pool().version()` → 模块版本号字符串（免初始化可用，不经请求通道；与 `yomk.fn_pool.__version__` 同源） |
 
 ## 使用示例
 

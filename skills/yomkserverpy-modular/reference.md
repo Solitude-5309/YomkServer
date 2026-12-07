@@ -253,6 +253,7 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 | `log_mgr().dir(d).file(name)` | `.create()` → `ResStatus`（落盘 `d/name.log`）；`.dir()` 须先于 `.file()` 累积；空名/空目录 `Invalid`，同名重复创建 `Failed` |
 | `log_mgr().file(name)` | `.flush()` 缓冲落盘（未知名 `Failed`）；`.remove()` 删除日志器：同名 console+file **两表一并清除**（两表皆未命中 `Failed`），释放时未落盘缓冲自动落盘，**不删除磁盘 `.log` 文件** |
 | `log_mgr().console()/file()` | `.loggers()` 该类型日志器名（字典序）/ `.console(name).info()` / `.file(name).info()` 单器 `LoggerEntryInfo` / `.console().status()` / `.file().status()` 全局主闸 `LoggerStatus`；`log_mgr().all()` 全部日志器（每条内嵌 `LoggerStatus` 门控层真值，**仅 `log_mgr()` 直调可达**），均 → `Response` |
+| — | `log_mgr().version()` → `str` 模块版本号（免初始化，不经请求通道；与 `yomk.log.__version__` 同源） |
 
 内省归因：`info`/`all()` 报**逐器门控层**真值（未具名门控恒全 on）；条目 on 但无输出时查 `status()` 确认对应侧**全局主闸**——两层独立、可唯一归因。空名 console 具名门控回退缺省名（诊断 `"console logger name is empty, use main"`）。未知级别数值降级 Info 输出。
 
@@ -269,6 +270,7 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 | `ctx().key(k).group(g).monitor_fn(fn).async_(on=True)` | `.apply()` → `ResStatus`；`.async_(on)` 可省略 = 同步 |
 | `ctx().group(g).checker()` / `.monitor()` | 组级开关分面 `GroupSwitch`：`.enable()` / `.disable()` → `ResStatus`（**建组默认关**，须显式开启；开关只关断不删回调） |
 | `ctx().group(g)` / `.key(k).group(g)` / — | `.keys()` 组内键名 / `.info()` 单键 `ContextEntryInfo` / `.groups()` 全部组名 / `.all()` 跨组聚合 `ContextGroupInfo`，均 → `Response` |
+| — | `ctx().version()` → `str` 模块版本号（免初始化，不经请求通道；与 `yomk.ctx.__version__` 同源） |
 
 语义注记：
 
@@ -289,6 +291,7 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 | `event_loop().msg(msg).loop(name).handle_fn(fn).tag(t)` | `.post()` → `ResStatus`（**仅入队结果，非执行结果**；执行结果经 `.on_done(cb)` 回调恰一次，未注册则丢弃）；`.post_wait()` → `Response`（阻塞至执行完成，**返回值即处理函数的执行结果**，语义同 `request()`；与 `.on_done()` 互斥）；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由处理函数自行 `unpack` / 守卫；`handle_fn`/`tag` 可省略 |
 | `event_loop().msg(m).loop(n).handle_fn(f).tag(t).on_done(cb)` | 仅 `post()` 生效：执行完毕回调恰一次，参数即处理函数返回的 `Response`（异常/丢弃事件同样经其以 `Failed` 终结）；worker 线程执行、不得阻塞、异常框架捕获、捕获对象须弱绑定；与 `post_wait()` 互斥（同设时不发请求返回 `Invalid`） |
 | `event_loop().loop(name).tag_count(n)` / — | `.info()` 单循环 `EventLoopEntryInfo`（含队列头 n 条 tag 采样，n 省略 = 3）/ `.loops()` 循环名清单 / `.all()` 全量，均 → `Response` |
+| — | `event_loop().version()` → `str` 模块版本号（免初始化，不经请求通道；与 `yomk.event_loop.__version__` 同源） |
 
 语义注记：
 
@@ -306,6 +309,7 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 | `fn_pool().fn_name(name)` | `.uninstall()` → `ResStatus`（名字不存在 `Failed`） |
 | `fn_pool().fn_name(name).msg(msg)` | `.call()` → `Response`（**阻塞至函数执行完成**；`msg` 载荷任意对象（框架不校验，省略 = 空载荷 `None`），强类型由被调函数自行 `unpack` / 守卫；名字不存在 `Failed`） |
 | `fn_pool().fn_name(name)` / — | `.info()` 单函数 `FunctionEntryInfo` / `.fn_names()` 函数名清单 / `.all()` 全量 `FunctionEntryInfo`，均 → `Response` |
+| — | `fn_pool().version()` → `str` 模块版本号（免初始化，不经请求通道；与 `yomk.fn_pool.__version__` 同源） |
 
 语义注记：
 

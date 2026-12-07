@@ -10,6 +10,7 @@
 | 指定服务的函数清单 | `srv_info().srv_name("/服务名").functions()` | `Response` 携带 `FunctionEntryInfo` 结构化清单（`msg` 恒 `"ok"`；服务不存在时为空清单） |
 | 单函数元信息 | `srv_info().fn_url("/服务名/函数名").info()` | `Response` 携带结构化 `FunctionEntryInfo` 包（`msg` 恒 `"ok"`，数据在 `data`） |
 | 全量服务拓扑 | `srv_info().all()` | `Response` 携带 `ServiceInfo` 层级列表（`msg` 恒 `"ok"`）：每项 `service_name` 服务名 + `funcs` 函数元信息列表 |
+| 版本号 | — | `srv_info().version()` → 模块版本号字符串（免初始化可用，不经请求通道；与 `yomk.srv_info.__version__` 同源） |
 
 结构化函数元信息 `FunctionEntryInfo` 字段：`func_name`（路由名，带 `/` 前缀）、`msg_name`（期望消息类型名，未声明为空）、`description`（函数说明，未声明为空，自由字符串框架透传不解析）。全部内置端点均由框架预置五章节内省文本（Overview / Inputs / Outputs / Behavior / Notes，格式见 [YomkServer.md 内省描述惯例](YomkServer.md#内省描述惯例第四参-description)），内省读取即可获得端点语义，无需翻源码。
 

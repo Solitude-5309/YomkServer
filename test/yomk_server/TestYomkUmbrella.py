@@ -57,20 +57,21 @@ EXPECTED_HEADS = {
     "ctx": ("ContextBuilder", [
         "key", "group", "value", "create", "set", "destroy", "checker_fn",
         "monitor_fn", "async_", "apply", "checker", "monitor", "keys", "info",
-        "groups", "all", "msg"]),
+        "groups", "all", "msg", "version"]),
     "fn_pool": ("FnPoolBuilder", [
         "fn_name", "fn", "msg_name", "description", "msg", "install",
-        "uninstall", "call", "fn_names", "info", "all"]),
+        "uninstall", "call", "fn_names", "info", "all", "version"]),
     "event_loop": ("EventLoopBuilder", [
         "loop", "handle_fn", "msg_name", "msg", "tag", "on_done", "tag_count",
         "start", "stop", "post", "post_wait", "destroy", "loops", "info",
-        "all"]),
+        "all", "version"]),
     "log": ("LogBuilder", [
         "tag", "to_file", "info", "warn", "error", "debug", "trace", "fatal"]),
     "log_mgr": ("LogMgrBuilder", [
-        "dir", "file", "console", "location", "all"]),
+        "dir", "file", "console", "location", "all", "version"]),
     "srv_info": ("SrvInfoBuilder", [
-        "srv_name", "fn_url", "services", "functions", "info", "all"]),
+        "srv_name", "fn_url", "services", "functions", "info", "all",
+        "version"]),
 }
 
 # 分面类型（不发起请求的纯构造切入）
@@ -149,7 +150,8 @@ def main():
         builder = head()
         if type(builder).__name__ != type_name:
             anchor_ok = False
-            print(f"       {head_name}() 返回 {type(builder).__name__} != {type_name}")
+            print(
+                f"       {head_name}() 返回 {type(builder).__name__} != {type_name}")
             continue
         actual = public_methods(builder)
         if actual != sorted(methods):
@@ -158,6 +160,14 @@ def main():
             extra = sorted(set(actual) - set(methods))
             print(f"       {type_name} 方法面漂移 missing={missing} extra={extra}")
     check(anchor_ok, "锚点: 七域入口 builder 类型与公开方法面逐一对表")
+
+    # 五域 version() 免初始化直调可用（不经请求通道，与 yomk.<域>.__version__ 同源；
+    # server().version() 在 S1 段初始化后另有断言）
+    version_ok = all(
+        isinstance(head().version(), str) and head().version() != "unknown"
+        for name, head in HEADS.items()
+        if name in ("ctx", "fn_pool", "event_loop", "log_mgr", "srv_info"))
+    check(version_ok, "锚点: 五域 version() 免初始化直调返回非 unknown 版本号")
 
     facet_ok = True
     for type_name, make in EXPECTED_FACETS:
@@ -176,7 +186,8 @@ def main():
     server().init()  # 幂等：不应重建
     check(server().instance() is inst, "S1: 二次 init 幂等返回既有实例")
     ver = server().version()
-    check(isinstance(ver, str) and ver and ver != "unknown", f"S1: version() = {ver}")
+    check(isinstance(ver, str) and ver and ver !=
+          "unknown", f"S1: version() = {ver}")
     res = server().url("/YomkServerInfo/services").request()
     check(res.status == ResStatus.Succeeded and res.data, "S1: 裸请求 services 非空")
 
@@ -191,7 +202,8 @@ def main():
     check(ret == 0, "S2: srv_ptr().add() == 0")
     res = srv_info().services()
     names = res.data if isinstance(res.data, list) else []
-    check("umb_srv" in names and "umb_add" in names, f"S2: services 含两新服务 {names}")
+    check("umb_srv" in names and "umb_add" in names,
+          f"S2: services 含两新服务 {names}")
     ret = server().srv_name("umb_srv").remove()
     check(ret == 0, "S2: remove(umb_srv) == 0")
     ret = server().srv_name("umb_add").remove()
@@ -206,7 +218,8 @@ def main():
     check(ret == Succeeded, "S4: ctx create Succeeded")
     ret = ctx().key("umb_k").group("main").value(String("v2")).set()
     check(ret == Succeeded, "S4: ctx set Succeeded")
-    got = ctx().key("umb_k").group("main").msg(String).with_default(String("x")).get()
+    got = ctx().key("umb_k").group("main").msg(
+        String).with_default(String("x")).get()
     check(got is not None and got.value == "v2",
           f"S4: 类型化读回 == v2（实际 {got!r}）")
     res = ctx().group("main").keys()

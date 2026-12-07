@@ -168,6 +168,14 @@ class EventLoopBuilder:
             res.data = r.msg.items
         return res
 
+    def version(self):
+        """Return the event_loop module version string.
+
+        返回 event_loop 模块版本号。
+        """
+        from yomk.event_loop import __version__
+        return __version__
+
 
 def event_loop():
     """Return the event loop domain chained entry.

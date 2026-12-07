@@ -90,6 +90,14 @@ class SrvInfoBuilder:
             res.data = r.msg.items
         return res
 
+    def version(self):
+        """Return the srv_info module version string.
+
+        返回 srv_info 模块版本号。
+        """
+        from yomk.srv_info import __version__
+        return __version__
+
 
 def srv_info():
     """Return the server info domain chained entry.

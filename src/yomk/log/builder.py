@@ -345,6 +345,14 @@ class LogMgrBuilder:
             res.data = r.msg.items
         return res
 
+    def version(self):
+        """Return the log module version string.
+
+        返回 log 模块版本号。
+        """
+        from yomk.log import __version__
+        return __version__
+
 
 def log():
     """Return the console log emission entry; the caller location is captured here.
