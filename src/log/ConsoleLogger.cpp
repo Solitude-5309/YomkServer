@@ -70,7 +70,7 @@ bool ConsoleLogger::isLevelOn(LogLevel logLevel) const
     }
 }
 
-void ConsoleLogger::log(LogLevel logLevel, const std::string& tag, const std::string& log)
+void ConsoleLogger::log(LogLevel logLevel, const std::string& tag, const std::string& text)
 {
     // 级别门控随 sink 自持:关断级别直接丢弃不输出(unknown 级别按 Info 门控,
     // 与下方 default 降级语义一致);判定在类级锁外完成,atomic 读无新锁
@@ -119,26 +119,26 @@ void ConsoleLogger::log(LogLevel logLevel, const std::string& tag, const std::st
     switch (logLevel)
     {
         case LogLevel::Trace:
-            std::cout << timeStr << " " << YOMK_DIAG_TAG_TRACE << " [" << tagShown << "] " << log << std::endl;
+            std::cout << timeStr << " " << YOMK_DIAG_TAG_TRACE << " [" << tagShown << "] " << text << '\n';
             break;
         case LogLevel::Debug:
-            std::cout << timeStr << " " << YOMK_DIAG_TAG_DEBUG << " [" << tagShown << "] " << log << std::endl;
+            std::cout << timeStr << " " << YOMK_DIAG_TAG_DEBUG << " [" << tagShown << "] " << text << '\n';
             break;
         case LogLevel::Info:
-            std::cout << timeStr << " " << YOMK_DIAG_TAG_INFO << " [" << tagShown << "] " << log << std::endl;
+            std::cout << timeStr << " " << YOMK_DIAG_TAG_INFO << " [" << tagShown << "] " << text << '\n';
             break;
         case LogLevel::Warn:
-            std::cout << timeStr << " " << YOMK_DIAG_TAG_WARN << " [" << tagShown << "] " << log << std::endl;
+            std::cout << timeStr << " " << YOMK_DIAG_TAG_WARN << " [" << tagShown << "] " << text << '\n';
             break;
         case LogLevel::Error:
-            std::cout << timeStr << " " << YOMK_DIAG_TAG_ERROR << " [" << tagShown << "] " << log << std::endl;
+            std::cout << timeStr << " " << YOMK_DIAG_TAG_ERROR << " [" << tagShown << "] " << text << '\n';
             break;
         case LogLevel::Fatal:
-            std::cout << timeStr << " " << YOMK_DIAG_TAG_FATAL << " [" << tagShown << "] " << log << std::endl;
+            std::cout << timeStr << " " << YOMK_DIAG_TAG_FATAL << " [" << tagShown << "] " << text << '\n';
             break;
         default:
             YOMK_DIAG_WARN("unknown log level " + std::to_string(logLevel) + ", fallback to Info");
-            std::cout << timeStr << " " << YOMK_DIAG_TAG_INFO << " [" << tagShown << "] " << log << std::endl;
+            std::cout << timeStr << " " << YOMK_DIAG_TAG_INFO << " [" << tagShown << "] " << text << '\n';
             break;
     }
 }

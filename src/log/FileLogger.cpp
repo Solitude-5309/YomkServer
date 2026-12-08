@@ -112,7 +112,7 @@ bool FileLogger::isLevelOn(LogLevel logLevel) const
     }
 }
 
-void FileLogger::log(LogLevel logLevel, const std::string& tag, const std::string& log)
+void FileLogger::log(LogLevel logLevel, const std::string& tag, const std::string& text)
 {
     // 级别门控随 sink 自持:关断级别直接丢弃不落缓冲(unknown 级别按 Info 门控,
     // 与下方 default 降级语义一致);判定在缓冲锁外完成,atomic 读无新锁,
@@ -155,12 +155,12 @@ void FileLogger::log(LogLevel logLevel, const std::string& tag, const std::strin
     const std::string tagPrefix = tag.empty() ? "" : "[" + tag + "] ";
 
     std::lock_guard<std::mutex> lock(m_logBufferMutex);
-    auto appendLine = [this, &timeStr, &tagPrefix, &log](const char* levelTag)
+    auto appendLine = [this, &timeStr, &tagPrefix, &text](const char* levelTag)
     {
         m_logBuffer += timeStr;
         m_logBuffer += levelTag;
         m_logBuffer += tagPrefix;
-        m_logBuffer += log;
+        m_logBuffer += text;
         m_logBuffer += '\n';
     };
     switch (logLevel)

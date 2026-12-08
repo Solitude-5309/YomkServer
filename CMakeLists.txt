@@ -7,7 +7,7 @@ include(cmake/AbiInfo.cmake)
 option(YOMK_BUILD_TESTS "Build YomkServer internal tests" OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(Yomk VERSION 3.9.4 LANGUAGES CXX)
+project(Yomk VERSION 3.9.5 LANGUAGES CXX)
 
 # ---------- 各域模块版本号 ----------
 # 集中定义，当前全部取项目版本号；若某域需要独立版本，只改对应行。
@@ -23,21 +23,26 @@ set(YOMK_SRV_INFO_VERSION "${PROJECT_VERSION}")
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 # compile_commands.json 导出到源码根目录，供 clangd 使用：
 # 构建目录可任意（仓库外亦可），避免用户因 build 目录位置不同而 IDE 解析失败
-add_custom_target(export_compile_commands ALL
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${CMAKE_BINARY_DIR}/compile_commands.json
-        ${CMAKE_SOURCE_DIR}/compile_commands.json
-)
+# 仅单配置生成器（Unix Makefiles / Ninja）支持 CMAKE_EXPORT_COMPILE_COMMANDS；
+# Visual Studio / Xcode 等多配置生成器不生成该文件，此时跳过导出，否则拷贝目标必然报错
+if(NOT CMAKE_CONFIGURATION_TYPES)
+    add_custom_target(export_compile_commands ALL
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_BINARY_DIR}/compile_commands.json
+            ${CMAKE_SOURCE_DIR}/compile_commands.json
+    )
+endif()
 
-# generate to dir（允许外部通过 -DCMAKE_*_OUTPUT_DIRECTORY 覆盖，以支持 sanitizer 独立构建目录）
+# generate to dir:产物统一落构建目录内 bin（多构建版本隔离,允许外部通过
+# -DCMAKE_*_OUTPUT_DIRECTORY 覆盖）
 if(NOT CMAKE_ARCHIVE_OUTPUT_DIRECTORY)
-    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/../bin>)
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/bin>)
 endif()
 if(NOT CMAKE_LIBRARY_OUTPUT_DIRECTORY)
-    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/../bin>)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/bin>)
 endif()
 if(NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
-    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/../bin>)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/bin>)
 endif()
 
 # CMake
@@ -45,9 +50,13 @@ include(cmake/Cpp.cmake)
 message("-- env Cpp success.")
 
 # ABI 环境指纹：采集/打印编译环境信息并生成 abi_report.txt（project() 之后才可调用）
+# 指纹报告仅在 Linux 生成（yomk_abi_report 对非 Linux 平台跳过），
+# 此时跳过对应 install，否则 file(INSTALL) 引用缺失文件导致安装失败
 yomk_abi_report()
-install(FILES ${CMAKE_BINARY_DIR}/abi_report.txt
-        DESTINATION share/YomkServer)
+if(EXISTS "${CMAKE_BINARY_DIR}/abi_report.txt")
+    install(FILES ${CMAKE_BINARY_DIR}/abi_report.txt
+            DESTINATION share/YomkServer)
+endif()
 
 # YomkServer
 # 构建期内部路径变量：与 find_package 写入缓存的包定位变量解耦，统一唯一事实来源。
@@ -60,9 +69,10 @@ set(YOMK_SERVER_SRC_DIR      "${YOMK_SERVER_SOURCE_ROOT}/src")
 # 不带 FORCE 的 set(CACHE) 遇已有缓存值不会覆盖，故必须用 FORCE + INITIALIZED_TO_DEFAULT 守卫。
 if(WIN32)
     if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
-        set(CMAKE_INSTALL_PREFIX "$ENV{LOCALAPPDATA}/YomkServer" CACHE PATH "Installation path" FORCE)
+        set(CMAKE_INSTALL_PREFIX "$ENV{LOCALAPPDATA}/yomk" CACHE PATH "Installation path" FORCE)
     endif()
-    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # 不再覆盖 RUNTIME 输出目录（旧 VS 多配置方案的残留）:RUNTIME/ARCHIVE/LIBRARY
+    # 统一走顶部 genex 指向 <仓库根>/bin，与 Linux 布局一致（单一 bin，无两个 bin 分裂）
 else()
     if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
         set(CMAKE_INSTALL_PREFIX "/usr/local" CACHE PATH "Installation path" FORCE)
@@ -94,6 +104,13 @@ set(YomkServer_SOURCES
 add_library(YomkServer SHARED
     ${YomkServer_SOURCES}
 )
+
+if(WIN32)
+    # 对齐 Linux/GCC 的默认全符号可见行为：MSVC 默认不导出未标注 dllexport 的符号，
+    # 白盒测试（test/ 直接包含 src/ 内部头链接内部类符号）在 Windows 下无法链接；
+    # WINDOWS_EXPORT_ALL_SYMBOLS 让 MSVC 经自动生成的 .def 导出全部符号（含内部实现类）
+    set_target_properties(YomkServer PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+endif()
 
 target_compile_definitions(YomkServer PRIVATE YOMK_LIBRARY)
 

@@ -10,7 +10,7 @@ class YomkFunctionPool : public YomkService
 {
 public:
     YomkFunctionPool(YomkServer* server);
-    virtual ~YomkFunctionPool() {}
+    ~YomkFunctionPool() override {}
 
 public:
     virtual int init() override;

@@ -33,16 +33,16 @@ void YomkContext::deinit()
     // stop 幂等,重复 deinit 安全
     m_main.stop();
     // 自定义组:锁内拷出指针,锁外逐组排空停止(保持"deinit 不持锁调 stop")
-    std::vector<ContextGroupPtr> groups;
+    std::vector<ContextGroupPtr> customGroupList;
     {
         std::shared_lock<std::shared_mutex> lockGroups(m_customGroupMutex);
-        groups.reserve(m_customGroup.size());
+        customGroupList.reserve(m_customGroup.size());
         for (const auto& iter : m_customGroup)
         {
-            groups.push_back(iter.second);
+            customGroupList.push_back(iter.second);
         }
     }
-    for (const auto& group : groups)
+    for (const auto& group : customGroupList)
     {
         group->stop();
     }
@@ -395,13 +395,13 @@ yomk::payload::Response YomkContext::listAll(YomkConstMsgPtr msg)
 {
     // 跨组聚合:组 → 键元信息两层结构(对齐 srv_info().all() 的 ServiceInfo 范式);
     // main 组条目恒在首位,自定义组按 map 字典序追加(锁内拷指针,锁外取快照)
-    std::vector<yomk::payload::ContextGroupInfo> groups;
+    std::vector<yomk::payload::ContextGroupInfo> groupInfos;
     yomk::payload::ContextGroupInfo mainInfo;
     mainInfo.groupName = m_main.name();
     mainInfo.checkerEnabled = m_main.checkerEnabled();
     mainInfo.monitorEnabled = m_main.monitorEnabled();
     mainInfo.keys = m_main.listAll();
-    groups.push_back(std::move(mainInfo));
+    groupInfos.push_back(std::move(mainInfo));
 
     std::vector<ContextGroupPtr> customGroups;
     {
@@ -419,7 +419,7 @@ yomk::payload::Response YomkContext::listAll(YomkConstMsgPtr msg)
         info.checkerEnabled = group->checkerEnabled();
         info.monitorEnabled = group->monitorEnabled();
         info.keys = group->listAll();
-        groups.push_back(std::move(info));
+        groupInfos.push_back(std::move(info));
     }
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::ContextGroupInfoList::shared(std::move(groups))};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::ContextGroupInfoList::shared(std::move(groupInfos))};
 }

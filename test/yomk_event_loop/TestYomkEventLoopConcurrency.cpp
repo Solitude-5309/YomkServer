@@ -320,10 +320,18 @@ int main()
 
         std::atomic<int> acceptedPost{0};  // post 返回 0（已入队，必执行）
         std::atomic<int> acceptedWait{0};  // postWait 返回 0（已入队，必执行）
+        std::atomic<bool> churnDone{false};
 
-        auto poster = [&loop, &acceptedPost]()
+        // 投递线程持续尝试直至 churn 结束（而非固定次数不重试）：固定次数下全部尝试
+        // 可能恰好落在停止窗口内被拒（单发被拒微秒级,500 发烧不满一个 10ms 窗口）,
+        // 负载下调度顺序稍有变化即 accepted==0,"饿死"断言失去判别力;
+        // 持续投递才能真正验证"churn 未饿死投递路径"——任一运行窗内必有成功投递。
+        // 不设尝试次数上限：被拒路径为无阻塞快速失败（post 返回 2）,固定上限会被
+        // 停止窗内的空转消耗殆尽（10ms 足够烧光十万次）,重新引入饿死;终止性由
+        // churnDone 保证（churner 40 轮后必然置位,总时长 ~400ms 封顶）,超时兜底判 FAIL
+        auto poster = [&loop, &acceptedPost, &churnDone]()
         {
-            for (int k = 0; k < 500; ++k)
+            while (!churnDone.load(std::memory_order_acquire))
             {
                 if (loop.post(yomk::payload::EventOpts{"conc4", nullptr, countHandler(), ""}) == 0)
                 {
@@ -332,9 +340,9 @@ int main()
             }
         };
 
-        auto waiter = [&loop, &acceptedWait]()
+        auto waiter = [&loop, &acceptedWait, &churnDone]()
         {
-            for (int k = 0; k < 100; ++k)
+            while (!churnDone.load(std::memory_order_acquire))
             {
                 yomk::payload::Response ignored;
                 if (loop.postWait(yomk::payload::EventOpts{"conc4", nullptr, countHandler(), ""}, ignored) == 0)
@@ -345,7 +353,7 @@ int main()
         };
 
         // 单 churn 线程做 start/stop（契约：调用方串行化；不含 destroy——丢弃会破坏守恒语义）
-        auto churner = [&loop]()
+        auto churner = [&loop, &churnDone]()
         {
             for (int r = 0; r < 40; ++r)
             {
@@ -353,6 +361,7 @@ int main()
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
                 loop.start();
             }
+            churnDone.store(true, std::memory_order_release);
         };
 
         std::vector<std::thread> workers;

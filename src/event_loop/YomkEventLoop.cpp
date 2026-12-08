@@ -145,7 +145,7 @@ yomk::payload::Response YomkEventLoop::loops(YomkConstMsgPtr msg)
     std::vector<std::string> loopNames;
     {
         std::shared_lock<std::shared_mutex> lockEventLoop(m_eventLoopMutex);
-        for (auto& item : m_eventLoop)
+        for (const auto& item : m_eventLoop)
         {
             loopNames.push_back(item.first);
         }
@@ -191,7 +191,7 @@ yomk::payload::Response YomkEventLoop::listAll(YomkConstMsgPtr msg)
     std::vector<std::string> loopNames;
     {
         std::shared_lock<std::shared_mutex> lockEventLoop(m_eventLoopMutex);
-        for (auto& item : m_eventLoop)
+        for (const auto& item : m_eventLoop)
         {
             loopNames.push_back(item.first);
             eventLoops.push_back(item.second);

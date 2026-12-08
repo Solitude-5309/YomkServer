@@ -25,7 +25,7 @@ enum class LogLevel : int
 // @zh: 单条日志记录载荷（console/file 发射共用）
 struct LogOpts
 {
-    LogLevel level;
+    LogLevel level{};
     std::string content;
     std::string loggerName;  // 日志器名:服务端按其查找/惰性创建日志器实例
     std::string tag;         // 日志标签:随记录显示 [tag] 段,区别于 loggerName

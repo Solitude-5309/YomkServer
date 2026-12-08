@@ -9,7 +9,7 @@ class YomkEventLoop : public YomkService
 {
 public:
     YomkEventLoop(YomkServer* server);
-    virtual ~YomkEventLoop() {}
+    ~YomkEventLoop() override {}
 
 public:
     virtual int init() override;

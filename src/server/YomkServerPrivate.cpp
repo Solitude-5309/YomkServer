@@ -132,8 +132,9 @@ yomk::payload::Response YomkServerPrivate::request(std::string_view srvName, std
 std::vector<std::string> YomkServerPrivate::serviceNames()
 {
     std::vector<std::string> names;
+    names.reserve(m_serviceMap.size());
     std::shared_lock<std::shared_mutex> lock(m_serviceMapMtx);
-    for (auto& iter : m_serviceMap)
+    for (const auto& iter : m_serviceMap)
     {
         names.push_back(iter.first);
     }

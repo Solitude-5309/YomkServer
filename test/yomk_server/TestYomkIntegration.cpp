@@ -31,7 +31,19 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>  // getpid 等价: GetCurrentProcessId（Windows 无 unistd.h）
+#else
 #include <unistd.h>
+#endif
+
+#include <cstdint>
 
 #include "log/YomkLogger.h"
 #include "yomk/server/YomkServerApi.h"
@@ -119,6 +131,16 @@ static bool waitUntil(const std::function<bool()>& cond, int timeoutMs)
 }
 
 // 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退 /tmp
+// 进程唯一标识（临时目录名去重用）:跨平台封装,Windows 无 unistd.h/getpid
+static std::uint32_t testProcessId()
+{
+#ifdef _WIN32
+    return ::GetCurrentProcessId();
+#else
+    return static_cast<std::uint32_t>(::getpid());
+#endif
+}
+
 static fs::path testTmpRoot()
 {
     const char* env = std::getenv("YOMK_TEST_TMP_ROOT");
@@ -198,7 +220,7 @@ int main()
         // loggers 按类型查询，行内容即 logger 纯名（YomkLogger::loggers 不再拼接类型后缀）
         YOMK_TEST_CHECK(restored.status == yomk::payload::ResStatus::Succeeded && contains(unpackStringArray(restored), "main"),
               "重注册后 LOGGER API 恢复且含 main");
-        YOMK_TEST_CHECK(yomk::log().tag("main").info("[integration] s2 relink marker") ==
+        YOMK_TEST_CHECK(yomk::log(YOMK_LOG_LOC).tag("main").info("[integration] s2 relink marker") ==
                   yomk::payload::ResStatus::Succeeded,
               "重注册后日志 API 全链路可用（console_log ResStatus::Succeeded）");
     }
@@ -206,7 +228,7 @@ int main()
     // ============ S1. yomk::server().shutdown() 全链路统一收尾（压轴：call_once 后不可再 init） ============
     std::cout << "===== S1. yomk::server().shutdown() 全链路统一收尾（压轴） =====" << std::endl;
     {
-        fs::path tmpDir = testTmpRoot() / ("yomk_integration_s1_" + std::to_string(::getpid()));
+        fs::path tmpDir = testTmpRoot() / ("yomk_integration_s1_" + std::to_string(testProcessId()));
         std::error_code ec;
         fs::create_directories(tmpDir, ec);
         YOMK_TEST_CHECK(!ec, "S1 临时目录创建成功: " + tmpDir.string());
@@ -228,7 +250,7 @@ int main()
         // （file() 分面为日志器名，实际文件 = <dir>/<名>.log，由 FileLogger 自动追加后缀）
         YOMK_TEST_CHECK(yomk::log_mgr().dir(tmpDir.string()).file("integration_file").create() == yomk::payload::ResStatus::Succeeded,
               "file().create() 返回 ResStatus::Succeeded");
-        YOMK_TEST_CHECK(yomk::log().to_file("integration_file").info("s1_shutdown_flush_marker") == yomk::payload::ResStatus::Succeeded,
+        YOMK_TEST_CHECK(yomk::log(YOMK_LOG_LOC).to_file("integration_file").info("s1_shutdown_flush_marker") == yomk::payload::ResStatus::Succeeded,
               "log().to_file(...).info 入缓冲返回 ResStatus::Succeeded（日志器名与 CREATE 一致）");
 
         // 异步 monitor 投递（shutdown 排空断言主体；S3 清场时全局开关已关，此处需重新开启）

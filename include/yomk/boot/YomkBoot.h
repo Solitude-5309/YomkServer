@@ -1,5 +1,4 @@
 #pragma once
-#include "yomk/YomkExport.h"
 
 /**
  * @brief Boot orchestration contract: stages run in the order before -> start -> after
@@ -7,7 +6,10 @@
  */
 // @zh: 启动编排契约：按 before -> start -> after 顺序执行
 // @zh: note 经 yomk::server().boot(cfg).run() 消费，所有权移交 run；任一阶段非 0 即中止
-class YOMK_EXPORT YomkBoot
+// @zh: note 纯抽象接口，仅由下游派生实现、库内无实现，不加 YOMK_EXPORT——
+// @zh:       MSVC 对 dllimport 类不在消费端生成本体符号而期待 DLL 导入，
+// @zh:       库内无使用时导出库缺构造/析构符号将导致 LNK2019
+class YomkBoot
 {
 public:
     virtual ~YomkBoot() {}

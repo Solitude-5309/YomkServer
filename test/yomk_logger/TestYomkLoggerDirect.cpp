@@ -37,7 +37,19 @@
 //
 // 风格：纯 main() + 失败计数，返回非 0 表示存在失败用例（零第三方依赖）
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>  // getpid 等价: GetCurrentProcessId（Windows 无 unistd.h）
+#else
 #include <unistd.h>
+#endif
+
+#include <cstdint>
 
 #include <cstdio>
 #include <cstdlib>
@@ -132,6 +144,16 @@ static bool checkTimeFormat(const std::string& line)
 }
 
 // 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退 /tmp
+// 进程唯一标识（临时目录名去重用）:跨平台封装,Windows 无 unistd.h/getpid
+static std::uint32_t testProcessId()
+{
+#ifdef _WIN32
+    return ::GetCurrentProcessId();
+#else
+    return static_cast<std::uint32_t>(::getpid());
+#endif
+}
+
 static fs::path testTmpRoot()
 {
     const char* env = std::getenv("YOMK_TEST_TMP_ROOT");
@@ -140,7 +162,7 @@ static fs::path testTmpRoot()
 
 int main()
 {
-    fs::path tmpDir = testTmpRoot() / ("yomk_logger_direct_lg1_" + std::to_string(::getpid()));
+    fs::path tmpDir = testTmpRoot() / ("yomk_logger_direct_lg1_" + std::to_string(testProcessId()));
     std::error_code ec;
     fs::create_directories(tmpDir, ec);
     YOMK_TEST_CHECK(!ec, "临时目录创建成功: " + tmpDir.string());
@@ -459,12 +481,18 @@ int main()
         }
 
         // init 对不可创建目录返回 false 不抛异常
-        // /proc 下嵌套新目录：非 root create_directories 必抛 fs_error（EACCES/EPERM），
-        // 由 init 内部捕获并转 false + 错误提示（YOMK_TEST_CHECK 在捕获作用域外）
+        // 不可创建目录：非 root create_directories 必抛 fs_error（EACCES/EPERM），
+        // 由 init 内部捕获并转 false + 错误提示（YOMK_TEST_CHECK 在捕获作用域外）；
+        // 不可创建路径按平台语义取值:Linux 取 /proc 下路径（procfs 只读,创建必失败）;
+        // Windows 无 /proc,取含保留字符（<>）的路径——任何盘符下创建均失败
         {
             FileLogger badFl;
             badFl.setName("lg1_badinit");
+#ifdef _WIN32
+            badFl.setDir("lg1_impossible_dir_<>_sub");
+#else
             badFl.setDir("/proc/lg1_impossible_dir/sub");
+#endif
             bool initRet = true;
             std::string out;
             {

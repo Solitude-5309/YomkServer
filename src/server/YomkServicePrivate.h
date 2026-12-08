@@ -19,7 +19,7 @@ public:
 
 public:
     void name(const std::string& name);
-    std::string name() { return m_name; }
+    const std::string& name() { return m_name; }
     // 框架内部使用:入表注册后锁定服务名,此后 name() 改名被拒绝(保证与 service map 键一致)
     void markRegistered() { m_registered = true; }
     // 框架内部使用:服务被删除/同名替换时置位(deinit 之前,拦截迟到回调);弱绑定判活为双层

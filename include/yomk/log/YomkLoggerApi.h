@@ -108,6 +108,8 @@ namespace yomk
  */
 // @zh: 日志发射域入口：主控制台 / 具名文件发射
 // @zh: note 位置在调用行捕获，须单表达式内联使用
+// @zh: note 位置捕获依赖编译器内建函数（GCC/Clang、MSVC 16.9+ 可用）；无内建函数的
+// @zh:       老工具集（v141 等）改用 yomk::log(YOMK_LOG_LOC) 显式传调用点位置
 // @zh: note 线程安全，非阻塞
 // @zh: return LogBuilder（详见类文档）
 inline detail::LogBuilder log(const YomkSourceLoc& loc = YomkSourceLoc{});  // 按值返回需完整类型, 定义在机制段之后

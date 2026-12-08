@@ -23,9 +23,9 @@ YomkService::YomkService(YomkServer* server) : m_p(nullptr)
     }
 }
 
-void YomkService::name(const std::string& name)
+void YomkService::name(const std::string& newName)
 {
-    if (name.empty())
+    if (newName.empty())
     {
         YOMK_DIAG_WARN("name is empty, set name failed, use default name");
         return;
@@ -36,7 +36,7 @@ void YomkService::name(const std::string& name)
         YOMK_DIAG_ERROR("service is null, please check service");
         return;
     }
-    m_p->name(name);
+    m_p->name(newName);
 }
 
 bool YomkService::isDeleted() const

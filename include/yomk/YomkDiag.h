@@ -113,7 +113,7 @@ inline void yomkDiagSetMinLevel(int level)
         if (yomkDiagLevelEnabled(level))                                                                                      \
         {                                                                                                                     \
             std::cout << yomkLogLocalTimeFormatted() << " " << levelTag << " [Yomk] [" << __FILE__ << ":" << __LINE__ << "]"  \
-                      << " [" << __func__ << "] " << msg << std::endl;                                                        \
+                      << " [" << __func__ << "] " << msg << '\n';                                                        \
         }                                                                                                                     \
     } while (0)
 

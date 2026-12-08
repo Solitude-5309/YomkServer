@@ -172,7 +172,7 @@ int main(int /*argc*/, char** /*argv*/)
         for (int t = 0; t < kThreads; ++t)
         {
             callers.emplace_back(
-                []()
+                [kCallsPerThread]()
                 {
                     for (int i = 0; i < kCallsPerThread; ++i)
                     {
@@ -211,7 +211,7 @@ int main(int /*argc*/, char** /*argv*/)
         for (int t = 0; t < kNestedThreads; ++t)
         {
             nestedCallers.emplace_back(
-                []()
+                [kNestedCallsPerThread]()
                 {
                     for (int i = 0; i < kNestedCallsPerThread; ++i)
                     {
@@ -367,7 +367,7 @@ int main(int /*argc*/, char** /*argv*/)
         for (int t = 0; t < kChurnThreads; ++t)
         {
             churnThreads.emplace_back(
-                [t]()
+                [t, kChurnRounds]()
                 {
                     for (int round = 0; round < kChurnRounds; ++round)
                     {
@@ -387,7 +387,7 @@ int main(int /*argc*/, char** /*argv*/)
         for (int t = 0; t < kIntrospectThreads; ++t)
         {
             introspectThreads.emplace_back(
-                []()
+                [kIntrospectRounds]()
                 {
                     for (int round = 0; round < kIntrospectRounds; ++round)
                     {
@@ -447,7 +447,7 @@ int main(int /*argc*/, char** /*argv*/)
         for (int t = 0; t < 2; ++t)
         {
             installers.emplace_back(
-                []()
+                [kRounds]()
                 {
                     for (int i = 0; i < kRounds; ++i)
                     {
@@ -462,7 +462,7 @@ int main(int /*argc*/, char** /*argv*/)
         for (int t = 0; t < 2; ++t)
         {
             callers.emplace_back(
-                []()
+                [kRounds]()
                 {
                     for (int i = 0; i < kRounds; ++i)
                     {
@@ -478,7 +478,7 @@ int main(int /*argc*/, char** /*argv*/)
 
         // 1 uninstaller 线程：反复注销同名
         std::thread uninstaller(
-            []()
+            [kRounds]()
             {
                 for (int i = 0; i < kRounds; ++i)
                 {
@@ -494,7 +494,7 @@ int main(int /*argc*/, char** /*argv*/)
 
         // 1 introspector 线程：fn_names() 轮询
         std::thread introspector(
-            []()
+            [kRounds]()
             {
                 for (int i = 0; i < kRounds; ++i)
                 {

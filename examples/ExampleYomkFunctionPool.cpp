@@ -47,6 +47,7 @@
 
 #include "yomk/fn_pool/YomkFunctionPoolApi.h"
 #include "yomk/log/YomkLoggerApi.h"
+#include "ConsoleUtf8.h"
 
 // ---------------------------------------------------------------------------
 // 辅助输出：全部走 YomkLogger 控制台日志（log().tag(...).info 等），无 std::cout。
@@ -58,11 +59,11 @@
 // 场景横幅：编号 + 标题 + 涉及接口，随后一行场景背景；横幅前留一个空行分隔场景
 static void logScene(int n, const std::string& title, const std::string& apis, const std::string& explain)
 {
-    yomk::log().tag("arm.demo").info("");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("");
     std::ostringstream oss;
     oss << "========== 场景 " << n << "：" << title << "（" << apis << "）==========";
-    yomk::log().tag("arm.demo").info(oss.str());
-    yomk::log().tag("arm.demo").info("场景背景：" + explain);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("场景背景：" + explain);
 }
 
 // API 结果行（yomk::payload::Response 版）：call() 与 INFO 查询等仍返回 yomk::payload::Response 的调用打印 status/msg（数据形态各异，由调用处按需展开）。
@@ -94,7 +95,7 @@ static void logResp(const std::string& api, const yomk::payload::Response& resp)
             oss << ", data=\"" << data->d << "\"";
         }
     }
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 }
 
 // ResStatus 版结果行：fn_pool() 域 install()/uninstall() 14-4 起 ResStatus 化，直接返回三态
@@ -104,7 +105,7 @@ static void logResp(const std::string& api, yomk::payload::ResStatus status)
     const char* name = status == yomk::payload::ResStatus::Succeeded ? "ResStatus::Succeeded"
                      : status == yomk::payload::ResStatus::Failed    ? "ResStatus::Failed"
                                                                     : "ResStatus::Invalid";
-    yomk::log().tag("arm.demo").info("[" + api + "] status: " + name);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("[" + api + "] status: " + name);
 }
 
 // 操作日志（模板版）：先打"开始执行 {操作}"，再真正调用，最后打结果行——
@@ -116,7 +117,7 @@ static void logResp(const std::string& api, yomk::payload::ResStatus status)
 template <typename F>
 static auto logAction(const std::string& op, const std::string& api, F&& call)
 {
-    yomk::log().tag("arm.demo").info("开始执行 " + op);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("开始执行 " + op);
     auto resp = call();
     logResp(api, resp);
     return resp;
@@ -126,7 +127,7 @@ static auto logAction(const std::string& op, const std::string& api, F&& call)
 // 由调用处随后打结果行
 static void logAction(const std::string& op)
 {
-    yomk::log().tag("arm.demo").info("开始执行 " + op);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("开始执行 " + op);
 }
 
 // 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
@@ -135,27 +136,27 @@ static void logFuncInfo(const std::string& api, const yomk::payload::FunctionEnt
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << info.funcName;
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     oss.str("");
     oss << "[" << api << "]     msgName: " << (info.msgName.empty() ? "(未指定)" : info.msgName);
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     oss.str("");
     oss << "[" << api << "]     description: " << (info.description.empty() ? "(未指定)" : info.description);
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 }
 
 // fn_names() 清单行：函数名列表逐行展示（" - " 无序列表风格）
 static void logFuncLine(const std::string& api, const std::string& funcName)
 {
-    yomk::log().tag("arm.demo").info("[" + api + "] - " + funcName);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("[" + api + "] - " + funcName);
 }
 
 // 自证结论：期望与实际写在同一行，读者无需查源码即可确认框架行为
 static void logVerify(const std::string& text)
 {
-    yomk::log().tag("arm.demo").info("[验证] " + text);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("[验证] " + text);
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +177,7 @@ yomk::payload::Response payloadSum(YomkConstMsgPtr msg)
 
     std::ostringstream oss;
     oss << "负载合计工具执行：收到 " << loads->d.size() << " 轴负载（调用方线程同步执行）";
-    yomk::log().tag("arm.tool").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.tool").info(oss.str());
 
     int totalKg = 0;
     for (const auto& load : loads->d)
@@ -186,7 +187,7 @@ yomk::payload::Response payloadSum(YomkConstMsgPtr msg)
 
     oss.str("");
     oss << "负载合计工具完成：payload=" << totalKg << "kg";
-    yomk::log().tag("arm.tool").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.tool").info(oss.str());
 
     // msg 描述结果，data 携带结果数据——调用方两者都能拿到
     return {yomk::payload::ResStatus::Succeeded, "payload=" + std::to_string(totalKg) + "kg", yomk::msgs::String::shared(std::to_string(totalKg))};
@@ -202,7 +203,7 @@ yomk::payload::Response handshake(YomkConstMsgPtr msg)
     }
     std::ostringstream oss;
     oss << "班次握手工具执行：向 " << worker->d << " 回执问候";
-    yomk::log().tag("arm.tool").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.tool").info(oss.str());
     return {yomk::payload::ResStatus::Succeeded, "shift hello, " + worker->d};
 }
 
@@ -298,7 +299,7 @@ static void showArmToolHotSwap()
         }
         std::ostringstream oss;
         oss << "班次握手工具 V2 执行：向 " << worker->d << " 升级问候";
-        yomk::log().tag("arm.tool").info(oss.str());
+        yomk::log(YOMK_LOG_LOC).tag("arm.tool").info(oss.str());
         return {yomk::payload::ResStatus::Succeeded, "shift hello V2, " + worker->d};
     };
 
@@ -402,11 +403,12 @@ static void showArmToolCleanup()
 
 int main(int argc, char* argv[])
 {
+    ConsoleUtf8::setup();  // Windows 控制台按 UTF-8 解码中文（重定向输出不受影响）
     // 初始化框架（函数池服务 /YomkFunctionPool 随之自动启动）
     yomk::server().init();
 
-    yomk::log().tag("arm.demo").info("机械臂产线 x YomkFunctionPool 示例：一次班次贯穿 6 个场景，覆盖全部函数池 API");
-    yomk::log().tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.tool=工具函数体（调用方线程同步执行）");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("机械臂产线 x YomkFunctionPool 示例：一次班次贯穿 6 个场景，覆盖全部函数池 API");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.tool=工具函数体（调用方线程同步执行）");
 
     showArmToolInstall();
     showArmToolMeta();
@@ -415,7 +417,7 @@ int main(int argc, char* argv[])
     showArmToolDashboard();
     showArmToolCleanup();
 
-    yomk::log().tag("arm.demo").info("========== 示例结束：按回车退出 ==========");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("========== 示例结束：按回车退出 ==========");
     getchar();
 
     return 0;

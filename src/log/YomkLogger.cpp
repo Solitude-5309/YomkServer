@@ -609,14 +609,14 @@ yomk::payload::Response YomkLogger::loggers(YomkConstMsgPtr msg)
     {
         std::shared_lock<std::shared_mutex> lock(m_consoleLoggersMutex);
         names.reserve(m_consoleLoggers.size());
-        for (auto& iter : m_consoleLoggers)
+        for (const auto& iter : m_consoleLoggers)
             names.push_back(iter.first);
     }
     else if (type->d == "file")
     {
         std::shared_lock<std::shared_mutex> lock(m_fileLoggersMutex);
         names.reserve(m_fileLoggers.size());
-        for (auto& iter : m_fileLoggers)
+        for (const auto& iter : m_fileLoggers)
             names.push_back(iter.first);
     }
     else
@@ -767,19 +767,19 @@ yomk::payload::Response YomkLogger::listAll(YomkConstMsgPtr msg)
         std::lock_guard<std::mutex> proxyLock(m_fileLogProxyMutex);
         fileProxyOn = m_fileLogProxy;
     }
-    std::vector<yomk::payload::LoggerEntryInfo> loggers;
+    std::vector<yomk::payload::LoggerEntryInfo> entries;
     {
         // 按锁序嵌套双读锁取跨段快照(与 entryInfo 命中分支同构)
         std::shared_lock<std::shared_mutex> consoleLock(m_consoleLoggersMutex);
         std::shared_lock<std::shared_mutex> fileLock(m_fileLoggersMutex);
-        loggers.reserve(m_consoleLoggers.size() + m_fileLoggers.size());
-        for (auto& iter : m_consoleLoggers)
+        entries.reserve(m_consoleLoggers.size() + m_fileLoggers.size());
+        for (const auto& iter : m_consoleLoggers)
         {
             yomk::payload::LoggerEntryInfo info;
             info.loggerName = iter.first;
             info.type = "console";
             info.loggerStatus = namedConsoleState(iter.second, proxyOn);
-            loggers.push_back(std::move(info));
+            entries.push_back(std::move(info));
         }
         for (auto& iter : m_fileLoggers)
         {
@@ -788,11 +788,11 @@ yomk::payload::Response YomkLogger::listAll(YomkConstMsgPtr msg)
             info.type = "file";
             info.dir = iter.second->getDir();
             info.loggerStatus = namedFileState(iter.second, fileProxyOn);
-            loggers.push_back(std::move(info));
+            entries.push_back(std::move(info));
         }
     }
     // std::map 天然字典序(console 段在前,file 段在后)
-    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerEntryInfoList::shared(std::move(loggers))};
+    return {yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::LoggerEntryInfoList::shared(std::move(entries))};
 }
 
 // 控制台全局主闸态内省(无参形态同 /all,LoggerStatus 包走 data)

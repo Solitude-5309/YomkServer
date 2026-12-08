@@ -31,9 +31,9 @@ endif()
 
 # ------------- ABI 环境指纹采集/打印/生成（project() 之后调用） -------------
 function(yomk_abi_report)
-    # 仅针对 Linux 场景；其他平台只做简短提示，不生成报告
-    if(NOT UNIX OR NOT CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
-        message(STATUS "[Yomk ABI] 非 Linux 环境，跳过 ABI 环境指纹报告")
+    # 支持 Linux 与 Windows；其他平台只做简短提示，不生成报告
+    if(NOT WIN32 AND NOT (UNIX AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux"))
+        message(STATUS "[Yomk ABI] 当前平台不支持 ABI 环境指纹报告，跳过")
         return()
     endif()
 
@@ -71,10 +71,16 @@ function(yomk_abi_report)
         file(READ "/etc/redhat-release" _distro_desc)
         string(STRIP "${_distro_desc}" _distro_desc)
     endif()
-    _abi_line("系统" "${CMAKE_SYSTEM_NAME}")
-    _abi_line("发行版" "${_distro_desc} ${_distro_detail}")
-    _abi_line("内核" "${CMAKE_HOST_SYSTEM_VERSION}")
-    _abi_line("架构" "${CMAKE_SYSTEM_PROCESSOR}")
+    if(WIN32)
+        # Windows 无 /etc/os-release，以主机系统版本号标识（如 10.0.26200）
+        _abi_line("系统" "Windows (${CMAKE_HOST_SYSTEM_VERSION})")
+        _abi_line("架构" "${CMAKE_SYSTEM_PROCESSOR}")
+    else()
+        _abi_line("系统" "${CMAKE_SYSTEM_NAME}")
+        _abi_line("发行版" "${_distro_desc} ${_distro_detail}")
+        _abi_line("内核" "${CMAKE_HOST_SYSTEM_VERSION}")
+        _abi_line("架构" "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
 
     # ---- 编译器 ----
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -82,6 +88,9 @@ function(yomk_abi_report)
     elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         set(_cxx_desc "Clang (clang++)")
         message(STATUS "[Yomk ABI] *** 注意: 当前使用 clang++ 编译，与常见 g++ 产物混用存在 ABI 风险，请确保下游使用同一编译器 ***")
+    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+        set(_cxx_desc "MSVC (cl.exe)")
+        message(STATUS "[Yomk ABI] *** 注意: 当前使用 MSVC 编译，DLL/导入库仅可与 MSVC 工具链的下游工程混用，MinGW 产物 ABI 不通用 ***")
     else()
         set(_cxx_desc "${CMAKE_CXX_COMPILER_ID}")
     endif()
@@ -89,6 +98,10 @@ function(yomk_abi_report)
     _abi_line("编译器版本" "${CMAKE_CXX_COMPILER_VERSION}")
 
     # ---- 标准库 / 双 ABI 宏（编译微型探针并运行，继承 CMAKE_CXX_FLAGS） ----
+    # MSVC 的 STL 与 cl.exe 版本唯一绑定，无需编译探针（探针命令行 -fPIC/-o 亦不兼容 cl）
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+        set(_stdlib_desc "MSVC STL (随 cl.exe 版本绑定)")
+    else()
     set(_probe_dir "${CMAKE_BINARY_DIR}/abi_probe")
     file(WRITE "${_probe_dir}/probe.cpp" [=[
 #include <cstdio>
@@ -142,14 +155,17 @@ int main() {
         endif()
     endif()
     file(REMOVE_RECURSE "${_probe_dir}")
+    endif()
     _abi_line("标准库" "${_stdlib_desc}")
     if(_cxx11abi_val)
         _abi_line("C++11 双 ABI" "_GLIBCXX_USE_CXX11_ABI=${_cxx11abi_val}")
     endif()
 
     # ---- 编译参数 ----
-    # CMAKE_CXX_EXTENSIONS 未定义时 CMake 默认启用扩展（-std=gnu++xx）
-    if(NOT DEFINED CMAKE_CXX_EXTENSIONS OR CMAKE_CXX_EXTENSIONS)
+    # CMAKE_CXX_EXTENSIONS 未定义时 CMake 默认启用扩展（-std=gnu++xx）；MSVC 用 /std:c++xx 标识
+    if(MSVC)
+        set(_std_flag "/std:c++${CMAKE_CXX_STANDARD}")
+    elseif(NOT DEFINED CMAKE_CXX_EXTENSIONS OR CMAKE_CXX_EXTENSIONS)
         set(_std_flag "gnu++${CMAKE_CXX_STANDARD}")
     else()
         set(_std_flag "c++${CMAKE_CXX_STANDARD}")

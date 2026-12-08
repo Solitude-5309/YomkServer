@@ -45,7 +45,19 @@
 //
 // 风格：纯 main() + 失败计数，返回非 0 表示存在失败用例（零第三方依赖）
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>  // getpid 等价: GetCurrentProcessId（Windows 无 unistd.h）
+#else
 #include <unistd.h>
+#endif
+
+#include <cstdint>
 
 #include <atomic>
 #include <chrono>
@@ -395,6 +407,16 @@ static bool s3ProxyV2(const yomk::payload::LogOpts& /*log*/)
 }
 
 // 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退 /tmp
+// 进程唯一标识（临时目录名去重用）:跨平台封装,Windows 无 unistd.h/getpid
+static std::uint32_t testProcessId()
+{
+#ifdef _WIN32
+    return ::GetCurrentProcessId();
+#else
+    return static_cast<std::uint32_t>(::getpid());
+#endif
+}
+
 static fs::path testTmpRoot()
 {
     const char* env = std::getenv("YOMK_TEST_TMP_ROOT");
@@ -410,7 +432,7 @@ int main()
     auto server = yomk::server().instance();
     YOMK_TEST_CHECK(server != nullptr, "yomk::server().init() 返回非空服务器");
 
-    fs::path tmpDir = testTmpRoot() / ("yomk_logger_lg3_" + std::to_string(::getpid()));
+    fs::path tmpDir = testTmpRoot() / ("yomk_logger_lg3_" + std::to_string(testProcessId()));
     std::error_code ec;
     fs::create_directories(tmpDir, ec);
     YOMK_TEST_CHECK(!ec, "临时目录创建成功: " + tmpDir.string());
@@ -432,7 +454,7 @@ int main()
 
         // 预热：主线程先创建该 tag 的 console logger，使并发段全部走 shared_lock 命中路径
         YOMK_TEST_CHECK(
-            yomk::log().tag(kTag).info("lg3s1_warmup") == yomk::payload::ResStatus::Succeeded,
+            yomk::log(YOMK_LOG_LOC).tag(kTag).info("lg3s1_warmup") == yomk::payload::ResStatus::Succeeded,
             "S1: 预热创建 console logger " + kTag);
 
         std::string out;
@@ -444,12 +466,12 @@ int main()
             for (int t = 0; t < kThreads; ++t)
             {
                 workers.emplace_back(
-                    [t, &kTag]()
+                    [t, &kTag, kThreads, kLogsPerThread]()
                     {
                         waitGate(kThreads);
                         for (int i = 0; i < kLogsPerThread; ++i)
                         {
-                            auto resp = yomk::log().tag(kTag).info("lg3s1_t" + std::to_string(t) + "_i" + std::to_string(i));
+                            auto resp = yomk::log(YOMK_LOG_LOC).tag(kTag).info("lg3s1_t" + std::to_string(t) + "_i" + std::to_string(i));
                             if (resp == yomk::payload::ResStatus::Succeeded)
                             {
                                 g_s1OkCount.fetch_add(1, std::memory_order_relaxed);
@@ -536,12 +558,12 @@ int main()
             for (int t = 0; t < kThreads; ++t)
             {
                 workers.emplace_back(
-                    [t, &kRaceTag]()
+                    [t, &kRaceTag, kThreads, kLogsPerThread]()
                     {
                         waitGate(kThreads);  // 屏障对齐：8 线程同时 miss → 同时升级独占锁
                         for (int i = 0; i < kLogsPerThread; ++i)
                         {
-                            auto resp = yomk::log().tag(kRaceTag).info("lg3s2a_t" + std::to_string(t) + "_i" + std::to_string(i));
+                            auto resp = yomk::log(YOMK_LOG_LOC).tag(kRaceTag).info("lg3s2a_t" + std::to_string(t) + "_i" + std::to_string(i));
                             if (resp == yomk::payload::ResStatus::Succeeded)
                             {
                                 g_s2aOkCount.fetch_add(1, std::memory_order_relaxed);
@@ -597,13 +619,13 @@ int main()
             for (int t = 0; t < kSpreadThreads; ++t)
             {
                 workers.emplace_back(
-                    [t]()
+                    [t, kSpreadThreads, kSpreadPerThread]()
                     {
                         std::string tag = "lg3_s2_t" + std::to_string(t);
                         waitGate(kSpreadThreads);
                         for (int i = 0; i < kSpreadPerThread; ++i)
                         {
-                            auto resp = yomk::log().tag(tag).info("lg3s2b_t" + std::to_string(t) + "_i" + std::to_string(i));
+                            auto resp = yomk::log(YOMK_LOG_LOC).tag(tag).info("lg3s2b_t" + std::to_string(t) + "_i" + std::to_string(i));
                             if (resp == yomk::payload::ResStatus::Succeeded)
                             {
                                 g_s2bOkCount.fetch_add(1, std::memory_order_relaxed);
@@ -685,7 +707,7 @@ int main()
                     int i = 0;
                     while (!g_s3Stop.load(std::memory_order_acquire))
                     {
-                        auto resp = yomk::log().tag(kTag).info("lg3s3_t" + std::to_string(t) + "_i" + std::to_string(i));
+                        auto resp = yomk::log(YOMK_LOG_LOC).tag(kTag).info("lg3s3_t" + std::to_string(t) + "_i" + std::to_string(i));
                         g_s3LogTotal.fetch_add(1, std::memory_order_relaxed);
                         if (resp == yomk::payload::ResStatus::Succeeded)
                         {
@@ -790,7 +812,7 @@ int main()
             for (int t = 0; t < kThreads; ++t)
             {
                 workers.emplace_back(
-                    [&sameDir, &kSameName]()
+                    [&sameDir, &kSameName, kThreads]()
                     {
                         waitGate(kThreads);  // 屏障对齐：8 线程同时争抢 unique_lock
                         auto resp = yomk::log_mgr().dir(sameDir.string()).file(kSameName).create();
@@ -842,7 +864,7 @@ int main()
             for (int t = 0; t < kThreads; ++t)
             {
                 workers.emplace_back(
-                    [t, &spreadDir]()
+                    [t, &spreadDir, kThreads]()
                     {
                         waitGate(kThreads);
                         auto resp = yomk::log_mgr().dir(spreadDir.string()).file("lg3_s4_t" + std::to_string(t)).create();
@@ -895,12 +917,12 @@ int main()
         for (int t = 0; t < kLogThreads; ++t)
         {
             logWorkers.emplace_back(
-                [t, &kSinkName]()
+                [t, &kSinkName, kLogThreads, kLogsPerThread]()
                 {
                     waitGate(kLogThreads);
                     for (int i = 0; i < kLogsPerThread; ++i)
                     {
-                        auto resp = yomk::log().to_file(kSinkName).tag("lg3s4c").info("lg3s4c_t" + std::to_string(t) + "_i" + std::to_string(i));
+                        auto resp = yomk::log(YOMK_LOG_LOC).to_file(kSinkName).tag("lg3s4c").info("lg3s4c_t" + std::to_string(t) + "_i" + std::to_string(i));
                         if (!isLegalStatus(resp))
                         {
                             g_s5BadStatus.fetch_add(1, std::memory_order_relaxed);
@@ -987,7 +1009,7 @@ int main()
             "S4d: 创建 multi file logger 成功");
         for (uint64_t i = 0; i < kMultiLines; ++i)
         {
-            yomk::log().to_file(kMultiName).tag("lg3s4d").info("lg3s4d_i" + std::to_string(i));
+            yomk::log(YOMK_LOG_LOC).to_file(kMultiName).tag("lg3s4d").info("lg3s4d_i" + std::to_string(i));
         }
 
         resetGate();
@@ -997,7 +1019,7 @@ int main()
             for (int t = 0; t < kWriterThreadsD; ++t)
             {
                 workers.emplace_back(
-                    [&kMultiName]()
+                    [&kMultiName, kWriterThreadsD, kWriteRoundsD]()
                     {
                         waitGate(kWriterThreadsD);
                         for (int r = 0; r < kWriteRoundsD; ++r)
@@ -1066,13 +1088,13 @@ int main()
             switch (level)
             {
                 case 0:
-                    return yomk::log().tag(tag).debug(msg);
+                    return yomk::log(YOMK_LOG_LOC).tag(tag).debug(msg);
                 case 1:
-                    return yomk::log().tag(tag).info(msg);
+                    return yomk::log(YOMK_LOG_LOC).tag(tag).info(msg);
                 case 2:
-                    return yomk::log().tag(tag).warn(msg);
+                    return yomk::log(YOMK_LOG_LOC).tag(tag).warn(msg);
                 default:
-                    return yomk::log().tag(tag).error(msg);
+                    return yomk::log(YOMK_LOG_LOC).tag(tag).error(msg);
             }
         };
         auto fileLevel = [](int level, const std::string& name, const std::string& msg) -> yomk::payload::ResStatus
@@ -1080,13 +1102,13 @@ int main()
             switch (level)
             {
                 case 0:
-                    return yomk::log().to_file(name).tag("lg3s5").debug(msg);
+                    return yomk::log(YOMK_LOG_LOC).to_file(name).tag("lg3s5").debug(msg);
                 case 1:
-                    return yomk::log().to_file(name).tag("lg3s5").info(msg);
+                    return yomk::log(YOMK_LOG_LOC).to_file(name).tag("lg3s5").info(msg);
                 case 2:
-                    return yomk::log().to_file(name).tag("lg3s5").warn(msg);
+                    return yomk::log(YOMK_LOG_LOC).to_file(name).tag("lg3s5").warn(msg);
                 default:
-                    return yomk::log().to_file(name).tag("lg3s5").error(msg);
+                    return yomk::log(YOMK_LOG_LOC).to_file(name).tag("lg3s5").error(msg);
             }
         };
         auto switchLevel = [](int level, bool turnOn) -> yomk::payload::ResStatus
@@ -1121,7 +1143,7 @@ int main()
         // 预热 sink：churn 之外的所有日志调用一律使用已存在 logger，
         // 确保新 logger 只由 churn 线程“先 console 后 file”成对产生（判别式前提）
         YOMK_TEST_CHECK(
-            yomk::log().tag(kConsoleSink).info("lg3s5_warmup") == yomk::payload::ResStatus::Succeeded,
+            yomk::log(YOMK_LOG_LOC).tag(kConsoleSink).info("lg3s5_warmup") == yomk::payload::ResStatus::Succeeded,
             "S5: 预热 console sink logger 成功");
         YOMK_TEST_CHECK(
             yomk::log_mgr().dir(pairDir.string()).file(kFileSink).create() == yomk::payload::ResStatus::Succeeded,
@@ -1161,12 +1183,12 @@ int main()
             for (int t = 0; t < kChurnThreads; ++t)
             {
                 churnThreads.emplace_back(
-                    [t, &pairDir]()
+                    [t, &pairDir, kChurnRounds]()
                     {
                         for (int r = 0; r < kChurnRounds; ++r)
                         {
                             std::string name = "lg3_s5_pair_t" + std::to_string(t) + "_r" + std::to_string(r);
-                            auto consoleResp = yomk::log().tag(name).info("lg3s5_pair");
+                            auto consoleResp = yomk::log(YOMK_LOG_LOC).tag(name).info("lg3s5_pair");
                             if (!isLegalStatus(consoleResp))
                             {
                                 g_s5BadStatus.fetch_add(1, std::memory_order_relaxed);
@@ -1254,7 +1276,7 @@ int main()
             for (int t = 0; t < kSwitchThreads; ++t)
             {
                 switchThreads.emplace_back(
-                    [t, &switchLevel]()
+                    [t, &switchLevel, kSwitchRounds]()
                     {
                         for (int r = 0; r < kSwitchRounds; ++r)
                         {
@@ -1280,7 +1302,7 @@ int main()
             for (int t = 0; t < kConsoleThreads; ++t)
             {
                 consoleThreads.emplace_back(
-                    [t, &kConsoleSink, &consoleLevel]()
+                    [t, &kConsoleSink, &consoleLevel, kConsoleRounds]()
                     {
                         for (int r = 0; r < kConsoleRounds; ++r)
                         {
@@ -1304,7 +1326,7 @@ int main()
             for (int t = 0; t < kFileThreads; ++t)
             {
                 fileThreads.emplace_back(
-                    [t, &kFileSink, &fileLevel]()
+                    [t, &kFileSink, &fileLevel, kFileRounds]()
                     {
                         for (int r = 0; r < kFileRounds; ++r)
                         {

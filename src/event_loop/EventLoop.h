@@ -37,9 +37,9 @@ private:
     // 入队:锁内赋 eventId、handler 为空时回落默认函数、入队并通知;循环已停止返回 2
     int enqueue(EventPtr event, std::uint64_t* outEventId);
     // 执行并把所有异常收敛为 Failed 结果(不向外抛),保证等待者/回调必被终结
-    yomk::payload::Response execute(const EventPtr& event) const;
+    static yomk::payload::Response execute(const EventPtr& event);
     // 完成终结:非空 onDone 时回调一次,异常只记日志(不得击穿 worker 循环)
-    void finish(const EventPtr& event, yomk::payload::Response result);
+    static void finish(const EventPtr& event, yomk::payload::Response result);
 
     std::string m_loopName;  // 循环名(仅诊断文案内省用)
     std::queue<EventPtr> m_eventQueue;

@@ -6,7 +6,7 @@ class YomkServerInfo : public YomkService
 {
 public:
     YomkServerInfo(YomkServer* server);
-    virtual ~YomkServerInfo() {}
+    ~YomkServerInfo() override {}
 
 public:
     virtual int init() override;

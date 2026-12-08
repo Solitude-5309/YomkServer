@@ -37,7 +37,19 @@
 //
 // 风格：纯 main() + 失败计数，返回非 0 表示存在失败用例（零第三方依赖）
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>  // getpid 等价: GetCurrentProcessId（Windows 无 unistd.h）
+#else
 #include <unistd.h>
+#endif
+
+#include <cstdint>
 
 #include <atomic>
 #include <chrono>
@@ -559,6 +571,16 @@ static bool lg4Proxy(const yomk::payload::LogOpts& /*log*/)
 }
 
 // 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退 /tmp
+// 进程唯一标识（临时目录名去重用）:跨平台封装,Windows 无 unistd.h/getpid
+static std::uint32_t testProcessId()
+{
+#ifdef _WIN32
+    return ::GetCurrentProcessId();
+#else
+    return static_cast<std::uint32_t>(::getpid());
+#endif
+}
+
 static fs::path testTmpRoot()
 {
     const char* env = std::getenv("YOMK_TEST_TMP_ROOT");
@@ -581,7 +603,7 @@ int main()
     auto server = yomk::server().instance();
     YOMK_TEST_CHECK(server != nullptr, "yomk::server().init() 返回非空服务器");
 
-    fs::path tmpDir = testTmpRoot() / ("yomk_logger_lg4_" + std::to_string(::getpid()));
+    fs::path tmpDir = testTmpRoot() / ("yomk_logger_lg4_" + std::to_string(testProcessId()));
     std::error_code ec;
     fs::create_directories(tmpDir, ec);
     YOMK_TEST_CHECK(!ec, "临时目录创建成功: " + tmpDir.string());
@@ -661,7 +683,7 @@ int main()
                 auto t0 = Clock::now();
                 for (uint64_t i = createdA; i < cp; ++i)
                 {
-                    if (yomk::log().tag(tags[static_cast<size_t>(i)]).info("lg4s1a_marker") ==
+                    if (yomk::log(YOMK_LOG_LOC).tag(tags[static_cast<size_t>(i)]).info("lg4s1a_marker") ==
                         yomk::payload::ResStatus::Succeeded)
                     {
                         ++okA;
@@ -700,7 +722,7 @@ int main()
                 ThreadSafeCoutCapture cap;
                 for (uint64_t i = 0; i < sample; ++i)
                 {
-                    yomk::log().tag(tags[static_cast<size_t>(i)]).info("lg4s1a2_" + std::to_string(i));
+                    yomk::log(YOMK_LOG_LOC).tag(tags[static_cast<size_t>(i)]).info("lg4s1a2_" + std::to_string(i));
                 }
                 out = cap.str();
             }
@@ -740,7 +762,7 @@ int main()
             auto t0 = Clock::now();
             for (uint64_t i = 0; i < N; ++i)
             {
-                if (yomk::log().tag(tags[static_cast<size_t>(i)]).info("lg4s1b_marker") ==
+                if (yomk::log(YOMK_LOG_LOC).tag(tags[static_cast<size_t>(i)]).info("lg4s1b_marker") ==
                     yomk::payload::ResStatus::Succeeded)
                 {
                     ++okB;
@@ -761,7 +783,7 @@ int main()
                 ThreadSafeCoutCapture cap;
                 for (uint64_t i = 0; i < probe; ++i)
                 {
-                    yomk::log().tag(tags[static_cast<size_t>(i)]).info("lg4s1c_off_marker");
+                    yomk::log(YOMK_LOG_LOC).tag(tags[static_cast<size_t>(i)]).info("lg4s1c_off_marker");
                 }
                 outOff = cap.str();
             }
@@ -776,7 +798,7 @@ int main()
             auto t0 = Clock::now();
             for (uint64_t i = 0; i < N; ++i)
             {
-                if (yomk::log().tag(tags[static_cast<size_t>(i)]).info("lg4s1c_marker") ==
+                if (yomk::log(YOMK_LOG_LOC).tag(tags[static_cast<size_t>(i)]).info("lg4s1c_marker") ==
                     yomk::payload::ResStatus::Succeeded)
                 {
                     ++okC;
@@ -800,7 +822,7 @@ int main()
             auto t0 = Clock::now();
             for (uint64_t i = 0; i < N; ++i)
             {
-                if (yomk::log().tag(tags[static_cast<size_t>(i)]).info("lg4s1d_marker") ==
+                if (yomk::log(YOMK_LOG_LOC).tag(tags[static_cast<size_t>(i)]).info("lg4s1d_marker") ==
                     yomk::payload::ResStatus::Succeeded)
                 {
                     ++okD;
@@ -819,7 +841,7 @@ int main()
             std::string outThrough;
             {
                 ThreadSafeCoutCapture cap;
-                yomk::log().tag(hotTag).info("lg4s1d_through_marker");
+                yomk::log(YOMK_LOG_LOC).tag(hotTag).info("lg4s1d_through_marker");
                 outThrough = cap.str();
             }
             YOMK_TEST_CHECK(
@@ -836,7 +858,7 @@ int main()
             auto t0 = Clock::now();
             for (uint64_t i = 0; i < N; ++i)
             {
-                if (yomk::log().tag(hotTag).info("lg4s1e_marker") == yomk::payload::ResStatus::Succeeded)
+                if (yomk::log(YOMK_LOG_LOC).tag(hotTag).info("lg4s1e_marker") == yomk::payload::ResStatus::Succeeded)
                 {
                     ++okE;
                 }
@@ -944,7 +966,7 @@ int main()
             {
                 for (uint64_t k = 0; k < K; ++k)
                 {
-                    if (yomk::log().to_file(sinks[static_cast<size_t>(k)]).tag("lg4s3a").info("line_" + std::to_string(r)) ==
+                    if (yomk::log(YOMK_LOG_LOC).to_file(sinks[static_cast<size_t>(k)]).tag("lg4s3a").info("line_" + std::to_string(r)) ==
                         yomk::payload::ResStatus::Succeeded)
                     {
                         ++okA;
@@ -976,7 +998,7 @@ int main()
             auto t0 = Clock::now();
             for (uint64_t i = 0; i < bigLines; ++i)
             {
-                if (yomk::log().to_file(bigName).tag("lg4s3b").info("line_" + std::to_string(i)) ==
+                if (yomk::log(YOMK_LOG_LOC).to_file(bigName).tag("lg4s3b").info("line_" + std::to_string(i)) ==
                     yomk::payload::ResStatus::Succeeded)
                 {
                     ++okB;
@@ -1301,7 +1323,7 @@ int main()
                         {
                             const std::string name = "lg4s5_t" + std::to_string(t) + "_r" + std::to_string(r);
 
-                            auto rc = yomk::log().tag(name).info("lg4s5_console");
+                            auto rc = yomk::log(YOMK_LOG_LOC).tag(name).info("lg4s5_console");
                             if (rc == yomk::payload::ResStatus::Succeeded)
                                 g_s5ConsoleOk.fetch_add(1, std::memory_order_relaxed);
                             else if (!isLegalStatus(rc))
@@ -1313,7 +1335,7 @@ int main()
                             else if (!isLegalStatus(rf))
                                 g_s5BadStatus.fetch_add(1, std::memory_order_relaxed);
 
-                            auto rl = yomk::log().to_file(name).tag("lg4s5").info("file_line");
+                            auto rl = yomk::log(YOMK_LOG_LOC).to_file(name).tag("lg4s5").info("file_line");
                             if (rl == yomk::payload::ResStatus::Succeeded)
                                 g_s5LogOk.fetch_add(1, std::memory_order_relaxed);
                             else if (!isLegalStatus(rl))

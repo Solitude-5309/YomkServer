@@ -19,9 +19,9 @@ public:
 public:
     FileLogger();
     ~FileLogger();
-    std::string getName() { return m_name; }
+    const std::string& getName() { return m_name; }
     void setName(const std::string& name) { m_name = name; }
-    std::string getDir() { return m_dir; }
+    const std::string& getDir() { return m_dir; }
     void setDir(const std::string& dir) { m_dir = dir; }
     // 按器级别门控:setLevelOn 关断的级别在 log() 入口直接丢弃;unknown 级别按 Info 门控
     void setLevelOn(LogLevel logLevel, bool on);
@@ -29,7 +29,7 @@ public:
     bool init();
 
 public:
-    void log(LogLevel logLevel, const std::string& tag, const std::string& log);
+    void log(LogLevel logLevel, const std::string& tag, const std::string& text);
     void write();
 
 private:

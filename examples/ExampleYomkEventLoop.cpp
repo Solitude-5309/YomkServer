@@ -60,6 +60,7 @@
 
 #include "yomk/event_loop/YomkEventLoopApi.h"
 #include "yomk/log/YomkLoggerApi.h"
+#include "ConsoleUtf8.h"
 
 // ---------------------------------------------------------------------------
 // 辅助输出：全部走 YomkLogger 控制台日志（log().tag(...).info 等），无 std::cout。
@@ -71,11 +72,11 @@
 // 场景横幅：编号 + 标题 + 涉及接口，随后一行场景背景；横幅前留一个空行分隔场景
 static void logScene(int n, const std::string& title, const std::string& apis, const std::string& explain)
 {
-    yomk::log().tag("arm.demo").info("");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("");
     std::ostringstream oss;
     oss << "========== 场景 " << n << "：" << title << "（" << apis << "）==========";
-    yomk::log().tag("arm.demo").info(oss.str());
-    yomk::log().tag("arm.demo").info("场景背景：" + explain);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("场景背景：" + explain);
 }
 
 // API 结果行（yomk::payload::Response 版）：INFO 查询与 post_wait() 等返回 yomk::payload::Response 的调用打印 status/msg（数据形态各异，由调用处按需展开）。
@@ -97,7 +98,7 @@ static void logResp(const std::string& api, const yomk::payload::Response& resp)
         oss << "(ResStatus::Invalid 未初始化或参数无效)";
     }
     oss << ", msg=\"" << resp.msg << "\"";
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 }
 
 // ResStatus 版结果行：EVENTLOOP_API 操作接口 14-4 起 ResStatus 化（post_wait() 例外：返回处理函数的执行结果）
@@ -107,7 +108,7 @@ static void logResp(const std::string& api, yomk::payload::ResStatus status)
     const char* name = status == yomk::payload::ResStatus::Succeeded ? "ResStatus::Succeeded"
                      : status == yomk::payload::ResStatus::Failed    ? "ResStatus::Failed"
                                                                     : "ResStatus::Invalid";
-    yomk::log().tag("arm.demo").info("[" + api + "] status: " + name);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("[" + api + "] status: " + name);
 }
 
 // 操作日志（模板版）：先打"开始执行 {操作}"，再真正调用，最后打结果行——
@@ -119,7 +120,7 @@ static void logResp(const std::string& api, yomk::payload::ResStatus status)
 template <typename F>
 static auto logAction(const std::string& op, const std::string& api, F&& call)
 {
-    yomk::log().tag("arm.demo").info("开始执行 " + op);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("开始执行 " + op);
     auto resp = call();
     logResp(api, resp);
     return resp;
@@ -129,7 +130,7 @@ static auto logAction(const std::string& op, const std::string& api, F&& call)
 // 由调用处随后打结果行
 static void logAction(const std::string& op)
 {
-    yomk::log().tag("arm.demo").info("开始执行 " + op);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("开始执行 " + op);
 }
 
 // 自省结果展开：单循环 EventLoopEntryInfo 的全部字段逐行展示（循环名行 + 字段行），
@@ -138,23 +139,23 @@ static void logLoopInfo(const std::string& api, const yomk::payload::EventLoopEn
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << info.loopName;
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     oss.str("");
     oss << "[" << api << "]     running: " << (info.running ? "on" : "off");
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     oss.str("");
     oss << "[" << api << "]     pendingCount: " << info.pendingCount;
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     oss.str("");
     oss << "[" << api << "]     defaultFunc: " << (info.hasDefaultHandleFunc ? "on" : "off");
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     oss.str("");
     oss << "[" << api << "]     msgName: " << (info.msgName.empty() ? "(未指定)" : info.msgName);
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     oss.str("");
     oss << "[" << api << "]     nextTags: [";
@@ -167,19 +168,19 @@ static void logLoopInfo(const std::string& api, const yomk::payload::EventLoopEn
         oss << (info.nextTags[i].empty() ? "-" : info.nextTags[i]);
     }
     oss << "]";
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 }
 
 // 自证结论：期望与实际写在同一行，读者无需查源码即可确认框架行为
 static void logVerify(const std::string& text)
 {
-    yomk::log().tag("arm.demo").info("[验证] " + text);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("[验证] " + text);
 }
 
 // loops() 清单行：循环名列表逐行展示（- 无序列表风格）
 static void logLoopLine(const std::string& api, const std::string& loopName)
 {
-    yomk::log().tag("arm.demo").info("[" + api + "] - " + loopName);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("[" + api + "] - " + loopName);
 }
 
 // ---------------------------------------------------------------------------
@@ -199,7 +200,7 @@ yomk::payload::Response motionHandle(YomkConstMsgPtr msg)
     }
     std::ostringstream oss;
     oss << "执行运动指令: " << cmd->d << "（循环线程 " << std::this_thread::get_id() << "）";
-    yomk::log().tag("arm.motion").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.motion").info(oss.str());
 
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
@@ -211,7 +212,7 @@ yomk::payload::Response motionHandle(YomkConstMsgPtr msg)
         {
             yomk::event_loop().msg(yomk::msgs::String::shared("fine" + std::to_string(i))).loop("motionLoop").handle_fn(nullptr).tag("fine" + std::to_string(i)).post();
         }
-        yomk::log().tag("arm.motion").info("指令 mv1 触发 3 条微调指令，已追加到队列尾部");
+        yomk::log(YOMK_LOG_LOC).tag("arm.motion").info("指令 mv1 触发 3 条微调指令，已追加到队列尾部");
     }
 
     return {yomk::payload::ResStatus::Succeeded, "eventHandle success. "};
@@ -227,7 +228,7 @@ yomk::payload::Response teachHandle(YomkConstMsgPtr msg)
     }
     std::ostringstream oss;
     oss << "示教器事件: " << data->d << "（循环线程 " << std::this_thread::get_id() << "）";
-    yomk::log().tag("arm.teach").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.teach").info(oss.str());
     return {yomk::payload::ResStatus::Succeeded, "teachHandle success"};
 }
 
@@ -295,7 +296,7 @@ static void showArmMotionQueue()
     }
     logVerify("正在执行的事件不计入 pendingCount，nextTags 列出待处理指令的 tag——POST 已返回而指令仍在排队");
 
-    yomk::log().tag("arm.demo").info("等待队列排空，观察 arm.motion 日志的消费顺序：mv2..mv5 之后才是 fine1..fine3...");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("等待队列排空，观察 arm.motion 日志的消费顺序：mv2..mv5 之后才是 fine1..fine3...");
     std::this_thread::sleep_for(std::chrono::milliseconds(1800));
 
     logAction("排空后复查");
@@ -333,7 +334,7 @@ static void showArmMotionCallback()
                     {
                         receiptStatus.store(static_cast<int>(result.status));
                         receiptCount.fetch_add(1);
-                        yomk::log().tag("arm.motion").info(
+                        yomk::log(YOMK_LOG_LOC).tag("arm.motion").info(
                             "到位回执: status=" + std::to_string(static_cast<int>(result.status)));
                     })
                 .post();
@@ -371,7 +372,7 @@ static void showArmDualLoop()
 
     std::ostringstream ossThreadId;
     ossThreadId << "主线程 id: " << std::this_thread::get_id();
-    yomk::log().tag("arm.demo").info(ossThreadId.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(ossThreadId.str());
 
     // 两循环交错投递：各自专用线程并行消费，日志交错出现；
     // 操作行带指令名，与循环线程的消费日志一一对应
@@ -384,7 +385,7 @@ static void showArmDualLoop()
     logAction(
         "示教器记录示教点 point2", "POST teachLoop", [&] { return yomk::event_loop().msg(yomk::msgs::String::shared("point2")).loop("teachLoop").handle_fn(nullptr).tag("point2").post(); });
 
-    yomk::log().tag("arm.demo").info("等待两循环消费（各 2 条 x 200ms）...");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("等待两循环消费（各 2 条 x 200ms）...");
     std::this_thread::sleep_for(std::chrono::milliseconds(600));
     logVerify("arm.motion 与 arm.teach 日志交错出现且线程 id 均不同于主线程——跨循环彼此并行");
 }
@@ -458,7 +459,7 @@ static void showArmLinePause()
     logVerify("停止后投递 -> ResStatus::Failed(event loop not running, post rejected)：循环未运行不接收新事件");
 
     logAction("恢复运行（续跑）", "loop(motionLoop).start()（续跑）", [&] { return yomk::event_loop().loop("motionLoop").handle_fn(motionHandle).msg_name(yomk::msgs::String::kTypeName).start(); });
-    yomk::log().tag("arm.demo").info("等待保留事件被续跑消化...");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("等待保留事件被续跑消化...");
     std::this_thread::sleep_for(std::chrono::milliseconds(600));
 
     logAction("确认积压已消化");
@@ -550,11 +551,12 @@ static void showArmLineOff()
 
 int main(int argc, char* argv[])
 {
+    ConsoleUtf8::setup();  // Windows 控制台按 UTF-8 解码中文（重定向输出不受影响）
     // 初始化框架（事件循环服务 /YomkEventLoop 随之自动启动）
     yomk::server().init();
 
-    yomk::log().tag("arm.demo").info("机械臂产线 x YomkEventLoop 示例：一次班次贯穿 9 个场景，覆盖全部事件循环 API");
-    yomk::log().tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.motion=运动循环线程 / arm.teach=示教循环线程");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("机械臂产线 x YomkEventLoop 示例：一次班次贯穿 9 个场景，覆盖全部事件循环 API");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.motion=运动循环线程 / arm.teach=示教循环线程");
 
     showArmLineStart();
     showArmMotionQueue();
@@ -566,7 +568,7 @@ int main(int argc, char* argv[])
     showArmDashboard();
     showArmLineOff();
 
-    yomk::log().tag("arm.demo").info("========== 示例结束：按回车退出 ==========");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("========== 示例结束：按回车退出 ==========");
     getchar();
 
     return 0;

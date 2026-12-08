@@ -105,7 +105,7 @@ using YomkConstMsgPtr = std::shared_ptr<const YomkMsg>;   // 消费侧：传输/
         MsgName() {}                                                              \
         MsgName(const DataType& value) : VarName(value) {}                        \
         MsgName(DataType&& value) : VarName(std::move(value)) {}                  \
-        virtual ~MsgName() {}                                                     \
+        ~MsgName() override {}                                                     \
         std::shared_ptr<const YomkMsg> clone() const override                     \
         {                                                                         \
             return std::make_shared<MsgName>(*this);                              \

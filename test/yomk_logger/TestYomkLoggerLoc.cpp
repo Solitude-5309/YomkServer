@@ -18,7 +18,19 @@
 // 风格：纯 main() + 失败计数，返回非 0 表示存在失败用例（零第三方依赖），
 // CoutCapture / marker 断言 / 临时目录模式同 TestYomkLoggerLifecycle.cpp
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>  // getpid 等价: GetCurrentProcessId（Windows 无 unistd.h）
+#else
 #include <unistd.h>
+#endif
+
+#include <cstdint>
 
 #include <atomic>
 #include <cstdio>
@@ -81,6 +93,16 @@ struct LgLStreamable
     }
 };
 
+// 进程唯一标识（临时目录名去重用）:跨平台封装,Windows 无 unistd.h/getpid
+static std::uint32_t testProcessId()
+{
+#ifdef _WIN32
+    return ::GetCurrentProcessId();
+#else
+    return static_cast<std::uint32_t>(::getpid());
+#endif
+}
+
 static fs::path testTmpRoot()
 {
     const char* env = std::getenv("YOMK_TEST_TMP_ROOT");
@@ -130,7 +152,7 @@ int main()
         {
             CoutCapture cap;
             const unsigned expectLine = __LINE__ + 1;
-            yomk::log().info("lgL_s1_line_marker");
+            yomk::log(YOMK_LOG_LOC).info("lgL_s1_line_marker");
             const std::string out = cap.str();
             YOMK_TEST_CHECK(out.find("[" + std::to_string(expectLine) + "] lgL_s1_line_marker") !=
                                 std::string::npos,
@@ -141,14 +163,14 @@ int main()
         {
             CoutCapture cap;
             const unsigned infoLine = __LINE__ + 1;
-            auto ri = yomk::log().info("lgL_s1_info");
-            auto riT = yomk::log().tag("lgLTag").info("lgL_s1_info_tag");
-            auto rw = yomk::log().warn("lgL_s1_warn");
-            auto rwT = yomk::log().tag("lgLTag").warn("lgL_s1_warn_tag");
-            auto re = yomk::log().error("lgL_s1_error");
-            auto reT = yomk::log().tag("lgLTag").error("lgL_s1_error_tag");
-            auto rd = yomk::log().debug("lgL_s1_debug");
-            auto rdT = yomk::log().tag("lgLTag").debug("lgL_s1_debug_tag");
+            auto ri = yomk::log(YOMK_LOG_LOC).info("lgL_s1_info");
+            auto riT = yomk::log(YOMK_LOG_LOC).tag("lgLTag").info("lgL_s1_info_tag");
+            auto rw = yomk::log(YOMK_LOG_LOC).warn("lgL_s1_warn");
+            auto rwT = yomk::log(YOMK_LOG_LOC).tag("lgLTag").warn("lgL_s1_warn_tag");
+            auto re = yomk::log(YOMK_LOG_LOC).error("lgL_s1_error");
+            auto reT = yomk::log(YOMK_LOG_LOC).tag("lgLTag").error("lgL_s1_error_tag");
+            auto rd = yomk::log(YOMK_LOG_LOC).debug("lgL_s1_debug");
+            auto rdT = yomk::log(YOMK_LOG_LOC).tag("lgLTag").debug("lgL_s1_debug_tag");
             YOMK_TEST_CHECK(ri == yomk::payload::ResStatus::Succeeded && riT == yomk::payload::ResStatus::Succeeded &&
                                 rw == yomk::payload::ResStatus::Succeeded && rwT == yomk::payload::ResStatus::Succeeded &&
                                 re == yomk::payload::ResStatus::Succeeded && reT == yomk::payload::ResStatus::Succeeded &&
@@ -170,9 +192,9 @@ int main()
         {
             CoutCapture cap;
             const unsigned macroLine = __LINE__ + 1;
-            yomk::log().info("lgL_s1_cmp");
+            yomk::log(YOMK_LOG_LOC).info("lgL_s1_cmp");
             const unsigned directLine = __LINE__ + 1;
-            yomk::log().tag("main").info("lgL_s1_cmp");
+            yomk::log(YOMK_LOG_LOC).tag("main").info("lgL_s1_cmp");
             const std::string out = cap.str();
             YOMK_TEST_CHECK(out.find("[" + std::to_string(macroLine) + "] lgL_s1_cmp") != std::string::npos,
                 "缺省 tag 链行号正确");
@@ -205,8 +227,8 @@ int main()
         {
             CoutCapture cap;
             const unsigned emptyLine = __LINE__ + 1;
-            auto r0 = yomk::log().info("");
-            auto rM = yomk::log().info("i=", 42, "j=", 3.5, "end");
+            auto r0 = yomk::log(YOMK_LOG_LOC).info("");
+            auto rM = yomk::log(YOMK_LOG_LOC).info("i=", 42, "j=", 3.5, "end");
             YOMK_TEST_CHECK(r0 == yomk::payload::ResStatus::Succeeded, "零正文返回 Succeeded");
             YOMK_TEST_CHECK(rM == yomk::payload::ResStatus::Succeeded, "多参折叠返回 Succeeded");
             const std::string out = cap.str();
@@ -220,7 +242,7 @@ int main()
     {
         const std::string logName = "lgL_s2"; // file().create() 落盘为 <dir>/<name>.log（init 补扩展名）
         fs::path logFile =
-            testTmpRoot() / ("yomk_logger_lgL_" + std::to_string(::getpid())) / (logName + ".log");
+            testTmpRoot() / ("yomk_logger_lgL_" + std::to_string(testProcessId())) / (logName + ".log");
         fs::path logDir = logFile.parent_path();
         std::error_code ec;
         fs::create_directories(logDir, ec);
@@ -229,21 +251,26 @@ int main()
         YOMK_TEST_CHECK(yomk::log_mgr().dir(logDir.string()).file(logName).create() == yomk::payload::ResStatus::Succeeded,
             "file().create() 成功");
 
+        // 发射用独立语句:行号断言要求 YOMK_LOG_LOC 与发射调用同行;置于 YOMK_TEST_CHECK
+        // 参数内时,v141 的 __LINE__ 在嵌套多行宏里会 +1 偏移到下一行（S1/S3 的独立语句
+        // 结构在三编译器上一致通过,此处对齐同构）。infoLine 紧贴发射语句声明,
+        // 确保与发射行始终相邻,不随周边注释增删漂移
         const unsigned infoLine = __LINE__ + 1;
-        YOMK_TEST_CHECK(yomk::log().to_file(logName).info("lgL_s2_info") == yomk::payload::ResStatus::Succeeded,
+        const auto s2InfoRet = yomk::log(YOMK_LOG_LOC).to_file(logName).info("lgL_s2_info");
+        YOMK_TEST_CHECK(s2InfoRet == yomk::payload::ResStatus::Succeeded,
             "log().to_file(...).info 返回 Succeeded");
-        YOMK_TEST_CHECK(yomk::log().to_file(logName).tag("lgLTag").info("lgL_s2_info_tag") == yomk::payload::ResStatus::Succeeded,
+        YOMK_TEST_CHECK(yomk::log(YOMK_LOG_LOC).to_file(logName).tag("lgLTag").info("lgL_s2_info_tag") == yomk::payload::ResStatus::Succeeded,
             "log().to_file(...).tag(...).info 返回 Succeeded");
-        YOMK_TEST_CHECK(yomk::log().to_file(logName).warn("lgL_s2_warn") == yomk::payload::ResStatus::Succeeded, "log().to_file(...).warn");
-        YOMK_TEST_CHECK(yomk::log().to_file(logName).error("lgL_s2_error") == yomk::payload::ResStatus::Succeeded,
+        YOMK_TEST_CHECK(yomk::log(YOMK_LOG_LOC).to_file(logName).warn("lgL_s2_warn") == yomk::payload::ResStatus::Succeeded, "log().to_file(...).warn");
+        YOMK_TEST_CHECK(yomk::log(YOMK_LOG_LOC).to_file(logName).error("lgL_s2_error") == yomk::payload::ResStatus::Succeeded,
             "log().to_file(...).error");
-        YOMK_TEST_CHECK(yomk::log().to_file(logName).debug("lgL_s2_debug") == yomk::payload::ResStatus::Succeeded,
+        YOMK_TEST_CHECK(yomk::log(YOMK_LOG_LOC).to_file(logName).debug("lgL_s2_debug") == yomk::payload::ResStatus::Succeeded,
             "log().to_file(...).debug");
         YOMK_TEST_CHECK(
-            yomk::log().to_file(logName).tag("main").info("lgL_s2_direct") == yomk::payload::ResStatus::Succeeded,
+            yomk::log(YOMK_LOG_LOC).to_file(logName).tag("main").info("lgL_s2_direct") == yomk::payload::ResStatus::Succeeded,
             "to_file({}) 发射返回 Succeeded");
         YOMK_TEST_CHECK(
-            yomk::log().to_file(logName).tag("lgLTag").info("lgL_s2_direct_tag") == yomk::payload::ResStatus::Succeeded,
+            yomk::log(YOMK_LOG_LOC).to_file(logName).tag("lgLTag").info("lgL_s2_direct_tag") == yomk::payload::ResStatus::Succeeded,
             "to_file + 自定义 tag 发射返回 Succeeded");
 
         YOMK_TEST_CHECK(yomk::log_mgr().file(logName).flush() == yomk::payload::ResStatus::Succeeded, "file().flush() 成功");
@@ -252,7 +279,7 @@ int main()
         const std::string content = readFile(logFile, readOk);
         YOMK_TEST_CHECK(readOk, "落盘文件可读");
         YOMK_TEST_CHECK(content.find("[" + std::to_string(infoLine) + "] lgL_s2_info") != std::string::npos,
-            "文件链式发射行号正确且含 marker (" + std::to_string(infoLine) + ")");
+            "文件链式发射行号正确且含 marker (" + std::to_string(infoLine) + ") first120=[" + content.substr(0, 120) + "]");
         YOMK_TEST_CHECK(content.find(" lgL_s2_info_tag") != std::string::npos, "文件 INFO_TAG marker 落盘");
         YOMK_TEST_CHECK(content.find(" lgL_s2_warn") != std::string::npos, "文件 WARN marker 落盘");
         YOMK_TEST_CHECK(content.find(" lgL_s2_error") != std::string::npos, "文件 ERROR marker 落盘");
@@ -294,7 +321,7 @@ int main()
             const std::string marker = std::string("lgL_s3_") + (c.file ? "f" : "-") +
                                        (c.line ? "l" : "-") + (c.func ? "n" : "-");
             const unsigned expectLine = __LINE__ + 1;
-            yomk::log().info(marker);
+            yomk::log(YOMK_LOG_LOC).info(marker);
             const std::string out = cap.str();
 
             bool ok = false;
@@ -353,10 +380,10 @@ int main()
     // ============ Section 4: emit 直调隔离（Concurrency/Stress 同形态） ============
     {
         CoutCapture cap;
-        auto rd = yomk::log().tag("lgLTag").debug("lgL_s4_debug");
-        auto ri = yomk::log().tag("lgLTag").info("lgL_s4_info");
-        auto rw = yomk::log().tag("lgLTag").warn("lgL_s4_warn");
-        auto re = yomk::log().tag("lgLTag").error("lgL_s4_error");
+        auto rd = yomk::log(YOMK_LOG_LOC).tag("lgLTag").debug("lgL_s4_debug");
+        auto ri = yomk::log(YOMK_LOG_LOC).tag("lgLTag").info("lgL_s4_info");
+        auto rw = yomk::log(YOMK_LOG_LOC).tag("lgLTag").warn("lgL_s4_warn");
+        auto re = yomk::log(YOMK_LOG_LOC).tag("lgLTag").error("lgL_s4_error");
         YOMK_TEST_CHECK(rd == yomk::payload::ResStatus::Succeeded && ri == yomk::payload::ResStatus::Succeeded &&
                             rw == yomk::payload::ResStatus::Succeeded && re == yomk::payload::ResStatus::Succeeded,
             "直调四级（显式 tag + {}）全部返回 Succeeded");
@@ -370,8 +397,11 @@ int main()
         // 负整型（含 INT_MIN）、无符号 64 位上界、浮点（%g/%Lg）、自定义类型（fallback）
         {
             CoutCapture cap;
+            // INT_MIN 须带 LL 后缀:裸字面量 -2147483648 在 MSVC 下触发 C4146（字面量
+            // 被推导为 unsigned int,负号丢失,变参实参变为 +2147483648）,GCC 推导为
+            // long long;显式 LL 使两平台变参实参类型一致（long long,打印 -2147483648）
             const unsigned typesLine = __LINE__ + 1;
-            yomk::log().tag("lgLTag").info("lgL_s4_types", true, false, 'a', -42, -2147483648, 18446744073709551615ULL, 3.5, 1.5L, LgLStreamable{7});
+            yomk::log(YOMK_LOG_LOC).tag("lgLTag").info("lgL_s4_types", true, false, 'a', -42, -2147483648LL, 18446744073709551615ULL, 3.5, 1.5L, LgLStreamable{7});
             const std::string out = cap.str();
             YOMK_TEST_CHECK(out.find("[" + std::to_string(typesLine) + "] lgL_s4_types true false"
                                      " a -42 -2147483648 18446744073709551615 3.5 1.5 cust<7>")

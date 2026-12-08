@@ -6,7 +6,8 @@
 
 #include "yomk/YomkDiag.h"
 
-EventLoop::EventLoop(const std::string& loopName) : m_running(false), m_eventId(1), m_loopName(loopName) {}
+// 初始化列表顺序与成员声明顺序一致（m_loopName 声明在 m_eventId 之前,clang -Wreorder 门禁）
+EventLoop::EventLoop(const std::string& loopName) : m_loopName(loopName), m_running(false), m_eventId(1) {}
 
 EventLoop::~EventLoop()
 {
@@ -71,7 +72,7 @@ int EventLoop::destroy()
             m_eventQueue.pop();
         }
     }
-    for (auto& event : discarded)
+    for (const auto& event : discarded)
     {
         finish(event, {yomk::payload::ResStatus::Failed, "event loop destroyed, pending event discarded"});
     }
@@ -220,7 +221,7 @@ void EventLoop::infoSnapshot(yomk::payload::EventLoopEntryInfo& info, size_t tag
     }
 }
 
-yomk::payload::Response EventLoop::execute(const EventPtr& event) const
+yomk::payload::Response EventLoop::execute(const EventPtr& event)
 {
     if (!event || !event->handler)
     {

@@ -8,7 +8,7 @@ class YomkContext : public YomkService
 {
 public:
     YomkContext(YomkServer* server);
-    virtual ~YomkContext() {}
+    ~YomkContext() override {}
 
 public:
     virtual int init() override;

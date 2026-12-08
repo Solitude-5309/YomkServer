@@ -184,8 +184,8 @@ int ContextGroup::set(const std::string& key, const YomkConstMsgPtr& value, std:
 
     // 异步入队在写锁内完成:入队序 = 提交序;配合单线程 FIFO 池 ⇒ 异步通知恒按 set 提交序送达(并发 set 亦然).
     // 锁序 m_contextsMutex -> pool.m_mtx 单向安全:worker 弹出任务即释放池锁再锁外执行,deinit 不持本锁调 stop,stop 不持池锁 join,无反向同时持有.
-    const bool monitorEnabled = m_monitorEnabled.load();
-    if (monitorEnabled)
+    const bool monitorsOn = m_monitorEnabled.load();
+    if (monitorsOn)
     {
         for (auto& monitor : monitors)
         {
@@ -205,7 +205,7 @@ int ContextGroup::set(const std::string& key, const YomkConstMsgPtr& value, std:
     // 后端细节:monitors 已在锁内拷贝;同步回调锁外执行——回调收到本次 set 的键值快照(data),与 m_contexts 后续变更无关,
     // 故不保证实时性;锁外执行使回调内重入 get/keys 安全,但同步回调内重入 set 会递归(不收敛长链栈溢出),
     // 状态机/级联回写应改用异步 monitor(池线程迭代执行,平栈不溢出,按提交序保序).
-    if (monitorEnabled)
+    if (monitorsOn)
     {
         for (auto& monitor : monitors)
         {
@@ -318,7 +318,7 @@ std::vector<std::string> ContextGroup::keys()
     std::vector<std::string> keyList;
     {
         std::shared_lock<std::shared_mutex> lockContexts(m_contextsMutex);
-        for (auto& iter : m_contexts)
+        for (const auto& iter : m_contexts)
         {
             keyList.push_back(iter.first);
         }
@@ -348,7 +348,7 @@ int ContextGroup::entryInfo(const std::string& key, yomk::payload::ContextEntryI
     info.typeName = ctx.value ? std::string(ctx.value->typeName()) : std::string();
     info.enableChecker = static_cast<bool>(ctx.checker);
     info.monitorCount = ctx.monitors.size();
-    for (auto& monitor : ctx.monitors)
+    for (const auto& monitor : ctx.monitors)
     {
         if (monitor.enableAsync)
         {
@@ -374,7 +374,7 @@ std::vector<yomk::payload::ContextEntryInfo> ContextGroup::listAll()
             info.typeName = ctx.value ? std::string(ctx.value->typeName()) : std::string();
             info.enableChecker = static_cast<bool>(ctx.checker);
             info.monitorCount = ctx.monitors.size();
-            for (auto& monitor : ctx.monitors)
+            for (const auto& monitor : ctx.monitors)
             {
                 if (monitor.enableAsync)
                 {

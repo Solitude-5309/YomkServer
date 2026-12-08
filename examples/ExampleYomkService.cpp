@@ -80,6 +80,7 @@
 #include "msgs/ArmMsg.h"
 #include "services/MotionService.h"
 #include "services/TelemetryService.h"
+#include "ConsoleUtf8.h"
 
 // ---------------------------------------------------------------------------
 // 辅助输出：全部走 YomkLogger 控制台日志（log().tag(...).info 等），无 std::cout。
@@ -91,11 +92,11 @@
 // 场景横幅：编号 + 标题 + 涉及接口，随后一行场景背景；横幅前留一个空行分隔场景
 static void logScene(int n, const std::string& title, const std::string& apis, const std::string& explain)
 {
-    yomk::log().tag("arm.demo").info("");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("");
     std::ostringstream oss;
     oss << "========== 场景 " << n << "：" << title << "（" << apis << "）==========";
-    yomk::log().tag("arm.demo").info(oss.str());
-    yomk::log().tag("arm.demo").info("场景背景：" + explain);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("场景背景：" + explain);
 }
 
 // API 结果行：打印 yomk::payload::Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
@@ -127,7 +128,7 @@ static void logResp(const std::string& api, const yomk::payload::Response& resp)
             oss << ", data=\"" << data->d << "\"";
         }
     }
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 }
 
 // 操作日志（yomk::payload::Response 版）：先打"开始执行 {操作}"，再真正调用，最后打结果行——
@@ -136,7 +137,7 @@ static void logResp(const std::string& api, const yomk::payload::Response& resp)
 // arm.motion/arm.telemetry 等服务日志被夹在开始行与结果行之间，归属一目了然
 static yomk::payload::Response logAction(const std::string& op, const std::string& api, const std::function<yomk::payload::Response()>& call)
 {
-    yomk::log().tag("arm.demo").info("开始执行 " + op);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("开始执行 " + op);
     yomk::payload::Response resp = call();
     logResp(api, resp);
     return resp;
@@ -146,24 +147,24 @@ static yomk::payload::Response logAction(const std::string& op, const std::strin
 // 由调用处随后打结果行
 static void logAction(const std::string& op)
 {
-    yomk::log().tag("arm.demo").info("开始执行 " + op);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("开始执行 " + op);
 }
 
 // 操作日志（int 返回版）：create()/add()/remove()/run() 等框架管理
 // 接口返回 int（0=成功，-1=失败），先打开始行再调用，结果行标注返回值
 static void logActionInt(const std::string& op, const std::string& api, const std::function<int()>& call)
 {
-    yomk::log().tag("arm.demo").info("开始执行 " + op);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("开始执行 " + op);
     int ret = call();
     std::ostringstream oss;
     oss << "[" << api << "] ret=" << ret << (ret == 0 ? "(成功)" : "(失败)");
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 }
 
 // 服务清单行：StringArray 逐行展示（" - " 无序列表风格）
 static void logStringLine(const std::string& api, const std::string& line)
 {
-    yomk::log().tag("arm.demo").info("[" + api + "] - " + line);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("[" + api + "] - " + line);
 }
 
 // 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
@@ -173,15 +174,15 @@ static void logFuncInfo(const std::string& api, const yomk::payload::FunctionEnt
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << info.funcName;
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     oss.str("");
     oss << "[" << api << "]     msgName: " << (info.msgName.empty() ? "(未指定)" : info.msgName);
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     oss.str("");
     oss << "[" << api << "]     description: " << (info.description.empty() ? "(未指定)" : info.description);
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 }
 
 // 拓扑摘要行：服务名 + 函数计数（收班终态用，拓扑全量展开详见 ExampleYomkServerInfo）
@@ -189,13 +190,13 @@ static void logSrvBrief(const std::string& api, const std::string& srvName, std:
 {
     std::ostringstream oss;
     oss << "[" << api << "] - " << srvName << "（" << funcCount << " 个功能函数）";
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 }
 
 // 自证结论：期望与实际写在同一行，读者无需查源码即可确认框架行为
 static void logVerify(const std::string& text)
 {
-    yomk::log().tag("arm.demo").info("[验证] " + text);
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("[验证] " + text);
 }
 
 // ---------------------------------------------------------------------------
@@ -219,10 +220,10 @@ static void showArmPowerOnRegister()
     logAction("控制柜上电自检：读取框架版本与全局单例");
     std::ostringstream oss;
     oss << "[yomk::server().version()] version=" << yomk::server().version();
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
     oss.str("");
     oss << "[yomk::server().instance()] instance=" << (yomk::server().instance() ? "ready" : "null");
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
     logVerify("yomk::server().init() 后单例就绪：yomk::server().instance() 可判空，yomk::server().instance().get() 供服务构造时取 server 指针");
 
     logActionInt(
@@ -287,7 +288,7 @@ static void showArmAsyncTeach()
 
     std::ostringstream oss;
     oss << "主线程 id: " << std::this_thread::get_id();
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
 
     // 回调先赋具名变量再传宏：函数体含逗号时直接内联进宏会被预处理器误当实参分隔符
     YomkResponseFunc onTeachDone = [](yomk::payload::Response resp)
@@ -295,7 +296,7 @@ static void showArmAsyncTeach()
         std::ostringstream oss;
         oss << "[ASYNC_REQUEST 回调] status=" << static_cast<int>(resp.status) << ", msg=\"" << resp.msg
             << "\"（池线程 id: " << std::this_thread::get_id() << "）";
-        yomk::log().tag("arm.demo").info(oss.str());
+        yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
     };
 
     logAction("异步下发示教点自检请求");
@@ -336,7 +337,7 @@ static void showArmMoveChain()
     {
         oss << "[REQUEST /MotionService/move] | (no MoveResp data)";
     }
-    yomk::log().tag("arm.demo").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info(oss.str());
     logVerify("arm.motion 与 arm.telemetry 日志夹在开始行与结果行之间：调用链 main→/move→/record 同步执行；data 携带强类型 MoveResp");
 }
 
@@ -459,8 +460,8 @@ static void showArmPowerOff()
     }
     logVerify("6 个服务 = 5 个内置 + 1 个运动工位：留痕工位已在场景 7 下线，拓扑实时反映运行期服务表");
 
-    yomk::log().tag("arm.demo").info("收班预告：shutdown() 后框架已关闭，此后任何请求统一返回 ResStatus::Invalid \"YomkServer is not init\"；");
-    yomk::log().tag("arm.demo").info("本示例所有日志宏随之静默——下面的静默段正是演示效果，示例日志至此结束，程序停在 getchar 等待回车退出");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("收班预告：shutdown() 后框架已关闭，此后任何请求统一返回 ResStatus::Invalid \"YomkServer is not init\"；");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("本示例所有日志宏随之静默——下面的静默段正是演示效果，示例日志至此结束，程序停在 getchar 等待回车退出");
 
     logAction(
         "收班断电：优雅关闭框架", "shutdown() + REQUEST (关闭后守卫)",
@@ -472,11 +473,12 @@ static void showArmPowerOff()
 
 int main(int argc, char* argv[])
 {
+    ConsoleUtf8::setup();  // Windows 控制台按 UTF-8 解码中文（重定向输出不受影响）
     // 初始化框架（/YomkServerInfo 等 5 个内置服务随之自动启动）
     yomk::server().init();
 
-    yomk::log().tag("arm.demo").info("机械臂控制 x YomkService 示例：控制柜一次上电会话贯穿 8 个场景，覆盖服务定义与调用全部用户接口");
-    yomk::log().tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.boot=启动编排 / arm.motion=运动服务函数体 / "
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("机械臂控制 x YomkService 示例：控制柜一次上电会话贯穿 8 个场景，覆盖服务定义与调用全部用户接口");
+    yomk::log(YOMK_LOG_LOC).tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.boot=启动编排 / arm.motion=运动服务函数体 / "
         "arm.telemetry=留痕服务函数体（同步调用在调用方线程执行）");
 
     showArmPowerOnRegister();

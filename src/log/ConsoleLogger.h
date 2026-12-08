@@ -19,14 +19,14 @@ public:
 public:
     ConsoleLogger();
     ~ConsoleLogger();
-    std::string getName() { return m_name; }
+    const std::string& getName() { return m_name; }
     void setName(const std::string& name) { m_name = name; }
     // 按器级别门控:setLevelOn 关断的级别在 log() 入口直接丢弃;unknown 级别按 Info 门控
     void setLevelOn(LogLevel logLevel, bool on);
     bool isLevelOn(LogLevel logLevel) const;
 
 public:
-    void log(LogLevel logLevel, const std::string& tag, const std::string& log);
+    void log(LogLevel logLevel, const std::string& tag, const std::string& text);
 
 private:
     std::string m_name;

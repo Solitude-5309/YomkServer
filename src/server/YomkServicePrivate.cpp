@@ -5,14 +5,14 @@
 
 #include "yomk/server/YomkServer.h"
 
-void YomkServicePrivate::name(const std::string& name)
+void YomkServicePrivate::name(const std::string& newName)
 {
     if (m_registered)
     {
-        YOMK_DIAG_WARN("service rename refused, already registered, refused name '" + name + "'");
+        YOMK_DIAG_WARN("service rename refused, already registered, refused name '" + newName + "'");
         return;
     }
-    m_name = name;
+    m_name = newName;
 }
 
 void YomkServicePrivate::installFunc(const std::string& funcName, YomkServiceFunc func, const std::string& msgName,

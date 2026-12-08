@@ -111,7 +111,10 @@ protected:
         }
         return [weakSelf, func](auto&&... args) -> decltype(auto)
         {
-            using Ret = decltype(func(args...));
+            // 经 invoke_result 推导返回类型：MSVC 在泛型 lambda 的 decltype 未求值上下文中
+            // 无法解析捕获名（error C3861: "func" 找不到标识符），故不能用 decltype(func(args...))，
+            // 改用引用模板参数 Func 的标准写法，语义等价且 GCC/Clang/MSVC 三端一致
+            using Ret = std::invoke_result_t<Func, decltype(args)...>;
             auto self = weakSelf.lock();
             if (!self || self->isDeleted())
             {

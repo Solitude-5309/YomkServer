@@ -109,7 +109,7 @@ yomk::payload::Response YomkFunctionPool::funcNames(YomkConstMsgPtr msg)
     std::vector<std::string> funcNames;
     {
         std::shared_lock<std::shared_mutex> lock(m_functionsMutex);
-        for (auto& iter : m_functions)
+        for (const auto& iter : m_functions)
         {
             funcNames.push_back(iter.first);
         }
@@ -151,7 +151,7 @@ yomk::payload::Response YomkFunctionPool::listAll(YomkConstMsgPtr msg)
     {
         std::shared_lock<std::shared_mutex> lock(m_functionsMutex);
         infos.reserve(m_functions.size());
-        for (auto& iter : m_functions)
+        for (const auto& iter : m_functions)
         {
             yomk::payload::FunctionEntryInfo info;
             info.funcName = iter.first;

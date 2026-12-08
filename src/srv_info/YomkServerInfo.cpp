@@ -54,7 +54,7 @@ yomk::payload::Response YomkServerInfo::listFunctions(YomkConstMsgPtr msg)
 
     // 结构化清单:FunctionEntryInfo 三字段与 /entry_info 单查,/all 聚合同族(funcName 带 / 前缀 url 段)
     std::vector<yomk::payload::FunctionEntryInfo> funcs;
-    for (auto& iter : server->serviceFuncInfos(ySrvName->d))
+    for (const auto& iter : server->serviceFuncInfos(ySrvName->d))
     {
         funcs.push_back(iter.second);
     }
@@ -92,7 +92,7 @@ yomk::payload::Response YomkServerInfo::entryInfo(YomkConstMsgPtr msg)
         return {yomk::payload::ResStatus::Failed, "server has been destroyed"};
     }
 
-    for (auto& name : server->serviceNames())
+    for (const auto& name : server->serviceNames())
     {
         if (name == srvName)
         {
@@ -134,7 +134,7 @@ yomk::payload::Response YomkServerInfo::listAll(YomkConstMsgPtr msg)
         srv.serviceName = srvName;
         auto funcInfos = server->serviceFuncInfos(srvName);
         srv.funcs.reserve(funcInfos.size());
-        for (auto& iter : funcInfos)
+        for (const auto& iter : funcInfos)
         {
             srv.funcs.push_back(iter.second);
         }

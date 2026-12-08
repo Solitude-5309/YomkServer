@@ -10,14 +10,14 @@ TelemetryService::TelemetryService(YomkServer* server) : YomkService(server), m_
     name("/TelemetryService");  // 服务名：URL 前缀，全局唯一
     std::ostringstream oss;
     oss << "留痕服务实例 #" << m_id << " 创建";
-    yomk::log().tag("arm.telemetry").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.telemetry").info(oss.str());
 }
 
 TelemetryService::~TelemetryService()
 {
     std::ostringstream oss;
     oss << "留痕服务实例 #" << m_id << " 析构";
-    yomk::log().tag("arm.telemetry").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.telemetry").info(oss.str());
     --s_instance;
 }
 
@@ -29,13 +29,13 @@ int TelemetryService::init()
     // 弱绑定注册到 FunctionPool：服务删除后 telemetry_hook 自动失效，不悬垂 this
     yomk::fn_pool().fn_name("telemetry_hook").fn(weakFunc(&TelemetryService::record)).install();
 
-    yomk::log().tag("arm.telemetry").info("init: install /record, register weak-bound telemetry_hook");
+    yomk::log(YOMK_LOG_LOC).tag("arm.telemetry").info("init: install /record, register weak-bound telemetry_hook");
     return 0;
 }
 
 void TelemetryService::deinit()
 {
-    yomk::log().tag("arm.telemetry").info("deinit: telemetry service offline");
+    yomk::log(YOMK_LOG_LOC).tag("arm.telemetry").info("deinit: telemetry service offline");
 }
 
 yomk::payload::Response TelemetryService::record(YomkConstMsgPtr msg)
@@ -47,6 +47,6 @@ yomk::payload::Response TelemetryService::record(YomkConstMsgPtr msg)
     }
     std::ostringstream oss;
     oss << "留痕记录 [实例#" << m_id << "]：" << str->d;
-    yomk::log().tag("arm.telemetry").info(oss.str());
+    yomk::log(YOMK_LOG_LOC).tag("arm.telemetry").info(oss.str());
     return {yomk::payload::ResStatus::Succeeded, "trace recorded"};
 }
