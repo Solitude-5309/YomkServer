@@ -10,6 +10,7 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 - 本 skill 面向基于 YomkServerPy 开发的下游用户（人类开发者与 AI 助手），**可被下游工程携带使用**：`template/`、`examples/`、`docs/`、`test/run_*.sh` 质量工具均属框架仓库（YomkServerPy 仓库），下游仓库中不存在属正常现象，不影响本 skill 的使用（生成工程/扩展时按 [examples.md](examples.md) 逐文件生成即可）。
 - **适用 YomkServerPy ≥ 2.6.2**（verified 2026-12-04，取自框架 `CMakeLists.txt` `project(... VERSION 2.6.2)`）；框架破坏性变更时本 skill 随框架版本同步升级。
 - **前置条件**：Ubuntu 22.04、Python ≥ 3.10、YomkServerPy 已安装且 `YOMK_PREFIX_PATH`/`PYTHONPATH` 已由框架 `build_ubuntu.sh` 配置；`sudo` 仅扩展 `install.sh` 写 site-packages 阶段按需使用。
+- **已验证编译器**：GCC 9~13 / Clang 11~15（Ubuntu 22.04）、MSVC v141 / v142 / v143 / v145（Windows，VS2017~VS2026），均通过完整构建 + 全量测试；下游任选其一即可，构建指定方式与完整矩阵见框架仓库 README「跨平台编译测试矩阵」。
 - frontmatter description 中的英文片段为 AI 检索触发词，正文知识均为中文。
 
 ## 文档导读
