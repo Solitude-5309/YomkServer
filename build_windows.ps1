@@ -4,8 +4,8 @@
 # -ExecutionPolicy Bypass, so it works on any machine regardless of execution policy
 # and stays double-clickable; the shim also keeps the CLI habit aligned with
 # build_ubuntu.sh).
-# Usage: build_windows.bat [-toolset <ver>]   (interactive; prompts below)
-#   -toolset <ver>  指定 MSVC 工具集版本（-vcvars_ver 语法，如 14.29/14.44/14.51）。
+# Usage: build_windows.bat [--toolset <ver>]   (interactive; prompts below)
+#   --toolset <ver> 指定 MSVC 工具集版本（-vcvars_ver 语法，如 14.29/14.44/14.51）。
 #                   指定后构建目录隔离为 build-msvc-<ver>，多版本产物互不覆盖；
 #                   配合测试运行器的 --bin 参数逐版本验证:
 #                     .\test\run_tests.bat   --bin build-msvc-14.29\bin

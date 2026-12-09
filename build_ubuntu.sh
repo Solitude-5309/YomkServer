@@ -32,7 +32,7 @@ fail() {
     exit 1
 }
 
-# -------------sl 0. 参数解析（--gcc/--clang <ver> 多版本编译，对齐 build_windows.ps1 的 -toolset 模式） ----------------
+# -------------sl 0. 参数解析（--gcc/--clang <ver> 多版本编译，对齐 build_windows.ps1 的 --toolset 模式） ----------------
 GCC_VER=""
 CLANG_VER=""
 while [ $# -gt 0 ]; do

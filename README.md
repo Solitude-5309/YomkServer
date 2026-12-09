@@ -231,10 +231,10 @@ cd ..
 
 ```bat
 build_windows.bat                  :: 机器默认工具链
-build_windows.bat -toolset 14.29   :: 指定 MSVC 工具集版本（-vcvars_ver 语法）
+build_windows.bat --toolset 14.29  :: 指定 MSVC 工具集版本（-vcvars_ver 语法）
 ```
 
-`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 一一对应：依赖检查与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）、交互输入安装路径（默认 `%LOCALAPPDATA%\yomk`）与是否编译内部测试（默认不编译）、构建安装后调用 `scripts/install_env.ps1` 完成系统级配置（`YOMK_PREFIX_PATH` setx 持久化 + 安装 bin 目录追加到用户 PATH）。指定 `-toolset` 后构建目录隔离为 `build-msvc-<ver>`，多版本产物互不覆盖，配合 `test/run_tests.bat -Bin` / `test/run_example.bat -Bin` 逐版本验证。
+`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 一一对应：依赖检查与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）、交互输入安装路径（默认 `%LOCALAPPDATA%\yomk`）与是否编译内部测试（默认不编译）、构建安装后调用 `scripts/install_env.ps1` 完成系统级配置（`YOMK_PREFIX_PATH` setx 持久化 + 安装 bin 目录追加到用户 PATH）。指定 `--toolset` 后构建目录隔离为 `build-msvc-<ver>`，多版本产物互不覆盖，配合 `test/run_tests.bat --bin` / `test/run_example.bat --bin` 逐版本验证。
 
 注意：MSVC 与 MinGW/g++ 产物 ABI 不通用，下游工程须使用与本次安装相同的工具链。
 
@@ -255,11 +255,11 @@ cmake --build . --target install --config Release
 |---|---|---|
 | Ubuntu 22.04 | GCC 9 / 10 / 11 / 12 / 13 | `./build_ubuntu.sh --gcc <ver>` |
 | Ubuntu 22.04 | Clang 11 / 12 / 13 / 14 / 15 | `./build_ubuntu.sh --clang <ver>` |
-| Windows | MSVC v141（VS2017）/ v142（VS2019）/ v143（VS2022）/ v145（VS2026） | `build_windows.bat -toolset <vcvars_ver 版本号，如 14.16/14.29/14.44/14.51>` |
+| Windows | MSVC v141（VS2017）/ v142（VS2019）/ v143（VS2022）/ v145（VS2026） | `build_windows.bat --toolset <vcvars_ver 版本号，如 14.16/14.29/14.44/14.51>` |
 
 说明：
 
-- 多版本构建目录隔离（`build-gcc-<ver>` / `build-clang-<ver>` / `build-msvc-<ver>`），产物互不覆盖；测试运行器 `--bin`（Linux）/ `-Bin`（Windows）指定对应产物目录即可逐版本回归
+- 多版本构建目录隔离（`build-gcc-<ver>` / `build-clang-<ver>` / `build-msvc-<ver>`），产物互不覆盖；测试运行器 `--bin`（Linux / Windows 均同）指定对应产物目录即可逐版本回归
 - 编译器版本省略时使用所在机器默认编译器，不绑定特定版本
 - Linux 各版本产物链接系统 libstdc++，运行时免额外注入
 

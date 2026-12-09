@@ -13,22 +13,22 @@
 #      runtime; examples live next to the DLL in bin so they run directly too
 # Env switch: YOMK_ENV_SKIP_SYSTEM=1 skips all env writes (validation only; used for
 # install-tree comparison scenarios)
-param([string]$InstallPrefix)
+param([string]$installPrefix)
 $ErrorActionPreference = "Stop"
 
-if (-not $InstallPrefix) { $InstallPrefix = Join-Path $env:LOCALAPPDATA "yomk" }
-$InstallPrefix = $InstallPrefix.TrimEnd('\')
+if (-not $installPrefix) { $installPrefix = Join-Path $env:LOCALAPPDATA "yomk" }
+$installPrefix = $installPrefix.TrimEnd('\')
 
 # ============ sl 1. validate install result ============
-if (-not (Test-Path (Join-Path $InstallPrefix "bin\YomkServer.dll"))) {
-    Write-Output "错误: 未找到 $InstallPrefix\bin\YomkServer.dll，请先完成 cmake install"
+if (-not (Test-Path (Join-Path $installPrefix "bin\YomkServer.dll"))) {
+    Write-Output "错误: 未找到 $installPrefix\bin\YomkServer.dll，请先完成 cmake install"
     exit 1
 }
 $ExampleTargets = @("ExampleYomkService", "ExampleYomkFunctionPool", "ExampleYomkContext",
                     "ExampleYomkEventLoop", "ExampleYomkLogger")
 foreach ($t in $ExampleTargets) {
-    if (-not (Test-Path (Join-Path $InstallPrefix "bin\$t.exe"))) {
-        Write-Output "错误: 未找到示例程序 $InstallPrefix\bin\$t.exe，请先完成 cmake install"
+    if (-not (Test-Path (Join-Path $installPrefix "bin\$t.exe"))) {
+        Write-Output "错误: 未找到示例程序 $installPrefix\bin\$t.exe，请先完成 cmake install"
         exit 1
     }
 }
@@ -41,16 +41,16 @@ if ($env:YOMK_ENV_SKIP_SYSTEM -eq "1") {
     # setx writes a user-level env var (effective in new terminals); never use setx for
     # PATH - it truncates at 1024 chars and mixes machine PATH in; the registry write
     # below is the safe equivalent
-    & setx YOMK_PREFIX_PATH $InstallPrefix | Out-Null
+    & setx YOMK_PREFIX_PATH $installPrefix | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-Output "警告: setx 写入 YOMK_PREFIX_PATH 失败，请手动设置"
     } else {
-        Write-Output "-- 已写入用户环境变量: YOMK_PREFIX_PATH=$InstallPrefix"
+        Write-Output "-- 已写入用户环境变量: YOMK_PREFIX_PATH=$installPrefix"
     }
 
     # User PATH append (idempotent): registry write avoids setx's 1024-char truncation
     # and machine-PATH pollution; mirrors the .sh's PATH append in the generated profile
-    $binDir = Join-Path $InstallPrefix "bin"
+    $binDir = Join-Path $installPrefix "bin"
     $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
     if ($null -eq $userPath) { $userPath = "" }
     if ($userPath -notlike "*$binDir*") {
@@ -64,13 +64,13 @@ if ($env:YOMK_ENV_SKIP_SYSTEM -eq "1") {
 
 # ============ sl 3. summary ============
 Write-Output "-- 安装后配置完成:"
-Write-Output "   - 环境变量:   YOMK_PREFIX_PATH=$InstallPrefix"
-Write-Output "   - 动态库:     $InstallPrefix\bin\YomkServer.dll"
-Write-Output "   - 示例程序:   $InstallPrefix\bin\{$($ExampleTargets -join ',')}.exe"
+Write-Output "   - 环境变量:   YOMK_PREFIX_PATH=$installPrefix"
+Write-Output "   - 动态库:     $installPrefix\bin\YomkServer.dll"
+Write-Output "   - 示例程序:   $installPrefix\bin\{$($ExampleTargets -join ',')}.exe"
 if ($env:YOMK_ENV_SKIP_SYSTEM -ne "1") {
     Write-Output "   - 生效范围:   新开任意终端免配置直接可用"
     Write-Output "   - 当前终端立即生效需手动执行:"
-    Write-Output "       set YOMK_PREFIX_PATH=$InstallPrefix"
-    Write-Output "       set PATH=$InstallPrefix\bin;%PATH%"
+    Write-Output "       set YOMK_PREFIX_PATH=$installPrefix"
+    Write-Output "       set PATH=$installPrefix\bin;%PATH%"
 }
 exit 0

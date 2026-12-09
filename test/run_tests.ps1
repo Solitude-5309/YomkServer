@@ -23,16 +23,18 @@
 #     pipeline; on Windows this script errors out explicitly (mirroring the .sh's
 #     platform-dependency error behavior)
 #   - Ctrl+C may leave tmp behind (no EXIT trap in PS); the next run rebuilds it anyway
+# Param names are lowercase to mirror the CLI flags (--full/--bin/--timeout/--sanitizer);
+# PowerShell binding is case-insensitive, so -Full and -full both work.
 param(
-    [switch]$Full,
-    [string]$Bin,
-    [int]$Timeout,
-    [string]$Sanitizer = "off",
-    [switch]$Help
+    [switch]$full,
+    [string]$bin,
+    [int]$timeout,
+    [string]$sanitizer = "off",
+    [switch]$help
 )
 $ErrorActionPreference = "Stop"
 
-if ($Help) {
+if ($help) {
     Write-Output "用法: run_tests.bat [--full] [--bin DIR] [--timeout N] [--sanitizer off]"
     Write-Output "  --full       完整规模（默认快速模式: EventLoop 压测规模缩为 10000）"
     Write-Output "  --bin DIR    指定测试可执行目录（默认 build\bin）"
@@ -42,15 +44,15 @@ if ($Help) {
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoDir = Split-Path -Parent $ScriptDir
 
-if ($Sanitizer -ne "off") {
+if ($sanitizer -ne "off") {
     Write-Output "错误: --sanitizer 仅支持 off（asan/tsan 依赖 GCC 插桩与 setarch 禁 ASLR，为 Linux 专属链路）"
     exit 1
 }
-if ($Full -and $Timeout -eq 0) { $Timeout = 900 }
-if ($Timeout -eq 0) { $Timeout = 300 }
+if ($full -and $timeout -eq 0) { $timeout = 900 }
+if ($timeout -eq 0) { $timeout = 300 }
 
 # Default test exe directory: multi-config generator output build\bin\Release
-if (-not $Bin) { $Bin = Join-Path $RepoDir "build\bin" }
+if (-not $bin) { $bin = Join-Path $RepoDir "build\bin" }
 
 # Test temp root: rebuild whole directory at startup (guards leftovers) + env injection
 $TestTmpRoot = Join-Path $ScriptDir "test_logs\tmp"
@@ -80,13 +82,13 @@ $Tests = @(
 )
 
 # Gate check: directory exists and all test exes present
-if (-not (Test-Path $Bin)) {
-    Write-Output "错误: 测试可执行目录不存在: $Bin"
+if (-not (Test-Path $bin)) {
+    Write-Output "错误: 测试可执行目录不存在: $bin"
     Write-Output "请先构建（三选一）:"
     Write-Output "  1) 重跑 .\build_windows.bat，在『编译内部测试』处输入 Y（推荐）"
     Write-Output "  2) 在 VS 开发者命令行手动执行:"
     Write-Output "     cmake -S $RepoDir -B $RepoDir\build -DYOMK_BUILD_TESTS=ON && cmake --build $RepoDir\build --parallel"
-    # 已构建的工具集目录（build-windows -toolset 产物）作为 --bin 候选列出
+    # 已构建的工具集目录（build-windows --toolset 产物）作为 --bin 候选列出
     $toolsetBins = @(Get-ChildItem (Join-Path $RepoDir "build-msvc-*") -Directory -ErrorAction SilentlyContinue |
                      ForEach-Object { Join-Path $_.FullName "bin" } | Where-Object { Test-Path $_ })
     if ($toolsetBins.Count -gt 0) {
@@ -95,15 +97,15 @@ if (-not (Test-Path $Bin)) {
     }
     exit 1
 }
-$Missing = @($Tests | Where-Object { -not (Test-Path (Join-Path $Bin "$_.exe")) })
+$Missing = @($Tests | Where-Object { -not (Test-Path (Join-Path $bin "$_.exe")) })
 if ($Missing.Count -gt 0) {
-    Write-Output "错误: $Bin 缺少以下测试可执行（共 $($Missing.Count) 个）:"
+    Write-Output "错误: $bin 缺少以下测试可执行（共 $($Missing.Count) 个）:"
     foreach ($m in $Missing) { Write-Output "   - $m" }
     Write-Output "请先构建（三选一）:"
     Write-Output "  1) 重跑 .\build_windows.bat，在『编译内部测试』处输入 Y（推荐）"
     Write-Output "  2) 在 VS 开发者命令行手动执行:"
     Write-Output "     cmake -S $RepoDir -B $RepoDir\build -DYOMK_BUILD_TESTS=ON && cmake --build $RepoDir\build --parallel"
-    # 已构建的工具集目录（build-windows -toolset 产物）作为 --bin 候选列出
+    # 已构建的工具集目录（build-windows --toolset 产物）作为 --bin 候选列出
     $toolsetBins = @(Get-ChildItem (Join-Path $RepoDir "build-msvc-*") -Directory -ErrorAction SilentlyContinue |
                      ForEach-Object { Join-Path $_.FullName "bin" } | Where-Object { Test-Path $_ })
     if ($toolsetBins.Count -gt 0) {
@@ -114,12 +116,12 @@ if ($Missing.Count -gt 0) {
 }
 
 # Stress scale: fast mode shrinks EventLoop stress scale; --full keeps tests' internal default
-if ($Full) {
+if ($full) {
     Remove-Item Env:YOMK_TEST_STRESS_SCALE -ErrorAction SilentlyContinue
-    Write-Output "-- 模式: 完整规模（--full），单测试超时 ${Timeout}s"
+    Write-Output "-- 模式: 完整规模（--full），单测试超时 ${timeout}s"
 } else {
     $env:YOMK_TEST_STRESS_SCALE = "10000"
-    Write-Output "-- 模式: 快速（YOMK_TEST_STRESS_SCALE=10000，--full 可切完整规模），单测试超时 ${Timeout}s"
+    Write-Output "-- 模式: 快速（YOMK_TEST_STRESS_SCALE=10000，--full 可切完整规模），单测试超时 ${timeout}s"
 }
 
 # Launch one test exe with stdin-EOF, capture stdout/stderr to log files, kill on timeout.
@@ -159,8 +161,8 @@ function Invoke-Proc {
 $LogRoot = Join-Path $ScriptDir ("test_logs\" + (Get-Date -Format "yyyyMMdd_HHmmss"))
 New-Item -ItemType Directory -Path $LogRoot | Out-Null
 $Summary = Join-Path $LogRoot "summary.log"
-[System.IO.File]::AppendAllText($Summary, "[MODE] bin=$Bin" + "`r`n", [System.Text.Encoding]::UTF8)
-Write-Output "-- 测试可执行目录: $Bin"
+[System.IO.File]::AppendAllText($Summary, "[MODE] bin=$bin" + "`r`n", [System.Text.Encoding]::UTF8)
+Write-Output "-- 测试可执行目录: $bin"
 Write-Output "-- 日志目录:       $LogRoot"
 Write-Output "-- 测试总数:       $($Tests.Count)"
 Write-Output ""
@@ -179,7 +181,7 @@ foreach ($t in $Tests) {
     $WorkDir = Join-Path $TestTmpRoot "w$WdSeq"
     New-Item -ItemType Directory -Path $WorkDir | Out-Null
     Write-Host ("[{0,2}/{1,2}] {2,-32} " -f $Idx, $Total, $t) -NoNewline
-    $r = Invoke-Proc -Exe (Join-Path $Bin "$t.exe") -WorkDir $WorkDir -TimeoutSecs $Timeout -OutPath $Log -ErrPath $ErrLog
+    $r = Invoke-Proc -Exe (Join-Path $bin "$t.exe") -WorkDir $WorkDir -TimeoutSecs $timeout -OutPath $Log -ErrPath $ErrLog
     # Merge stderr into the log (mirrors the .sh's 2>&1 single file) and clean the workdir
     $errText = [System.IO.File]::ReadAllText($ErrLog, [System.Text.Encoding]::UTF8)
     [System.IO.File]::AppendAllText($Log, $errText, [System.Text.Encoding]::UTF8)
@@ -191,7 +193,7 @@ foreach ($t in $Tests) {
         $Passed++
     } else {
         $reason = "退出码 $($r.Code)"
-        if ($r.Code -eq 124) { $reason = "超时(>${Timeout}s)" }
+        if ($r.Code -eq 124) { $reason = "超时(>${timeout}s)" }
         Write-Output "FAIL ($reason, $($r.Elapsed)s)"
         [System.IO.File]::AppendAllText($Summary, ("[FAIL] {0,-32} {1}" -f $t, $reason) + "`r`n", [System.Text.Encoding]::UTF8)
         Write-Output "-------------------------------------------"

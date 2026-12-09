@@ -25,10 +25,12 @@
 #     multi-config generators do not support it); when missing, a Ninja build hint is
 #     given (run inside a VS developer command prompt)
 #   - Install hints switch from apt to winget/choco
-param([switch]$Cppcheck, [switch]$Tidy, [switch]$Help)
+# Param names are lowercase to mirror the CLI flags (--cppcheck/--tidy);
+# PowerShell binding is case-insensitive, so -Tidy and -tidy both work.
+param([switch]$cppcheck, [switch]$tidy, [switch]$help)
 $ErrorActionPreference = "Stop"
 
-if ($Help) {
+if ($help) {
     Write-Output "用法: run_static_checks.bat [--cppcheck] [--tidy]"
     Write-Output "  --cppcheck   仅跑 cppcheck"
     Write-Output "  --tidy       仅跑 clang-tidy"
@@ -42,13 +44,13 @@ $RepoDir = Split-Path -Parent $ScriptDir
 $SrcDir = Join-Path $RepoDir "src"
 $IncludeRoot = Join-Path $RepoDir "include"
 
-if (-not $Cppcheck -and -not $Tidy) { $Cppcheck = $true; $Tidy = $true }
+if (-not $cppcheck -and -not $tidy) { $cppcheck = $true; $tidy = $true }
 
-if ($Cppcheck -and -not (Get-Command cppcheck -ErrorAction SilentlyContinue)) {
+if ($cppcheck -and -not (Get-Command cppcheck -ErrorAction SilentlyContinue)) {
     Write-Output "错误: 未找到 cppcheck，请先安装: winget install cppcheck.cppcheck 或 choco install cppcheck"
     exit 1
 }
-if ($Tidy) {
+if ($tidy) {
     if (-not (Get-Command clang-tidy -ErrorAction SilentlyContinue)) {
         Write-Output "错误: 未找到 clang-tidy，请先安装: winget install LLVM.LLVM 或 choco install llvm"
         exit 1
@@ -89,7 +91,7 @@ function Convert-NativeOutput {
 # ---------- cppcheck: zero-warning acceptance over the whole library sources ----------
 # -I include is the header include base dir (#include "yomk/..." resolves against it);
 # suppressions align with the cppcheck target in test/yomk_server/CMakeLists.txt
-if ($Cppcheck) {
+if ($cppcheck) {
     Write-Output "-- cppcheck 检测文件清单（src + include，排除 build/ 生成物）:"
     $Files = @(Get-ChildItem -Recurse -Path $SrcDir, $IncludeRoot -Include *.cpp, *.h, *.hpp |
         Where-Object { $_.FullName -notmatch '\\build\\' } | Sort-Object FullName)
@@ -137,7 +139,7 @@ if ($Cppcheck) {
 # Check set is the _YOMK_TIDY_CHECKS verbatim string (exclusions are calibrated, e.g.
 # bugprone-macro-parentheses from framework macro conventions); keep aligned with
 # test/yomk_server/CMakeLists.txt when modifying
-if ($Tidy) {
+if ($tidy) {
     $TidyFiles = @(Get-ChildItem -Recurse -Path $SrcDir -Include *.cpp | Sort-Object FullName)
     $TidyTotal = $TidyFiles.Count
     Write-Output "-- clang-tidy 扫描 src 全部编译单元（共 $TidyTotal 个，检查集: _YOMK_TIDY_CHECKS）..."
@@ -155,7 +157,7 @@ if ($Tidy) {
         # PS 5.1: native stderr -> ErrorRecords aborts under EAP=Stop; downgrade locally
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
-        # 注意:PS 变量名大小写不敏感,捕获变量不可命名 $tidyOut(与日志路径 $TidyOut 冲突)
+        # 注意:PS 变量名大小写不敏感,捕获变量不可命名 $tidyOut(与日志路径 $tidyOut 冲突)
         $tidyCapture = & clang-tidy -p $RepoDir --checks=$Checks --header-filter='.*/(include|src)/.*' --warnings-as-errors='*' $f.FullName 2>&1
         $ErrorActionPreference = $prevEap
         # 同 cppcheck:ErrorRecord 还原为原始文本行（避免 PS 格式化位置块污染日志）
