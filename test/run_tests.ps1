@@ -33,15 +33,17 @@
 #     demo-style tests' input() pauses auto-continue unattended
 #   - PYTHONIOENCODING=utf-8 forces UTF-8 test output: Windows console default codepage
 #     is GBK, and logs are captured/decoded as UTF-8 (mirrors the .sh's single UTF-8 stream)
+# Param names are lowercase to mirror the CLI flags (--full/--prefix/--timeout);
+# PowerShell binding is case-insensitive, so -Full and -full both work.
 param(
-    [switch]$Full,
-    [string]$Prefix,
-    [int]$Timeout,
-    [switch]$Help
+    [switch]$full,
+    [string]$prefix,
+    [int]$timeout,
+    [switch]$help
 )
 $ErrorActionPreference = "Stop"
 
-if ($Help) {
+if ($help) {
     Write-Output "用法: run_tests.bat [--full] [--prefix DIR] [--timeout N]"
     Write-Output "  --full       完整规模（默认快速模式: 压测规模缩为 10000）"
     Write-Output "  --prefix DIR 指定测试库产物目录（默认 build\prefix）"
@@ -51,8 +53,8 @@ if ($Help) {
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoDir = Split-Path -Parent $ScriptDir
 
-if ($Full -and $Timeout -eq 0) { $Timeout = 900 }
-if ($Timeout -eq 0) { $Timeout = 300 }
+if ($full -and $timeout -eq 0) { $timeout = 900 }
+if ($timeout -eq 0) { $timeout = 300 }
 
 # python interpreter (PATH; py launcher fallback - must match the build interpreter)
 $PyExe = Get-Command python -ErrorAction SilentlyContinue
@@ -97,15 +99,15 @@ $env:YOMK_TEST_TMP_ROOT = $TestTmpRoot
 # holds test products straight from the build, no install step needed)
 $buildHint = "cmake -S $RepoDir -B $RepoDir\build -DCMAKE_BUILD_TYPE=Release; cmake --build $RepoDir\build --parallel"
 
-if (-not $Prefix) { $Prefix = Join-Path $RepoDir "build\prefix" }
-if ($Prefix.StartsWith("~")) { $Prefix = Join-Path $env:USERPROFILE $Prefix.Substring(1) }
+if (-not $prefix) { $prefix = Join-Path $RepoDir "build\prefix" }
+if ($prefix.StartsWith("~")) { $prefix = Join-Path $env:USERPROFILE $prefix.Substring(1) }
 
-$siteCandidates = @(Get-ChildItem (Join-Path $Prefix "lib\python*") -Directory -ErrorAction SilentlyContinue |
+$siteCandidates = @(Get-ChildItem (Join-Path $prefix "lib\python*") -Directory -ErrorAction SilentlyContinue |
                     ForEach-Object { Join-Path $_.FullName "site-packages" } |
                     Where-Object { Test-Path $_ })
 if ($siteCandidates.Count -eq 0) {
-    Write-Output "错误: 未找到 $Prefix\lib\pythonX.Y\site-packages，请先构建: $buildHint（或用 --prefix 指定产物目录）"
-    # 工具集构建目录（build_windows.bat -toolset 的隔离构建 build-msvc-<ver>\prefix）
+    Write-Output "错误: 未找到 $prefix\lib\pythonX.Y\site-packages，请先构建: $buildHint（或用 --prefix 指定产物目录）"
+    # 工具集构建目录（build_windows.bat --toolset 的隔离构建 build-msvc-<ver>\prefix）
     # 作为 --prefix 候选列出（对齐 main 分支 run_tests.ps1 的 --bin 候选列举行为）
     $toolsetPrefixes = @(Get-ChildItem (Join-Path $RepoDir "build-msvc-*") -Directory -ErrorAction SilentlyContinue |
                          ForEach-Object { Join-Path $_.FullName "prefix" } |
@@ -194,12 +196,12 @@ if ($Missing.Count -gt 0) {
 # ------------- el 3 -------------
 
 # ------------- sl 4. stress scale -------------
-if ($Full) {
+if ($full) {
     Remove-Item Env:YOMK_TEST_STRESS_SCALE -ErrorAction SilentlyContinue
-    Write-Output "-- 模式: 完整规模（--full），单测试超时 ${Timeout}s"
+    Write-Output "-- 模式: 完整规模（--full），单测试超时 ${timeout}s"
 } else {
     $env:YOMK_TEST_STRESS_SCALE = "10000"
-    Write-Output "-- 模式: 快速（YOMK_TEST_STRESS_SCALE=10000，--full 可切完整规模），单测试超时 ${Timeout}s"
+    Write-Output "-- 模式: 快速（YOMK_TEST_STRESS_SCALE=10000，--full 可切完整规模），单测试超时 ${timeout}s"
 }
 # ------------- el 4 -------------
 
@@ -244,7 +246,7 @@ $LogRoot = Join-Path $ScriptDir ("test_logs\" + (Get-Date -Format "yyyyMMdd_HHmm
 New-Item -ItemType Directory -Path $LogRoot | Out-Null
 $Summary = Join-Path $LogRoot "summary.log"
 $ScaleShown = if ($env:YOMK_TEST_STRESS_SCALE) { $env:YOMK_TEST_STRESS_SCALE } else { "full" }
-[System.IO.File]::AppendAllText($Summary, "[MODE] prefix=$Prefix scale=$ScaleShown" + "`r`n", [System.Text.Encoding]::UTF8)
+[System.IO.File]::AppendAllText($Summary, "[MODE] prefix=$prefix scale=$ScaleShown" + "`r`n", [System.Text.Encoding]::UTF8)
 
 Write-Output "-- PYTHONPATH: $PySiteDir"
 Write-Output "-- 日志目录:   $LogRoot"
@@ -267,7 +269,7 @@ foreach ($t in $Tests) {
     New-Item -ItemType Directory -Path $WorkDir | Out-Null
     Write-Host ("[{0,2}/{1,2}] {2,-32} " -f $Idx, $Total, $TName) -NoNewline
     $r = Invoke-Proc -PyExe $PyExe -PyArgs $PyArgs -TestPath (Join-Path $ScriptDir ($t.Replace('/', '\') + ".py")) `
-                     -WorkDir $WorkDir -TimeoutSecs $Timeout -OutPath $Log
+                     -WorkDir $WorkDir -TimeoutSecs $timeout -OutPath $Log
     Remove-Item -Recurse -Force $WorkDir -ErrorAction SilentlyContinue
     if ($r.Code -eq 0) {
         Write-Output "PASS ($($r.Elapsed)s)"
@@ -275,7 +277,7 @@ foreach ($t in $Tests) {
         $Passed++
     } else {
         $reason = "退出码 $($r.Code)"
-        if ($r.Code -eq 124) { $reason = "超时(>${Timeout}s)" }
+        if ($r.Code -eq 124) { $reason = "超时(>${timeout}s)" }
         Write-Output "FAIL ($reason, $($r.Elapsed)s)"
         [System.IO.File]::AppendAllText($Summary, ("[FAIL] {0,-32} {1}" -f $TName, $reason) + "`r`n", [System.Text.Encoding]::UTF8)
         Write-Output "-------------------------------------------"

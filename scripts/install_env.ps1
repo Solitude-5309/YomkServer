@@ -16,19 +16,19 @@
 # install-tree comparison scenarios)
 # 说明: PYTHONPATH 以用户级注册表写入持久化（不用 setx 写 PYTHONPATH 本体以外的
 # 拼接路径——setx 单值覆盖会截断已有条目，注册表 API 写入可完整保留原有内容）
-param([string]$InstallPrefix)
+param([string]$installPrefix)
 $ErrorActionPreference = "Stop"
 
-if (-not $InstallPrefix) { $InstallPrefix = Join-Path $env:LOCALAPPDATA "yomk" }
-$InstallPrefix = $InstallPrefix.TrimEnd('\')
+if (-not $installPrefix) { $installPrefix = Join-Path $env:LOCALAPPDATA "yomk" }
+$installPrefix = $installPrefix.TrimEnd('\')
 
 # ============ sl 1. validate install result ============
 # 自动探测 lib\pythonX.Y\site-packages（X.Y 由构建时解释器版本决定）
-$siteCandidates = @(Get-ChildItem (Join-Path $InstallPrefix "lib\python*") -Directory -ErrorAction SilentlyContinue |
+$siteCandidates = @(Get-ChildItem (Join-Path $installPrefix "lib\python*") -Directory -ErrorAction SilentlyContinue |
                     ForEach-Object { Join-Path $_.FullName "site-packages" } |
                     Where-Object { Test-Path $_ })
 if ($siteCandidates.Count -eq 0) {
-    Write-Output "错误: 未找到 $InstallPrefix\lib\pythonX.Y\site-packages，请先完成 cmake install"
+    Write-Output "错误: 未找到 $installPrefix\lib\pythonX.Y\site-packages，请先完成 cmake install"
     exit 1
 }
 $PySiteDir = $siteCandidates[0]
@@ -90,7 +90,7 @@ if ($p.ExitCode -ne 0 -or $out -notmatch "ok") {
 Write-Output "-- 新包 yomk 七域 import 冒烟: ok"
 
 # 相对安装前缀的 site-packages 路径（持久化写入用）
-$PyRelSite = $PySiteDir.Substring($InstallPrefix.Length).TrimStart('\')
+$PyRelSite = $PySiteDir.Substring($installPrefix.Length).TrimStart('\')
 Write-Output "-- 安装结果校验通过: $PySiteDir"
 
 # ============ sl 2. system-level config (env var + PYTHONPATH) ============
@@ -98,11 +98,11 @@ if ($env:YOMK_ENV_SKIP_SYSTEM -eq "1") {
     Write-Output "-- YOMK_ENV_SKIP_SYSTEM=1: 跳过环境变量写入（仅执行安装校验）"
 } else {
     # setx writes a user-level env var (effective in new terminals)
-    & setx YOMK_PREFIX_PATH $InstallPrefix | Out-Null
+    & setx YOMK_PREFIX_PATH $installPrefix | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-Output "警告: setx 写入 YOMK_PREFIX_PATH 失败，请手动设置"
     } else {
-        Write-Output "-- 已写入用户环境变量: YOMK_PREFIX_PATH=$InstallPrefix"
+        Write-Output "-- 已写入用户环境变量: YOMK_PREFIX_PATH=$installPrefix"
     }
 
     # User PYTHONPATH prepend (idempotent, mirrors the .sh's case-guard append):
@@ -122,7 +122,7 @@ if ($env:YOMK_ENV_SKIP_SYSTEM -eq "1") {
 
 # ============ sl 3. summary ============
 Write-Output "-- 安装后配置完成:"
-Write-Output "   - 环境变量:   YOMK_PREFIX_PATH=$InstallPrefix"
+Write-Output "   - 环境变量:   YOMK_PREFIX_PATH=$installPrefix"
 Write-Output "   - PYTHONPATH: $PySiteDir"
 Write-Output "   - 新包目录:   $PySiteDir\yomk\{server,ctx,event_loop,fn_pool,log,srv_info,msgs\*}"
 if ($env:YOMK_ENV_SKIP_SYSTEM -ne "1") {
@@ -130,10 +130,10 @@ if ($env:YOMK_ENV_SKIP_SYSTEM -ne "1") {
     # 按当前 shell 给出对应写法（cmd 的 set ...;%VAR% 形态在 PowerShell 里 %VAR% 不展开）
     Write-Output "   - 当前终端立即生效需手动执行（按你的 shell 选一种）:"
     Write-Output "       PowerShell:"
-    Write-Output ('         $env:YOMK_PREFIX_PATH = "' + $InstallPrefix + '"')
+    Write-Output ('         $env:YOMK_PREFIX_PATH = "' + $installPrefix + '"')
     Write-Output ('         $env:PYTHONPATH = "' + $PySiteDir + '"   # 如已有其他条目，值改为 "<site>;$env:PYTHONPATH"')
     Write-Output "       cmd:"
-    Write-Output "         set YOMK_PREFIX_PATH=$InstallPrefix"
+    Write-Output "         set YOMK_PREFIX_PATH=$installPrefix"
     Write-Output "         set PYTHONPATH=$PySiteDir;%PYTHONPATH%"
 }
 exit 0

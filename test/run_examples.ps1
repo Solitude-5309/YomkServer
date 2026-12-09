@@ -17,14 +17,16 @@
 #   4. Separate gate from unit regression (run_tests.bat, 29 items): this script is NOT
 #      merged into the TESTS list; acceptance = 29/29 and 6/6
 #   5. Scope: runtime correctness + no regression of the label-chaining end state
+# Param names are lowercase to mirror the CLI flags (--prefix/--timeout);
+# PowerShell binding is case-insensitive, so -Prefix and -prefix both work.
 param(
-    [string]$Prefix,
-    [int]$Timeout,
-    [switch]$Help
+    [string]$prefix,
+    [int]$timeout,
+    [switch]$help
 )
 $ErrorActionPreference = "Stop"
 
-if ($Help) {
+if ($help) {
     Write-Output "用法: run_examples.bat [--prefix DIR] [--timeout N]"
     Write-Output "  --prefix DIR 指定测试库产物目录（默认 build\prefix）"
     Write-Output "  --timeout N  单示例超时秒数（默认 300）"
@@ -33,7 +35,7 @@ if ($Help) {
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoDir = Split-Path -Parent $ScriptDir
 
-if ($Timeout -eq 0) { $Timeout = 300 }
+if ($timeout -eq 0) { $timeout = 300 }
 
 $PyExe = Get-Command python -ErrorAction SilentlyContinue
 if ($PyExe) {
@@ -51,15 +53,15 @@ if ($PyExe) {
 #                no system-install fallback) -------------
 $buildHint = "cmake -S $RepoDir -B $RepoDir\build -DCMAKE_BUILD_TYPE=Release; cmake --build $RepoDir\build --parallel"
 
-if (-not $Prefix) { $Prefix = Join-Path $RepoDir "build\prefix" }
-if ($Prefix.StartsWith("~")) { $Prefix = Join-Path $env:USERPROFILE $Prefix.Substring(1) }
+if (-not $prefix) { $prefix = Join-Path $RepoDir "build\prefix" }
+if ($prefix.StartsWith("~")) { $prefix = Join-Path $env:USERPROFILE $prefix.Substring(1) }
 
-$siteCandidates = @(Get-ChildItem (Join-Path $Prefix "lib\python*") -Directory -ErrorAction SilentlyContinue |
+$siteCandidates = @(Get-ChildItem (Join-Path $prefix "lib\python*") -Directory -ErrorAction SilentlyContinue |
                     ForEach-Object { Join-Path $_.FullName "site-packages" } |
                     Where-Object { Test-Path $_ })
 if ($siteCandidates.Count -eq 0) {
-    Write-Output "错误: 未找到 $Prefix\lib\pythonX.Y\site-packages，请先构建: $buildHint（或用 --prefix 指定产物目录）"
-    # 工具集构建目录（build_windows.bat -toolset 的隔离构建 build-msvc-<ver>\prefix）
+    Write-Output "错误: 未找到 $prefix\lib\pythonX.Y\site-packages，请先构建: $buildHint（或用 --prefix 指定产物目录）"
+    # 工具集构建目录（build_windows.bat --toolset 的隔离构建 build-msvc-<ver>\prefix）
     # 作为 --prefix 候选列出（对齐 main 分支 run_example.ps1 的 --bin 候选列举行为）
     $toolsetPrefixes = @(Get-ChildItem (Join-Path $RepoDir "build-msvc-*") -Directory -ErrorAction SilentlyContinue |
                          ForEach-Object { Join-Path $_.FullName "prefix" } |
@@ -167,7 +169,7 @@ function Invoke-Proc {
 $LogRoot = Join-Path $ScriptDir ("test_logs\" + (Get-Date -Format "yyyyMMdd_HHmmss") + "_examples")
 New-Item -ItemType Directory -Path $LogRoot | Out-Null
 $Summary = Join-Path $LogRoot "summary.log"
-[System.IO.File]::AppendAllText($Summary, "[MODE] prefix=$Prefix" + "`r`n", [System.Text.Encoding]::UTF8)
+[System.IO.File]::AppendAllText($Summary, "[MODE] prefix=$prefix" + "`r`n", [System.Text.Encoding]::UTF8)
 
 Write-Output "-- PYTHONPATH: $PySiteDir"
 Write-Output "-- 日志目录:   $LogRoot"
@@ -189,7 +191,7 @@ foreach ($e in $Examples) {
     New-Item -ItemType Directory -Path $WorkDir | Out-Null
     Write-Host ("[{0,2}/{1,2}] {2,-28} " -f $Idx, $Total, $e) -NoNewline
     $r = Invoke-Proc -PyExe $PyExe -PyArgs $PyArgs -ExamplePath (Join-Path $RepoDir ("examples\" + $e + ".py")) `
-                     -WorkDir $WorkDir -TimeoutSecs $Timeout -OutPath $Log
+                     -WorkDir $WorkDir -TimeoutSecs $timeout -OutPath $Log
     Remove-Item -Recurse -Force $WorkDir -ErrorAction SilentlyContinue
     if ($r.Code -eq 0) {
         Write-Output "PASS ($($r.Elapsed)s)"
@@ -197,7 +199,7 @@ foreach ($e in $Examples) {
         $Passed++
     } else {
         $reason = "退出码 $($r.Code)"
-        if ($r.Code -eq 124) { $reason = "超时(>${Timeout}s)" }
+        if ($r.Code -eq 124) { $reason = "超时(>${timeout}s)" }
         Write-Output "FAIL ($reason, $($r.Elapsed)s)"
         [System.IO.File]::AppendAllText($Summary, ("[FAIL] {0,-28} {1}" -f $e, $reason) + "`r`n", [System.Text.Encoding]::UTF8)
         Write-Output "-------------------------------------------"

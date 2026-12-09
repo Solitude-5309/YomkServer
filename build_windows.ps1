@@ -4,8 +4,8 @@
 # -ExecutionPolicy Bypass, so it works on any machine regardless of execution policy
 # and stays double-clickable; the shim also keeps the CLI habit aligned with
 # build_ubuntu.sh).
-# Usage: build_windows.bat [-toolset <ver>]   (interactive; prompts below)
-#   -toolset <ver>  指定 MSVC 工具集版本（-vcvars_ver 语法，如 14.29/14.44/14.51）。
+# Usage: build_windows.bat [--toolset <ver>]   (interactive; prompts below)
+#   --toolset <ver> 指定 MSVC 工具集版本（-vcvars_ver 语法，如 14.29/14.44/14.51）。
 #                   指定后构建目录隔离为 build-msvc-<ver>，多版本产物互不覆盖；
 #                   配合测试运行器的 --prefix 参数逐版本验证:
 #                     .\test\run_tests.bat --prefix build-msvc-14.29\prefix
@@ -380,7 +380,7 @@ Write-Output ""
 Write-Output "新开任意终端即可直接使用（无需手动 source）:"
 Write-Output "  - echo %YOMK_PREFIX_PATH% 查看安装路径"
 Write-Output "  - python -c 'import yomk.server; import yomk.msgs.server' 验证安装"
-# 工具集隔离构建（-toolset）时产物落 build-msvc-<ver>\prefix，测试运行器需 --prefix 指向
+# 工具集隔离构建（--toolset）时产物落 build-msvc-<ver>\prefix，测试运行器需 --prefix 指向
 $TestCmd = if ($toolset) { ".\test\run_tests.bat --prefix $BuildDir\prefix" } else { ".\test\run_tests.bat" }
 Write-Output "  - $TestCmd 运行全量测试（构建即可测，消费 $(if ($toolset) { $BuildDir } else { "$ScriptDir\build" })\prefix 产物）"
 # 按当前 shell 给出对应写法（cmd 的 set ...;%VAR% 形态在 PowerShell 里 %VAR% 不展开）

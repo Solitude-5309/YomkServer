@@ -33,7 +33,7 @@ fail() {
     exit 1
 }
 
-# -------------sl 0. 参数解析（--gcc/--clang <ver> 多版本编译，对齐 build_windows.ps1 的 -toolset 模式） ----------------
+# -------------sl 0. 参数解析（--gcc/--clang <ver> 多版本编译，对齐 build_windows.ps1 的 --toolset 模式） ----------------
 GCC_VER=""
 CLANG_VER=""
 while [ $# -gt 0 ]; do
@@ -81,7 +81,7 @@ check_dependencies() {
     )
 
     # 指定版本时校验 gcc-<ver>/clang-<ver>：缺失不自动安装（apt 源可能无此版本，如 GCC 13 走 PPA），
-    # 直接报错并列出本机已装版本与对应安装途径（对齐 build_windows.ps1 -toolset 的报错口径）
+    # 直接报错并列出本机已装版本与对应安装途径（对齐 build_windows.ps1 --toolset 的报错口径）
     if [ -n "${GCC_VER}" ]; then
         if ! command -v "gcc-${GCC_VER}" >/dev/null 2>&1; then
             echo "错误: 未安装 gcc-${GCC_VER}，本机已安装:"

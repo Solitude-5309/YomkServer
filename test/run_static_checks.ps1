@@ -16,10 +16,12 @@
 # Dependencies: ruff, mypy (error with install hint: python -m pip install --user ruff mypy
 # when missing; both are invoked via interpreter module form so user-site Scripts being
 # off PATH doesn't matter)
-param([switch]$Ruff, [switch]$Mypy, [switch]$Help)
+# Param names are lowercase to mirror the CLI flags (--ruff/--mypy);
+# PowerShell binding is case-insensitive, so -Ruff and -ruff both work.
+param([switch]$ruff, [switch]$mypy, [switch]$help)
 $ErrorActionPreference = "Stop"
 
-if ($Help) {
+if ($help) {
     Write-Output "用法: run_static_checks.bat [--ruff] [--mypy]"
     Write-Output "  --ruff   仅跑 ruff"
     Write-Output "  --mypy   仅跑 mypy"
@@ -47,16 +49,16 @@ $PyCmdTail = ($PyArgs -join ' ')
 # 输出即升级为终止 NativeCommandError（工具缺模块时 python 把报错打在 stderr，探测
 # 必触发）。cmd 层重定向让 PS 进程收不到 stderr 记录，宿主模式无关
 
-if (-not $Ruff -and -not $Mypy) { $Ruff = $true; $Mypy = $true }
+if (-not $ruff -and -not $mypy) { $ruff = $true; $mypy = $true }
 
-if ($Ruff) {
+if ($ruff) {
     & cmd.exe /d /s /c ('"{0}" {1} -m ruff --version >nul 2>nul' -f $PyExe, $PyCmdTail)
     if ($LASTEXITCODE -ne 0) {
         Write-Output "错误: 未找到 ruff，请先安装: python -m pip install --user ruff"
         exit 1
     }
 }
-if ($Mypy) {
+if ($mypy) {
     & cmd.exe /d /s /c ('"{0}" {1} -m mypy --version >nul 2>nul' -f $PyExe, $PyCmdTail)
     if ($LASTEXITCODE -ne 0) {
         Write-Output "错误: 未找到 mypy，请先安装: python -m pip install --user mypy"
@@ -73,7 +75,7 @@ $Summary = Join-Path $LogRoot "summary.log"
 Write-Output "-- 日志目录: $LogRoot"
 
 # ---------- ruff: new package src\yomk zero-warning acceptance ----------
-if ($Ruff) {
+if ($ruff) {
     Write-Output "-- ruff 开始扫描新包 src\yomk ..."
     $RuffOut = Join-Path $LogRoot "ruff_yomk.log"
     $out = & cmd.exe /d /s /c ('"{0}" {1} -m ruff check --isolated --select E4,E7,E9,F "{2}" 2>&1' -f $PyExe, $PyCmdTail, (Join-Path $RepoDir "src\yomk"))
@@ -92,7 +94,7 @@ if ($Ruff) {
 }
 
 # ---------- mypy: new package type check zero-warning acceptance ----------
-if ($Mypy) {
+if ($mypy) {
     Write-Output "-- mypy 开始扫描新包 -p yomk ..."
     $MypyOut = Join-Path $LogRoot "mypy_yomk.log"
     $env:MYPYPATH = Join-Path $RepoDir "src"

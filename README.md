@@ -373,7 +373,7 @@ build_windows.bat
 
 脚本将自动检查依赖（cmake/python/cython/Python.h/readerwriterlock，pip 类依赖缺失时可交互自动安装，系统级依赖报错给安装提示）、检测编译工具链（MSVC > MinGW gcc > clang++，多套时交互选择）并交互式完成配置、编译、安装（默认安装路径 `%LOCALAPPDATA%\yomk`，对齐 Linux `/opt/yomk`），随后调用 `scripts/install_env.bat` 设置环境变量 `YOMK_PREFIX_PATH` 与用户级 `PYTHONPATH`——新开任意终端即可直接 `import yomk.server`（无需手动 set）。
 
-- MSVC 走 vcvars + Ninja 单配置生成器（与 Linux 构建流程对齐，导出 `compile_commands.json`）；`build_windows.bat -toolset <ver>` 可指定 MSVC 工具集版本（如 14.29/14.44/14.51），构建目录隔离为 `build-msvc-<ver>`，配合 `test\run_tests.bat --prefix build-msvc-<ver>\prefix` 逐版本验证
+- MSVC 走 vcvars + Ninja 单配置生成器（与 Linux 构建流程对齐，导出 `compile_commands.json`）；`build_windows.bat --toolset <ver>` 可指定 MSVC 工具集版本（如 14.29/14.44/14.51），构建目录隔离为 `build-msvc-<ver>`，配合 `test\run_tests.bat --prefix build-msvc-<ver>\prefix` 逐版本验证
 - 非 MSVC 工具链产物与 MSVC 产物 ABI 不通用，运行解释器请使用相同工具链构建的 `.pyd`
 
 #### 方式 2：手动 CMake 构建
