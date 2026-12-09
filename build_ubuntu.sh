@@ -1,11 +1,14 @@
 #!/bin/bash
 # YomkServer Ubuntu 一键编译安装脚本
-# 用法: ./build_ubuntu.sh [--gcc <ver>]
-#   --gcc <ver>  指定 GCC 版本（如 9/10/11/12/13，须已安装 g++-<ver>）。
-#                指定后构建目录隔离为 build-gcc-<ver>，多版本产物互不覆盖；
-#                配合测试运行器的 --bin 参数逐版本验证:
-#                  ./test/run_tests.sh --bin build-gcc-<ver>/bin
-#                省略时使用 PATH 默认 g++ 与 build/ 目录
+# 用法: ./build_ubuntu.sh [--gcc <ver> | --clang <ver>]（两参数互斥）
+#   --gcc <ver>   指定 GCC 版本（如 9/10/11/12/13，须已安装 g++-<ver>）。
+#                 指定后构建目录隔离为 build-gcc-<ver>，多版本产物互不覆盖；
+#                 配合测试运行器的 --bin 参数逐版本验证:
+#                   ./test/run_tests.sh --bin build-gcc-<ver>/bin
+#   --clang <ver> 指定 Clang 版本（如 11/12/13/14/15，须已安装 clang++-<ver>），
+#                 构建目录隔离为 build-clang-<ver>，验证方式同上
+#                 （22.04 官方源含 clang-11~15；更高版本走 apt.llvm.org）
+#                 省略参数时使用 PATH 默认 g++（无 g++ 回退 clang++）与 build/ 目录
 # 功能:
 #   1. 检查编译依赖(cmake/g++/make)，缺失时可选自动安装
 #   2. 交互输入安装路径(默认 /opt/yomk)，交互询问是否编译内部测试（默认不编译，输入 Y 才编译；测试仅编译，不安装），编译并安装（库 + Examples 示例）
@@ -29,27 +32,39 @@ fail() {
     exit 1
 }
 
-# -------------sl 0. 参数解析（--gcc <ver> 多版本编译，对齐 build_windows.ps1 的 -toolset 模式） ----------------
+# -------------sl 0. 参数解析（--gcc/--clang <ver> 多版本编译，对齐 build_windows.ps1 的 -toolset 模式） ----------------
 GCC_VER=""
+CLANG_VER=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --gcc)
             [ $# -ge 2 ] || fail "参数 --gcc 需要版本号，如: ./build_ubuntu.sh --gcc 9"
             GCC_VER="$2"; shift ;;
+        --clang)
+            [ $# -ge 2 ] || fail "参数 --clang 需要版本号，如: ./build_ubuntu.sh --clang 15"
+            CLANG_VER="$2"; shift ;;
         -h|--help)
-            sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+            sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
             exit 0 ;;
-        *) fail "未知参数 '$1'，用法: ./build_ubuntu.sh [--gcc <ver>]（--help 查看说明）" ;;
+        *) fail "未知参数 '$1'，用法: ./build_ubuntu.sh [--gcc <ver> | --clang <ver>]（--help 查看说明）" ;;
     esac
     shift
 done
-# 版本号须为纯数字（对应 /usr/bin/g++-<ver> 命名）
-if [ -n "${GCC_VER}" ] && ! [[ "${GCC_VER}" =~ ^[0-9]+$ ]]; then
-    fail "--gcc 版本号须为纯数字，如: ./build_ubuntu.sh --gcc 9"
+# 两参数互斥（编译器唯一）；版本号须为纯数字（对应 /usr/bin/<编译器>-<ver> 命名）
+if [ -n "${GCC_VER}" ] && [ -n "${CLANG_VER}" ]; then
+    fail "--gcc 与 --clang 互斥，一次只能指定一种编译器"
 fi
-# 指定版本时构建目录隔离（build-gcc-<ver>，对应 Windows 版 build-msvc-<ver>），多版本产物互不覆盖
+for _argver in "--gcc:${GCC_VER}" "--clang:${CLANG_VER}"; do
+    _argname="${_argver%%:*}"; _ver="${_argver#*:}"
+    if [ -n "${_ver}" ] && ! [[ "${_ver}" =~ ^[0-9]+$ ]]; then
+        fail "${_argname} 版本号须为纯数字，如: ./build_ubuntu.sh ${_argname} 9"
+    fi
+done
+# 指定版本时构建目录隔离（build-gcc-<ver>/build-clang-<ver>，对应 Windows 版 build-msvc-<ver>），多版本产物互不覆盖
 if [ -n "${GCC_VER}" ]; then
     BUILD_DIR="${SCRIPT_DIR}/build-gcc-${GCC_VER}"
+elif [ -n "${CLANG_VER}" ]; then
+    BUILD_DIR="${SCRIPT_DIR}/build-clang-${CLANG_VER}"
 fi
 # -------------el 0. 参数解析 ----------------
 
@@ -63,7 +78,10 @@ check_dependencies() {
         [make]="make"
     )
 
+    # 依赖检查通过后的描述文案（默认检查三件套；指定版本时编译器已单独校验）
+    local passed_desc="cmake, g++, make"
     if [ -n "${GCC_VER}" ]; then
+        passed_desc="cmake, make（编译器 g++-${GCC_VER} 已单独校验）"
         # 指定版本时校验 g++-<ver>：缺失不自动安装（apt 源可能无此版本，如 GCC 13 走 PPA），
         # 直接报错并列出本机已装版本与对应安装途径
         if ! command -v "g++-${GCC_VER}" >/dev/null 2>&1; then
@@ -85,6 +103,24 @@ check_dependencies() {
                 missing_pkgs+=("${cmd_pkg_map[${cmd}]}")
             fi
         done
+    elif [ -n "${CLANG_VER}" ]; then
+        passed_desc="cmake, make（编译器 clang++-${CLANG_VER} 已单独校验）"
+        # 指定版本时校验 clang++-<ver>：缺失不自动安装（版本可能超出官方源支持范围），
+        # 直接报错并列出本机已装版本与对应安装途径
+        if ! command -v "clang++-${CLANG_VER}" >/dev/null 2>&1; then
+            echo "错误: 未安装 clang++-${CLANG_VER}，本机已安装:"
+            ls /usr/bin/clang++-* 2>/dev/null | sed 's|.*/||' | grep -E '^clang\+\+-[0-9]+$' | sort -uV | sed 's/^/   - /'
+            echo "   安装提示（Ubuntu 22.04）:"
+            echo "     - Clang 11~15（官方源均含）: sudo apt install clang-<ver>"
+            echo "     - 更高版本（16+）走 LLVM 官方源: curl -fsSL https://apt.llvm.org/llvm.sh -o llvm.sh"
+            echo "       && chmod +x llvm.sh && sudo ./llvm.sh <ver>"
+            exit 1
+        fi
+        for cmd in cmake make; do
+            if ! command -v "${cmd}" >/dev/null 2>&1; then
+                missing_pkgs+=("${cmd_pkg_map[${cmd}]}")
+            fi
+        done
     else
         for cmd in cmake g++ make; do
             if ! command -v "${cmd}" >/dev/null 2>&1; then
@@ -94,7 +130,7 @@ check_dependencies() {
     fi
 
     if [ ${#missing_pkgs[@]} -eq 0 ]; then
-        echo "-- 依赖检查通过: cmake, g++, make 均已安装"
+        echo "-- 依赖检查通过: ${passed_desc}"
         return 0
     fi
 
@@ -152,10 +188,14 @@ detect_environment() {
     echo "   - 内核:     $(uname -r)"
     echo "   - 架构:     $(uname -m)"
 
-    # 编译器选择：--gcc <ver> 指定版本优先；否则 g++ 优先，clang++ 回退（与 cmake/AbiInfo.cmake 逻辑一致）
+    # 编译器选择：--gcc/--clang <ver> 指定版本优先；否则 g++ 优先，clang++ 回退（与 cmake/AbiInfo.cmake 逻辑一致）
     if [ -n "${GCC_VER}" ]; then
         CXX_COMPILER_BIN="$(command -v "g++-${GCC_VER}")"
         echo "   - 版本指定: --gcc ${GCC_VER} → g++-${GCC_VER}（构建目录 build-gcc-${GCC_VER}，多版本产物互不覆盖）"
+    elif [ -n "${CLANG_VER}" ]; then
+        CXX_COMPILER_BIN="$(command -v "clang++-${CLANG_VER}")"
+        echo "   - 版本指定: --clang ${CLANG_VER} → clang++-${CLANG_VER}（构建目录 build-clang-${CLANG_VER}，多版本产物互不覆盖）"
+        echo "   - ABI 提示: Clang 产物与 GCC 产物不通用，下游工程请使用相同编译器"
     elif command -v g++ >/dev/null 2>&1; then
         CXX_COMPILER_BIN="$(command -v g++)"
     elif command -v clang++ >/dev/null 2>&1; then
