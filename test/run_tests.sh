@@ -211,6 +211,8 @@ for t in "${TESTS[@]}"; do
     # 显示名/日志名取纯测试名，路径按模块前缀定位
     T_NAME="${t##*/}"
     log="${LOG_ROOT}/${T_NAME}.log"
+    # mktemp -p 不创建父目录，tmp 根若被上次运行清理须先补建
+    mkdir -p "${TEST_TMP_ROOT}"
     CURRENT_WORKDIR="$(mktemp -d -p "${TEST_TMP_ROOT}")"
     printf "[%2d/%2d] %-32s " "${IDX}" "${TOTAL}" "${T_NAME}"
     T0=${SECONDS}
