@@ -33,6 +33,8 @@ TIMEOUT_SECS=300
 FULL_MODE=0
 USER_TIMEOUT=0
 SANITIZER="off"
+# 用户是否显式指定 --bin（非空 = 尊重其值，sanitizer 自动切目录逻辑跳过）
+BIN_DIR_EXPLICIT=""
 # sanitizer 运行包裹器（tsan 模式为 setarch 禁 ASLR，其余为空）
 SAN_RUNNER=()
 # 本轮执行的 sanitizer 轮次清单（--sanitizer 逗号分隔/重复累积；空 = 单轮默认 off）
@@ -67,7 +69,7 @@ parse_args() {
                        # 目录运行（循环内 cd 后再执行 "${BIN_DIR}/${t}"），延后解析会在
                        # 临时目录下失效（退出码 127 No such file or directory）。
                        # realpath -m 允许目录尚不存在，缺失由后续 precheck_bin 报错
-                       BIN_DIR="$(realpath -m "$2")"; shift ;;
+                       BIN_DIR="$(realpath -m "$2")"; BIN_DIR_EXPLICIT=1; shift ;;
             --timeout) [ $# -ge 2 ] || { echo "错误: --timeout 需要秒数参数"; exit 1; }
                        TIMEOUT_SECS="$2"; USER_TIMEOUT=1; shift ;;
             --sanitizer) [ $# -ge 2 ] || { echo "错误: --sanitizer 需要参数（off/asan/tsan，逗号分隔多套）"; exit 1; }
@@ -235,7 +237,7 @@ main() {
 # 单轮完整流程: 定位/构建插桩目录 → 环境契约注入 → 29 测试循环
 run_one_suite() {
     # sanitizer 模式: 默认指向独立插桩构建目录（用户显式 --bin 时尊重其值）
-    if [ "${SANITIZER}" != "off" ] && [ "${BIN_DIR}" = "${REPO_DIR}/bin" ]; then
+    if [ "${SANITIZER}" != "off" ] && [ -z "${BIN_DIR_EXPLICIT}" ]; then
         BIN_DIR="${REPO_DIR}/build-${SANITIZER}/bin"
     fi
     # 缺失处理: sanitizer 模式属预期自愈场景，静默检测后直接自动构建（不报错误）；

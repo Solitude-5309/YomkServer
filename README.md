@@ -194,10 +194,12 @@ yomk::ctx().key("config").value(yomk::msgs::String::shared("v")).create();  // �
 #### 方式 1：自动安装脚本（推荐）
 
 ```bash
-./build_ubuntu.sh
+./build_ubuntu.sh                # 机器默认编译器（g++，无 g++ 回退 clang++）
+./build_ubuntu.sh --gcc 13       # 指定 GCC 版本（须已安装 g++-<ver>）
+./build_ubuntu.sh --clang 15     # 指定 Clang 版本（须已安装 clang++-<ver>）
 ```
 
-脚本将自动检查依赖并交互式完成配置、编译、安装（默认安装路径 `/opt/yomk`），并设置环境变量 `YOMK_PREFIX_PATH`。
+脚本将自动检查依赖并交互式完成配置、编译、安装（默认安装路径 `/opt/yomk`），并设置环境变量 `YOMK_PREFIX_PATH`。`--gcc` 与 `--clang` 互斥、省略时使用所在机器默认编译器；指定版本后构建目录隔离为 `build-gcc-<ver>` / `build-clang-<ver>`，多版本产物互不覆盖，配合测试运行器的 `--bin` 参数逐版本验证（见[跨平台编译测试矩阵](#跨平台编译测试矩阵)）。
 
 #### 方式 2：手动 CMake 构建
 
@@ -225,12 +227,41 @@ cd ..
 
 ### Windows
 
+#### 方式 1：自动安装脚本
+
+```bat
+build_windows.bat                  :: 机器默认工具链
+build_windows.bat -toolset 14.29   :: 指定 MSVC 工具集版本（-vcvars_ver 语法）
+```
+
+`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 一一对应：依赖检查与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）、交互输入安装路径（默认 `%LOCALAPPDATA%\yomk`）与是否编译内部测试（默认不编译）、构建安装后调用 `scripts/install_env.ps1` 完成系统级配置（`YOMK_PREFIX_PATH` setx 持久化 + 安装 bin 目录追加到用户 PATH）。指定 `-toolset` 后构建目录隔离为 `build-msvc-<ver>`，多版本产物互不覆盖，配合 `test/run_tests.bat -Bin` / `test/run_example.bat -Bin` 逐版本验证。
+
+注意：MSVC 与 MinGW/g++ 产物 ABI 不通用，下游工程须使用与本次安装相同的工具链。
+
+#### 方式 2：手动 CMake 构建
+
 ```powershell
 mkdir build
 cd build
 cmake .. -DCMAKE_INSTALL_PREFIX="C:/YomkServer/install"
 cmake --build . --target install --config Release
 ```
+
+### 跨平台编译测试矩阵
+
+框架在以下编译器组合上完成「完整构建 + 全量测试 29/29」验证：
+
+| 平台 | 编译器 | 构建指定方式 |
+|---|---|---|
+| Ubuntu 22.04 | GCC 9 / 10 / 11 / 12 / 13 | `./build_ubuntu.sh --gcc <ver>` |
+| Ubuntu 22.04 | Clang 11 / 12 / 13 / 14 / 15 | `./build_ubuntu.sh --clang <ver>` |
+| Windows | MSVC v141（VS2017）/ v142（VS2019）/ v143（VS2022）/ v145（VS2026） | `build_windows.bat -toolset <vcvars_ver 版本号，如 14.16/14.29/14.44/14.51>` |
+
+说明：
+
+- 多版本构建目录隔离（`build-gcc-<ver>` / `build-clang-<ver>` / `build-msvc-<ver>`），产物互不覆盖；测试运行器 `--bin`（Linux）/ `-Bin`（Windows）指定对应产物目录即可逐版本回归
+- 编译器版本省略时使用所在机器默认编译器，不绑定特定版本
+- Linux 各版本产物链接系统 libstdc++，运行时免额外注入
 
 ---
 
@@ -246,7 +277,7 @@ cmake .. -DYOMK_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build . -j
 ```
 
-构建产物为 29 个测试可执行（输出到 `<仓库根>/bin/`），按模块划分：
+构建产物为 29 个测试可执行（输出到 `<构建目录>/bin/`，默认构建即 `build/bin/`），按模块划分：
 
 | 模块 | 测试目标 |
 |---|---|
@@ -260,10 +291,11 @@ cmake --build . -j
 ### 2. 一键运行全量测试
 
 ```bash
-./test/run_tests.sh              # 快速模式：压测规模缩为 10000，约 10s
-./test/run_tests.sh --full       # 完整规模（10 万级投递）
-./test/run_tests.sh --bin DIR    # 指定测试可执行目录（默认 <仓库根>/bin）
-./test/run_tests.sh --timeout N  # 单测试超时秒数（默认 300，--full 默认 900）
+./test/run_tests.sh                        # 快速模式：压测规模缩为 10000，约 10s
+./test/run_tests.sh --full                 # 完整规模（10 万级投递）
+./test/run_tests.sh --bin DIR              # 指定测试可执行目录（默认 <构建目录>/bin，相对路径自动归一化）
+./test/run_tests.sh --timeout N            # 单测试超时秒数（默认 300，--full 默认 900）
+./test/run_tests.sh --sanitizer asan,tsan  # ASan/TSan 插桩回归（Linux 专属，自动构建插桩变体并切至 build-asan|tsan/bin）
 ```
 
 运行器行为：
@@ -278,24 +310,24 @@ cmake --build . -j
 每个测试为独立可执行（纯 `main()` + `CHECK` 断言，返回 0 = 全部通过，非 0 = 存在失败用例），可直接单独运行：
 
 ```bash
-./bin/TestYomkLoggerLifecycle
+./build/bin/TestYomkLoggerLifecycle
 ```
 
 3 个 stress 测试（EventLoop / FunctionPool / Logger）规模由环境变量 `YOMK_TEST_STRESS_SCALE` 参数化（缺省 100000，下限 1000）；`run_tests.sh` 快速模式自动设为 10000，`--full` 用缺省值。单独运行时可自行指定：
 
 ```bash
-YOMK_TEST_STRESS_SCALE=50000 ./bin/TestYomkEventLoopStress
+YOMK_TEST_STRESS_SCALE=50000 ./build/bin/TestYomkEventLoopStress
 ```
 
 ### 4. 一键运行全部示例
 
-默认构建即产出 6 个 Examples 示例可执行（输出到 `<仓库根>/bin/`），`run_example.sh` 与 `run_tests.sh` 同一套运转逻辑，一键跑完全部示例：
+默认构建即产出 6 个 Examples 示例可执行（输出到 `<构建目录>/bin/`），`run_example.sh` 与 `run_tests.sh` 同一套运转逻辑，一键跑完全部示例：
 
 ```bash
-./test/run_example.sh                     # 全部 6 个示例
-./test/run_example.sh ExampleYomkService  # 只跑指定示例（可多个，拼错名字报错退出）
-./test/run_example.sh --bin DIR           # 指定示例可执行目录（默认 <仓库根>/bin）
-./test/run_example.sh --timeout N         # 单示例超时秒数（默认 300）
+./test/run_example.sh                            # 全部 6 个示例
+./test/run_example.sh ExampleYomkService         # 只跑指定示例（可多个，拼错名字报错退出）
+./test/run_example.sh --bin DIR                  # 指定示例可执行目录（默认 <构建目录>/bin，相对路径自动归一化）
+./test/run_example.sh --timeout N                # 单示例超时秒数（默认 300）
 ```
 
 运行器行为与 `run_tests.sh` 一致：

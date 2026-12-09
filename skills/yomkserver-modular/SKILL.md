@@ -10,6 +10,7 @@ description: 基于 YomkServer 框架（一切皆服务，一切皆请求）的�
 - 本 skill 面向基于 YomkServer 开发的下游用户（人类开发者与 AI 助手），**可被下游工程携带使用**：`template/`、`examples/`、`test/run_*.sh` 质量工具均属框架仓库（YomkServer 仓库），下游仓库中不存在属正常现象，不影响本 skill 的使用（生成工程时按 examples.md 逐文件生成即可）。
 - **适用 YomkServer ≥ 3.9.1**（verified 2026-12-02）；框架破坏性变更时本 skill 随框架版本同步升级。
 - **前置条件**：Ubuntu 22.04、C++17 编译器、CMake ≥ 3.14、YomkServer 已安装且环境变量 `YOMK_PREFIX_PATH` 已指向安装路径（由框架 `build_ubuntu.sh` 安装时自动配置）；`sudo` 仅安装阶段需要（写 `/etc/ld.so.conf.d` 与 `ldconfig`）。
+- **已验证编译器**：GCC 9~13 / Clang 11~15（Ubuntu 22.04）、MSVC v141 / v142 / v143 / v145（Windows，VS2017~VS2026），均通过完整构建 + 全量测试；下游任选其一即可，构建指定方式与完整矩阵见框架仓库 README「跨平台编译测试矩阵」。
 - frontmatter description 中的英文片段为 AI 检索触发词，正文知识均为中文。
 
 ## 文档导读
