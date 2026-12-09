@@ -3,7 +3,7 @@
 # 用法:
 #   ./run_tests.sh              快速模式（EventLoop 压测规模缩为 10000）
 #   ./run_tests.sh --full       完整规模（测试内部默认，10 万级投递）
-#   ./run_tests.sh --bin DIR    指定测试可执行目录（默认 <仓库根>/bin）
+#   ./run_tests.sh --bin DIR    指定测试可执行目录（默认 <仓库根>/bin，相对路径自动归一化）
 #   ./run_tests.sh --timeout N  单测试超时秒数（默认 300，--full 默认 900）
 #   ./run_tests.sh --sanitizer <套件列表>   插桩全量回归，逗号分隔多套顺序执行:
 #       ./run_tests.sh --sanitizer asan        仅 ASan+UBSan 一轮
@@ -63,7 +63,11 @@ parse_args() {
         case "$1" in
             --full)    FULL_MODE=1 ;;
             --bin)     [ $# -ge 2 ] || { echo "错误: --bin 需要目录参数"; exit 1; }
-                       BIN_DIR="$2"; shift ;;
+                       # 相对路径在解析时点立即归一化为绝对路径: 每个测试在独立临时工作
+                       # 目录运行（循环内 cd 后再执行 "${BIN_DIR}/${t}"），延后解析会在
+                       # 临时目录下失效（退出码 127 No such file or directory）。
+                       # realpath -m 允许目录尚不存在，缺失由后续 precheck_bin 报错
+                       BIN_DIR="$(realpath -m "$2")"; shift ;;
             --timeout) [ $# -ge 2 ] || { echo "错误: --timeout 需要秒数参数"; exit 1; }
                        TIMEOUT_SECS="$2"; USER_TIMEOUT=1; shift ;;
             --sanitizer) [ $# -ge 2 ] || { echo "错误: --sanitizer 需要参数（off/asan/tsan，逗号分隔多套）"; exit 1; }

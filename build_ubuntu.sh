@@ -1,6 +1,11 @@
 #!/bin/bash
 # YomkServer Ubuntu 一键编译安装脚本
-# 用法: ./build_ubuntu.sh
+# 用法: ./build_ubuntu.sh [--gcc <ver>]
+#   --gcc <ver>  指定 GCC 版本（如 9/10/11/12/13，须已安装 g++-<ver>）。
+#                指定后构建目录隔离为 build-gcc-<ver>，多版本产物互不覆盖；
+#                配合测试运行器的 --bin 参数逐版本验证:
+#                  ./test/run_tests.sh --bin build-gcc-<ver>/bin
+#                省略时使用 PATH 默认 g++ 与 build/ 目录
 # 功能:
 #   1. 检查编译依赖(cmake/g++/make)，缺失时可选自动安装
 #   2. 交互输入安装路径(默认 /opt/yomk)，交互询问是否编译内部测试（默认不编译，输入 Y 才编译；测试仅编译，不安装），编译并安装（库 + Examples 示例）
@@ -24,6 +29,30 @@ fail() {
     exit 1
 }
 
+# -------------sl 0. 参数解析（--gcc <ver> 多版本编译，对齐 build_windows.ps1 的 -toolset 模式） ----------------
+GCC_VER=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --gcc)
+            [ $# -ge 2 ] || fail "参数 --gcc 需要版本号，如: ./build_ubuntu.sh --gcc 9"
+            GCC_VER="$2"; shift ;;
+        -h|--help)
+            sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+            exit 0 ;;
+        *) fail "未知参数 '$1'，用法: ./build_ubuntu.sh [--gcc <ver>]（--help 查看说明）" ;;
+    esac
+    shift
+done
+# 版本号须为纯数字（对应 /usr/bin/g++-<ver> 命名）
+if [ -n "${GCC_VER}" ] && ! [[ "${GCC_VER}" =~ ^[0-9]+$ ]]; then
+    fail "--gcc 版本号须为纯数字，如: ./build_ubuntu.sh --gcc 9"
+fi
+# 指定版本时构建目录隔离（build-gcc-<ver>，对应 Windows 版 build-msvc-<ver>），多版本产物互不覆盖
+if [ -n "${GCC_VER}" ]; then
+    BUILD_DIR="${SCRIPT_DIR}/build-gcc-${GCC_VER}"
+fi
+# -------------el 0. 参数解析 ----------------
+
 # -------------sl 1. 依赖检查 ----------------
 check_dependencies() {
     local missing_pkgs=()
@@ -34,11 +63,35 @@ check_dependencies() {
         [make]="make"
     )
 
-    for cmd in cmake g++ make; do
-        if ! command -v "${cmd}" >/dev/null 2>&1; then
-            missing_pkgs+=("${cmd_pkg_map[${cmd}]}")
+    if [ -n "${GCC_VER}" ]; then
+        # 指定版本时校验 g++-<ver>：缺失不自动安装（apt 源可能无此版本，如 GCC 13 走 PPA），
+        # 直接报错并列出本机已装版本与对应安装途径
+        if ! command -v "g++-${GCC_VER}" >/dev/null 2>&1; then
+            echo "错误: 未安装 g++-${GCC_VER}，本机已安装:"
+            ls /usr/bin/g++-* 2>/dev/null | sed 's|.*/||' | grep -E '^g\+\+-[0-9]+$' | sort -uV | sed 's/^/   - /'
+            echo "   安装提示（Ubuntu 22.04）:"
+            echo "     - GCC 9/10/12: sudo apt install g++-<ver>"
+            echo "     - GCC 13: 常规走 PPA: sudo add-apt-repository ppa:ubuntu-toolchain-r/test &&"
+            echo "       sudo apt update && sudo apt install g++-13"
+            echo "       （PPA 网络受限或 jammy 无对应包时，可用 xPack 独立工具链，GitHub release 解压即用）:"
+            echo "         sudo ln -sf <xpack目录>/bin/g++ /usr/local/bin/g++-13（接入本脚本的 g++-<ver> 约定）"
+            echo "         产物运行时需自带 13.2 运行库: 跑产物前 LD_LIBRARY_PATH=<xpack目录>/lib64"
+            echo "         若编译报 cc1plus 定位失败，将链接改为 wrapper 脚本 exec xpack 真实 g++ 路径"
+            echo "     - GCC 8: 22.04 无官方包，建议经 Docker 容器（ubuntu:20.04 自带 g++-8）验证"
+            exit 1
         fi
-    done
+        for cmd in cmake make; do
+            if ! command -v "${cmd}" >/dev/null 2>&1; then
+                missing_pkgs+=("${cmd_pkg_map[${cmd}]}")
+            fi
+        done
+    else
+        for cmd in cmake g++ make; do
+            if ! command -v "${cmd}" >/dev/null 2>&1; then
+                missing_pkgs+=("${cmd_pkg_map[${cmd}]}")
+            fi
+        done
+    fi
 
     if [ ${#missing_pkgs[@]} -eq 0 ]; then
         echo "-- 依赖检查通过: cmake, g++, make 均已安装"
@@ -99,8 +152,11 @@ detect_environment() {
     echo "   - 内核:     $(uname -r)"
     echo "   - 架构:     $(uname -m)"
 
-    # 编译器选择：g++ 优先，clang++ 回退（与 cmake/AbiInfo.cmake 逻辑一致）
-    if command -v g++ >/dev/null 2>&1; then
+    # 编译器选择：--gcc <ver> 指定版本优先；否则 g++ 优先，clang++ 回退（与 cmake/AbiInfo.cmake 逻辑一致）
+    if [ -n "${GCC_VER}" ]; then
+        CXX_COMPILER_BIN="$(command -v "g++-${GCC_VER}")"
+        echo "   - 版本指定: --gcc ${GCC_VER} → g++-${GCC_VER}（构建目录 build-gcc-${GCC_VER}，多版本产物互不覆盖）"
+    elif command -v g++ >/dev/null 2>&1; then
         CXX_COMPILER_BIN="$(command -v g++)"
     elif command -v clang++ >/dev/null 2>&1; then
         CXX_COMPILER_BIN="$(command -v clang++)"
@@ -187,6 +243,7 @@ echo "-------------------------------------------"
 echo " 安装路径:       ${INSTALL_PREFIX}"
 echo " YOMK_PREFIX_PATH: ${YOMK_PREFIX_PATH}"
 echo " 编译器:         ${CXX_COMPILER_BIN} ($("${CXX_COMPILER_BIN}" --version | head -1))"
+echo " ABI 提示:       下游工程请使用相同编译器版本（完整环境指纹见 abi_report.txt）"
 echo " 环境指纹报告:   ${INSTALL_PREFIX}/share/YomkServer/abi_report.txt"
 echo " 动态库缓存:"
 ldconfig -p | grep -i YomkServer || true
@@ -200,7 +257,8 @@ echo "新开任意终端即可直接使用（无需手动 source）:"
 echo "  - echo \$YOMK_PREFIX_PATH 查看安装路径"
 echo "  - 直接运行 ExampleYomkService 等命令验证安装"
 if [ "${BUILD_TESTS}" = "ON" ]; then
-    echo "内部测试程序已编译于 ${SCRIPT_DIR}/bin（仅供开发验证，不随安装部署）"
+    echo "内部测试程序已编译于 ${BUILD_DIR}/bin（仅供开发验证，不随安装部署）"
+    echo "逐版本运行验证: ./test/run_tests.sh --bin ${BUILD_DIR}/bin"
 fi
 echo "当前终端立即生效请执行: source ${PROFILE_SCRIPT}"
 # -------------el 5. 安装成功提示 ----------------

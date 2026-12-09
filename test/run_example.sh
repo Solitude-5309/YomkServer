@@ -2,7 +2,7 @@
 # YomkServer 全量示例运行器（与 run_tests.sh 同一套运转逻辑，面向 examples/ 六个示例）
 # 用法:
 #   ./run_example.sh             默认模式（运行全部示例，单示例超时 300s）
-#   ./run_example.sh --bin DIR   指定示例可执行目录（默认 <仓库根>/bin）
+#   ./run_example.sh --bin DIR   指定示例可执行目录（默认 <仓库根>/bin，相对路径自动归一化）
 #   ./run_example.sh --timeout N 单示例超时秒数（默认 300）
 #   ./run_example.sh [名字...]   只跑指定示例（如 ExampleYomkService，支持多个）
 # 行为:
@@ -31,7 +31,11 @@ parse_args() {
     while [ $# -gt 0 ]; do
         case "$1" in
             --bin)     [ $# -ge 2 ] || { echo "错误: --bin 需要目录参数"; exit 1; }
-                       BIN_DIR="$2"; shift ;;
+                       # 相对路径在解析时点立即归一化为绝对路径: 每个示例在独立临时工作
+                       # 目录运行（循环内 cd 后再执行 "${BIN_DIR}/${e}"），延后解析会在
+                       # 临时目录下失效（退出码 127 No such file or directory）。
+                       # realpath -m 允许目录尚不存在，缺失由后续 precheck_bin 报错
+                       BIN_DIR="$(realpath -m "$2")"; shift ;;
             --timeout) [ $# -ge 2 ] || { echo "错误: --timeout 需要秒数参数"; exit 1; }
                        TIMEOUT_SECS="$2"; shift ;;
             -h|--help) usage ;;

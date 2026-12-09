@@ -8,4 +8,12 @@ if(MSVC)
     add_compile_options(/utf-8)
 endif()
 
+# GCC 8 的 std::filesystem 位于独立静态库 libstdc++fs.a，须显式链接
+# （GCC 9 起并入主库无需额外链接——9.5 实测：-static-libstdc++ 强制用自带主库链接 filesystem 成功）
+# 顶层目录级 link_libraries 作用于后续全部目标：examples/test 经顶层 include() 在同一目录作用域引入，
+# 库/示例/测试一并覆盖（消费点：src/log/FileLogger.cpp 及使用 <filesystem> 的示例与测试）
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.0)
+    link_libraries(stdc++fs)
+endif()
+
 
