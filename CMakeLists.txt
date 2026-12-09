@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.14)
 # （server().version() 经 yomk.server.__version__ 暴露；构建期注入，无运行时读取），
 # 另经 write_basic_package_version_file(SameMajorVersion) 供下游 find_package。
 # 本行即版本唯一来源，发布时手动 bump。
-project(YomkServerPy VERSION 2.6.5 LANGUAGES C)
+project(YomkServerPy VERSION 2.6.6 LANGUAGES C)
 
 # ---------- 各运行时域版本号 ----------
 # 集中定义，当前全部取项目版本号；若某域需要独立版本，只改对应行。
@@ -42,6 +42,16 @@ endif()
 include(cmake/EnvInfo.cmake)
 yomk_env_report()
 
+# ---------- 2.6 Windows 默认安装前缀（对齐 Linux /opt/yomk ↔ %LOCALAPPDATA%\yomk） ----------
+# 仅当用户未通过 -DCMAKE_INSTALL_PREFIX 显式指定时生效。
+# CMake 启动时已将该缓存预置为内置默认（Windows: c:/Program Files/<project>），
+# 不带 FORCE 的 set(CACHE) 遇已有缓存值不会覆盖，故必须用 FORCE + INITIALIZED_TO_DEFAULT 守卫。
+if(WIN32)
+    if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+        set(CMAKE_INSTALL_PREFIX "$ENV{LOCALAPPDATA}/yomk" CACHE PATH "Installation path" FORCE)
+    endif()
+endif()
+
 # ---------- 3. 构建树产物目录 ----------
 # 构建期即产出测试可用产物（构建期产物目录设计，测试无需 install 即可运行）：
 # 新包纯 Python 面与各域 .so 直接落 build/prefix/<PYTHON_SITE_PACKAGES>；
@@ -51,9 +61,12 @@ set(BUILD_SITE_DIR "${CMAKE_BINARY_DIR}/prefix/${PYTHON_SITE_PACKAGES}")
 file(MAKE_DIRECTORY "${BUILD_SITE_DIR}")
 
 # ---------- 4. 安装规则 ----------
-# 环境指纹报告
-install(FILES ${CMAKE_BINARY_DIR}/abi_report.txt
-        DESTINATION share/YomkServerPy)
+# ABI 环境指纹：仅在 Linux 生成（yomk_env_report 对非 Linux 平台跳过），
+# 此时跳过对应 install，否则 install(FILES) 引用缺失文件导致安装失败
+if(EXISTS "${CMAKE_BINARY_DIR}/abi_report.txt")
+    install(FILES ${CMAKE_BINARY_DIR}/abi_report.txt
+            DESTINATION share/YomkServerPy)
+endif()
 
 # 导出 targets
 install(EXPORT ${PROJECT_NAME}Targets
@@ -159,7 +172,12 @@ foreach(mod IN LISTS YOMK_CYTHON_MODULES)
     if(WIN32)
         set_target_properties(${target} PROPERTIES SUFFIX ".pyd")
         target_compile_definitions(${target} PRIVATE _hypot=hypot)
-        target_compile_options(${target} PRIVATE /O2 /W3)
+        # /O2 /W3 为 MSVC 专属选项，MinGW g++ 不识别——按编译器分档
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /O2 /W3)
+        else()
+            target_compile_options(${target} PRIVATE -O3 -Wall)
+        endif()
     else()
         set_target_properties(${target} PROPERTIES SUFFIX ".so")
         target_compile_options(${target} PRIVATE -O3 -Wall)

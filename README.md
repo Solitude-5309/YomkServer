@@ -365,29 +365,38 @@ cd ..
 
 ### Windows
 
-依赖与编译：
+#### 方式 1：自动安装脚本（推荐）
 
-```
-python3
-python3 -m pip install cython readerwriterlock
-
-mkdir build
-cd build
-cmake .. -DCMAKE_INSTALL_PREFIX="C:/Users/solit/Env/YomkServer/install"
-cmake --build . --target install --config Release
+```bat
+build_windows.bat
 ```
 
-运行示例：示例位于源码树 `examples/` 目录，将 `yomk` 包所在 site-packages 目录加入 `PYTHONPATH` 后直接运行：
+脚本将自动检查依赖（cmake/python/cython/Python.h/readerwriterlock，pip 类依赖缺失时可交互自动安装，系统级依赖报错给安装提示）、检测编译工具链（MSVC > MinGW gcc > clang++，多套时交互选择）并交互式完成配置、编译、安装（默认安装路径 `%LOCALAPPDATA%\yomk`，对齐 Linux `/opt/yomk`），随后调用 `scripts/install_env.bat` 设置环境变量 `YOMK_PREFIX_PATH` 与用户级 `PYTHONPATH`——新开任意终端即可直接 `import yomk.server`（无需手动 set）。
 
-```powershell
-cd <源码目录>\examples
-python ExampleYomkContext.py
-python ExampleYomkFunctionPool.py
-python ExampleYomkEventLoop.py
-python ExampleYomkService.py
-python ExampleYomkLogger.py
-python ExampleYomkServerInfo.py
+- MSVC 走 vcvars + Ninja 单配置生成器（与 Linux 构建流程对齐，导出 `compile_commands.json`）；`build_windows.bat -toolset <ver>` 可指定 MSVC 工具集版本（如 14.29/14.44/14.51），构建目录隔离为 `build-msvc-<ver>`，配合 `test\run_tests.bat --prefix build-msvc-<ver>\prefix` 逐版本验证
+- 非 MSVC 工具链产物与 MSVC 产物 ABI 不通用，运行解释器请使用相同工具链构建的 `.pyd`
+
+#### 方式 2：手动 CMake 构建
+
+与方式 1 产生完全一致的安装结果（同一套 install 规则 + 同一份安装后配置脚本）：
+
+```bat
+python -m pip install cython readerwriterlock
+
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="%LOCALAPPDATA%/yomk"
+cmake --build build --parallel
+cmake --install build
+scripts\install_env.bat %LOCALAPPDATA%\yomk   :: 安装校验 + YOMK_PREFIX_PATH/PYTHONPATH 持久化（与方式 1 共用）
 ```
+
+说明：
+
+- `-DCMAKE_BUILD_TYPE=Release` 必须显式传入：Ninja/MinGW 单配置生成器不识别 `--config Release`，缺失时将以无优化参数编译，产物与方式 1 不同
+- MSVC 手动构建需在 VS 开发者命令行执行（cl.exe 入 PATH）；MinGW 需补 `-G "MinGW Makefiles"` 与 `-DCMAKE_C_COMPILER=gcc`
+- Python C 扩展与构建时解释器主次版本绑定，请确保运行解释器版本一致；扩展产物 Windows 下为 `.pyd`（Linux 为 `.so`），安装布局保持 `lib\pythonX.Y\site-packages\yomk\` 与 Linux 一致，`PYTHONPATH` 指向该目录即可
+- `abi_report.txt` 双平台生成（随库安装于 `share/YomkServerPy/`），记录系统/编译器/Python/Cython/CMake 指纹——排查换机换环境后 `.pyd` 无法 import 时优先比对这份文件
+
+测试为运行时脚本，随用例补充后按[测试](#测试)章节使用，无需编译开关（Windows 侧测试运行器见下文）。
 
 ---
 
@@ -404,7 +413,7 @@ python ExampleYomkServerInfo.py
 | ExampleYomkLogger.py | 分级日志：控制台六级别与级别开关、日志代理（消费/放行）、位置前缀、文件日志创建/写入/落盘/回读/删除 |
 | ExampleYomkServerInfo.py | 服务内省：服务清单/函数清单/单函数元信息/全量拓扑，注册与删除的运行期实时视图 |
 
-运行方式（进入源码目录直接运行；PYTHONPATH 已由 `scripts/install_env.sh` 持久化，新终端免配置。Windows 需手动将 `yomk` 包所在 site-packages 目录加入 `PYTHONPATH`）：
+运行方式（进入源码目录直接运行；PYTHONPATH 已由 `scripts/install_env.sh`（Windows: `scripts/install_env.bat`）持久化，新终端免配置）：
 
 ```bash
 cd <源码目录>
@@ -426,7 +435,7 @@ examples/
 
 ## 测试
 
-一键测试脚本 `./test/run_tests.sh` 已就绪，测试按模块子目录组织（yomk_server / yomk_context / yomk_event_loop / yomk_function_pool / yomk_logger / yomk_msg / yomk_server_info / yomk_layout），覆盖生命周期、并发与压力场景：
+一键测试脚本 `./test/run_tests.sh`（Windows: `test\run_tests.bat`，同参数口径）已就绪，测试按模块子目录组织（yomk_server / yomk_context / yomk_event_loop / yomk_function_pool / yomk_logger / yomk_msg / yomk_server_info / yomk_layout），覆盖生命周期、并发与压力场景：
 
 ```bash
 ./test/run_tests.sh                      # 快速模式（压测规模缩为 10000）
@@ -434,6 +443,19 @@ examples/
 ./test/run_tests.sh --prefix DIR         # 指定测试库产物目录（缺省 <仓库根>/build/prefix）
 ./test/run_tests.sh --timeout N          # 单测试超时秒数（默认 300）
 ```
+
+Windows 侧（bat 壳 + ps1 引擎，参数与行为 1:1 对齐 .sh）：
+
+```bat
+test\run_tests.bat                       :: 快速模式（压测规模缩为 10000）
+test\run_tests.bat --full                :: 完整规模
+test\run_tests.bat --prefix build-msvc-14.44\prefix  :: 指定工具集构建产物目录
+test\run_tests.bat --timeout N           :: 单测试超时秒数
+```
+
+- 参数口径注意：python 分支产物目录参数为 `--prefix`（指向构建树 `prefix\` 目录，其下含 `lib\pythonX.Y\site-packages`）；C++ main 分支为 `--bin`（可执行文件目录），两分支不通用。产物缺失报错时会自动列出检测到的工具集构建目录（`build-msvc-*\prefix`）候选
+
+- Windows 侧测试进程输出强制 UTF-8（`PYTHONIOENCODING`，控制台默认代码页 GBK）；超时以 `Process.Kill` 实现（对齐 bash `timeout` 的 124 退出码）
 
 说明：
 
@@ -444,7 +466,7 @@ examples/
 - 测试程序风格约定：退出码 0 = 全部通过，非 0 = 存在失败用例（`[FAIL]` 行输出）
 - 静态检查：独立于测试套件的仓库级静态检查见下节
 
-### 仓库级静态检查（test/run_static_checks.sh）
+### 仓库级静态检查（test/run_static_checks.sh，Windows: run_static_checks.bat）
 
 与 `run_tests.sh` 成对（动态测试 + 静态检测），对新包 `src/yomk/` 做**零告警门禁**：
 
@@ -454,12 +476,12 @@ examples/
 ./test/run_static_checks.sh --mypy     # 仅 mypy（-p yomk，PEP 420 命名空间包形态）
 ```
 
-- 依赖：`python3 -m pip install --user ruff mypy`（缺失时报错并给出安装提示）
+- 依赖：`python -m pip install --user ruff mypy`（缺失时报错并给出安装提示）
 - 无构建前置（直接检查源码树 `src/yomk/`）、零白名单（规则集内零告警验收）
 - 日志落盘 `test/test_logs/<时间戳>/`（`ruff_yomk.log` / `mypy_yomk.log` / `summary.log`），与测试日志同层
 - 任一档检出告警 → `[FAIL]` 摘要 + 非零退出码；全部零告警 → `[PASS]`
 
-### 示例冒烟门禁（test/run_examples.sh）
+### 示例冒烟门禁（test/run_examples.sh，Windows: run_examples.bat）
 
 `examples/` 六枚示例是各文档"完整示例"节指向的用户第一入口，独立于单元回归设运行级冒烟闸（示例不随库安装，以"真跑通"为验收口径）：
 

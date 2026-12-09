@@ -69,7 +69,7 @@ def check_time_format(content):
 
 
 def read_file(path):
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return f.read()
 
 
@@ -275,10 +275,15 @@ def main():
     check("lg1_df_dtor_marker" in content5, "析构自动 write，缓冲内容落盘")
 
     # 不可创建目录处置验证：init 返回 False 不抛异常
-    # /proc 下嵌套新目录：非 root 必失败（EACCES/EPERM），init 内部捕获转 False + 错误提示
+    # Linux /proc 下嵌套新目录（非 root 必失败 EACCES/EPERM）/ Windows 非法文件名字符路径
+    # （ERROR_INVALID_NAME，不落盘即失败）：init 内部捕获转 False + 错误提示
+    if sys.platform == "win32":
+        impossible_dir = os.path.join(tmp_dir, "lg1_impossible<dir", "sub")
+    else:
+        impossible_dir = "/proc/lg1_impossible_dir/sub"
     bad_fl = FileLogger()
     bad_fl.set_name("lg1_badinit")
-    bad_fl.set_dir("/proc/lg1_impossible_dir/sub")
+    bad_fl.set_dir(impossible_dir)
     init_ret_holder = []
     out = capture(lambda: init_ret_holder.append(bad_fl.init()))
     check(init_ret_holder[0] is False,

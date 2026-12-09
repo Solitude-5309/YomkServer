@@ -81,7 +81,7 @@ def count_lines(content):
 
 
 def read_file(path):
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return f.read()
 
 
@@ -347,10 +347,12 @@ def main():
           "有效名+空 dir 创建返回 Invalid + logger dir is empty")
 
     # 不可创建 dir 处置验证：init False -> Failed 且不注册幽灵 logger
-    bad_dir = log_mgr().dir("/proc/lg1_impossible/sub").file("lg1_bad_dir_logger").create()
+    # Linux /proc 下嵌套新目录（非 root 必失败）/ Windows 非法文件名字符路径（不落盘即失败）
+    impossible_sub = os.path.join(tmp_dir, "lg1_impossible<dir", "sub")         if sys.platform == "win32" else "/proc/lg1_impossible/sub"
+    bad_dir = log_mgr().dir(impossible_sub).file("lg1_bad_dir_logger").create()
     check(bad_dir == ResStatus.Failed
           and raw_logger("/YomkLogger/create_file_logger",
-                         LogFileOpts("lg1_bad_dir_logger", "/proc/lg1_impossible/sub")).msg
+                         LogFileOpts("lg1_bad_dir_logger", impossible_sub)).msg
           == "init file logger 'lg1_bad_dir_logger' failed",
           "不可创建 dir 返回 Failed + init file logger failed（异常不穿透，消息携带具体名）")
     ghost_info = log_mgr().file("lg1_bad_dir_logger").info()

@@ -10,9 +10,10 @@
 # ============================================================
 
 function(yomk_env_report)
-    # 仅针对 Linux 场景；其他平台只做简短提示，不生成报告
-    if(NOT UNIX OR NOT CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
-        message(STATUS "[YomkPy ABI] 非 Linux 环境，跳过环境指纹报告")
+    # 支持 Linux 与 Windows（对齐 main 分支 AbiInfo.cmake 的平台口径）；
+    # 其他平台只做简短提示，不生成报告
+    if(NOT WIN32 AND NOT (UNIX AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux"))
+        message(STATUS "[YomkPy ABI] 当前平台不支持 ABI 环境指纹报告，跳过")
         return()
     endif()
 
@@ -50,16 +51,25 @@ function(yomk_env_report)
         file(READ "/etc/redhat-release" _distro_desc)
         string(STRIP "${_distro_desc}" _distro_desc)
     endif()
-    _abi_line("系统" "${CMAKE_SYSTEM_NAME}")
-    _abi_line("发行版" "${_distro_desc} ${_distro_detail}")
-    _abi_line("内核" "${CMAKE_HOST_SYSTEM_VERSION}")
-    _abi_line("架构" "${CMAKE_SYSTEM_PROCESSOR}")
+    if(WIN32)
+        # Windows 无 /etc/os-release，以主机系统版本号标识（如 10.0.26200）
+        _abi_line("系统" "Windows (${CMAKE_HOST_SYSTEM_VERSION})")
+        _abi_line("架构" "${CMAKE_SYSTEM_PROCESSOR}")
+    else()
+        _abi_line("系统" "${CMAKE_SYSTEM_NAME}")
+        _abi_line("发行版" "${_distro_desc} ${_distro_detail}")
+        _abi_line("内核" "${CMAKE_HOST_SYSTEM_VERSION}")
+        _abi_line("架构" "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
 
     # ---- C 编译器 ----
     if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
         set(_cc_desc "GCC (gcc)")
     elseif(CMAKE_C_COMPILER_ID MATCHES "Clang")
         set(_cc_desc "Clang (clang)")
+    elseif(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
+        set(_cc_desc "MSVC (cl.exe)")
+        message(STATUS "[YomkPy ABI] *** 注意: 当前使用 MSVC 编译，.pyd 产物仅可与 MSVC 工具链构建的同解释器版本 .pyd 混用，MinGW 产物 ABI 不通用 ***")
     else()
         set(_cc_desc "${CMAKE_C_COMPILER_ID}")
     endif()
@@ -127,6 +137,8 @@ function(yomk_env_report)
         "============================================================\n"
         " 提示: Python C 扩展与构建时解释器主次版本绑定，运行解释器\n"
         "       版本须与上方 Python 版本一致，否则 import 会失败。\n"
+        "       Windows 下 .pyd 产物另与编译工具链绑定（MSVC/MinGW\n"
+        "       产物不通用），下游须使用与上方一致的编译工具链。\n"
         "============================================================\n")
     file(WRITE "${CMAKE_BINARY_DIR}/abi_report.txt" "${_report}")
     message(STATUS "[YomkPy ABI] 环境指纹报告已生成: ${CMAKE_BINARY_DIR}/abi_report.txt")

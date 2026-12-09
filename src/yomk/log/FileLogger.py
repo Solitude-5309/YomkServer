@@ -153,7 +153,8 @@ class FileLogger:
             if not self._log_buffer:
                 return
             try:
-                with open(self._dir + "/" + self._name + ".log", "a") as log_file:
+                with open(self._dir + "/" + self._name + ".log", "a",
+                      encoding="utf-8") as log_file:  # 钉 UTF-8:Windows locale 默认 GBK，跨平台读侧口径一致
                     log_file.write(self._log_buffer)
             except OSError:
                 diag_error("open log file failed: " +
