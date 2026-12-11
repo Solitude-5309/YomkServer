@@ -7,7 +7,7 @@ include(cmake/AbiInfo.cmake)
 option(YOMK_BUILD_TESTS "Build YomkServer internal tests" OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(Yomk VERSION 3.9.9 LANGUAGES CXX)
+project(YomkServer VERSION 3.10.0 LANGUAGES CXX)
 
 # ---------- 各域模块版本号 ----------
 # 集中定义，当前全部取项目版本号；若某域需要独立版本，只改对应行。
@@ -114,8 +114,8 @@ endif()
 
 target_compile_definitions(YomkServer PRIVATE YOMK_LIBRARY)
 
-# 编译期注入框架版本号（对应顶层 project(Yomk VERSION x.x.x) 定义的 VERSION），供 YOMK_VERSION 获取
-# 编译期注入版本号（对应顶层 project(Yomk VERSION x.x.x) 定义的 VERSION 及顶部各域模块版本号）
+# 编译期注入框架版本号（供 YOMK_VERSION 获取）与顶部各域模块版本号
+# （对应顶层 project(YomkServer VERSION x.x.x) 定义的 VERSION）
 # 闭环 6：version() 终结进头文件内联，宏须对消费方可见
 target_compile_definitions(YomkServer PUBLIC
     YOMKSERVER_VERSION="${PROJECT_VERSION}"       # 框架本体（server 域）

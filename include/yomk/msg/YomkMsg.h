@@ -222,8 +222,6 @@ UnpackResult<Msg> unpack(const YomkConstMsgPtr& msg)
     {
         return {std::dynamic_pointer_cast<const Msg>(msg), std::string()};
     }
-    // Null-safe actual type name: an empty message reports "null"
-    // @zh: 判空取实际类型名，空消息报 "null"
     const std::string actual = msg ? std::string(msg->typeName()) : "null";
     return {nullptr, std::string("msg is not ") + Msg::kTypeName + ", got '" + actual + "'"};
 }

@@ -20,19 +20,24 @@ class ExtBuilder
 {
 public:
     /**
-     * @brief 版本查询终结
-     * @return Response 应答包; 未初始化返回 Invalid
+     * @brief Version query terminal call
+     * @return Response packet; Invalid if not initialized
      */
+    // @zh: 版本查询终结
+    // @zh: return Response 应答包; 未初始化返回 Invalid
     yomk::payload::Response version()
     {
         return yomk::server().url(yomk::url::ext::kVersion).request();
     }
 
     /**
-     * @brief 回显终结
-     * @param req 回显请求载荷（原样回显 d.text）
-     * @return Response 应答包; 成功 data 为 ExtEchoRsp，错型/空包回 Failed; 未初始化返回 Invalid
+     * @brief Echo terminal call
+     * @param req Echo request payload (d.text echoed verbatim)
+     * @return Response packet; data is ExtEchoRsp on success, Failed on wrong type or empty message; Invalid if not initialized
      */
+    // @zh: 回显终结
+    // @zh: param req 回显请求载荷（原样回显 d.text）
+    // @zh: return Response 应答包; 成功 data 为 ExtEchoRsp，错型/空包回 Failed; 未初始化返回 Invalid
     yomk::payload::Response echo(const yomk::payload::ext::ExtEchoReq& req)
     {
         return yomk::server().url(yomk::url::ext::kEcho).msg(yomk::msgs::ext::ExtEchoReq::shared(req)).request();
@@ -43,9 +48,11 @@ public:
 namespace yomk
 {
 /**
- * @brief Extension 扩展域链式入口
- * @return ExtBuilder（按值, 仅用于单表达式链式调用）
+ * @brief Extension domain chained entry
+ * @return ExtBuilder (by value, for single-expression chained calls only)
  */
+// @zh: Extension 扩展域链式入口
+// @zh: return ExtBuilder（按值, 仅用于单表达式链式调用）
 inline detail::ext::ExtBuilder ext()
 {
     return detail::ext::ExtBuilder{};

@@ -5,8 +5,6 @@
 #include "yomk/msg/YomkMsg.h"
 
 // 核心载荷:请求/响应状态与跨模块通用类型.
-// 函数元信息 FunctionEntryInfo 见 YomkServerInfoPayload.h;模块专属载荷见 YomkContextPayload.h /
-// YomkLoggerPayload.h / YomkEventLoopPayload.h / YomkFunctionPoolPayload.h.
 namespace yomk::payload
 {
 

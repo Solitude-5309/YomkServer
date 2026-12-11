@@ -298,10 +298,6 @@ void monitorPoseTelemetry(const yomk::payload::ContextOpts& ctx)
     auto pose = yomk::msgs::unpack<yomk::msgs::Float64Array>(ctx.value);
     if (!pose)
     {
-        return;
-    }
-    if (!pose)
-    {
         std::ostringstream oss;
         oss << "上报失败: " << ctx.key << " 值不是 Float64Array";
         yomk::log(YOMK_LOG_LOC).tag("arm.telemetry").warn(oss.str());
