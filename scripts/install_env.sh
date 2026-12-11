@@ -42,7 +42,7 @@ INSTALL_PREFIX="${INSTALL_PREFIX%/}"
 [ -f "${INSTALL_PREFIX}/lib/libYomkServer.so" ] \
     || fail "未找到 ${INSTALL_PREFIX}/lib/libYomkServer.so，请先完成 cmake install"
 
-EXAMPLE_TARGETS=(ExampleYomkService ExampleYomkFunctionPool ExampleYomkContext ExampleYomkEventLoop ExampleYomkLogger)
+EXAMPLE_TARGETS=(ExampleYomkService ExampleYomkFunctionPool ExampleYomkContext ExampleYomkEventLoop ExampleYomkLogger ExampleYomkServerInfo)
 for t in "${EXAMPLE_TARGETS[@]}"; do
     [ -f "${INSTALL_PREFIX}/bin/${t}" ] \
         || fail "未找到示例程序 ${INSTALL_PREFIX}/bin/${t}，请先完成 cmake install"

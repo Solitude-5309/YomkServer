@@ -26,6 +26,7 @@ YomkServer 是一个基于现代 C++17 标准构建的模块化、高性能服�
 | 运行期查询服务拓扑与函数元信息 | [服务自省](docs/YomkServerInfo.md) |
 | 自定义强类型消息包 | [消息包](docs/YomkMsg.md) |
 | 编译安装 / 下游项目集成 | 本页 [编译与安装](#编译与安装) / [CMake 项目集成](#cmake-项目集成) |
+| 为下游提供免编译 deb 安装包 | 本页 [编译与安装](#编译与安装) · Linux 方式 3 |
 | 二次扩展模块开发 | 本页 [扩展开发](#扩展开发)（含 [template/extension/](template/extension/)） |
 | 编写注释 / 文档 | [注释原则](docs/yomk注释原则.md) / [文档原则](docs/yomk文档原则.md) |
 
@@ -221,6 +222,35 @@ cd ..
 - 请勿设置 `$CXX` 环境变量：方式 1 固定选用 g++（手动构建在未设置时同样自动预选 g++），设置了 `$CXX` 的产物与方式 1 存在 ABI 分叉风险；可比对安装产物 `share/YomkServer/abi_report.txt` 确认编译环境一致
 - `abi_report.txt` 的"生成时间"行每次构建必然不同，属预期差异；其余内容两种方式完全一致
 
+#### 方式 3：deb 包安装（免编译目标机）
+
+把编译产物打成 deb 分发给不想编译源码的用户：打包机一条命令产出 deb，目标机 `apt install` 即可，免编译、免装 CMake。
+
+打包机（产出 deb）：
+
+```bash
+./scripts/build_deb.sh                 # 本机默认编译器（g++，无 g++ 回退 clang++）
+./scripts/build_deb.sh --gcc 13        # 指定 GCC 版本（须已安装 g++-<ver>，与 --clang 互斥）
+./scripts/build_deb.sh --clang 15      # 指定 Clang 版本（须已安装 clang++-<ver>）
+./scripts/build_deb.sh -o /path/to/dir # 指定产物输出根目录（deb、yomk-stage 安装树、deb-root 暂存根均落此目录，自动创建），省略为仓库 tmp/
+```
+
+说明：
+
+- 产物命名 `yomkserver_<版本>_<架构>_<编译器>_<发行版>.deb`（版本解析自根 `CMakeLists.txt`，编译器标识如 `gcc11` / `clang14`，发行版取自 `/etc/os-release` 如 `ubuntu22.04`），多编译版本产物并存互不覆盖
+- 构建参数与方式 1 的自动构建逐字一致（Release / 安装前缀 / 指定编译器版本），不注入 RPATH，deb 内文件与源码安装产物字节级一致；可比对安装产物 `share/YomkServer/abi_report.txt` 确认编译环境一致
+- `scripts/install_env.sh` 随包分发：目标机安装时由 dpkg 的 postinst 自动调用，完成与方式 1 完全相同的安装校验 + `YOMK_PREFIX_PATH` 持久化 + 动态库搜索路径注册——目标机装完与源码安装体验完全一致，无需任何手动配置
+
+目标机（安装 / 卸载，Ubuntu/Debian）：
+
+```bash
+sudo apt install ./yomkserver_<版本>_<架构>_<编译器>_<发行版>.deb   # 推荐：自动补依赖（libc6 / libgcc-s1 / libstdc++6）
+ExampleYomkService                                                # 新开终端直接运行验证
+sudo dpkg -r yomkserver                                           # 卸载，prerm 自动清理 /etc 配置
+```
+
+注意：deb 包名与版本固定，同一台机器只能安装一个编译器变体，后装替换先装——按目标机环境分发对应编译器的 deb。
+
 #### 编译内部单元测试（可选）
 
 默认仅编译核心库与 Examples 示例程序。如需编译内部测试，见下文[测试](#测试)章节。
@@ -262,6 +292,7 @@ cmake --build . --target install --config Release
 - 多版本构建目录隔离（`build-gcc-<ver>` / `build-clang-<ver>` / `build-msvc-<ver>`），产物互不覆盖；测试运行器 `--bin`（Linux / Windows 均同）指定对应产物目录即可逐版本回归
 - 编译器版本省略时使用所在机器默认编译器，不绑定特定版本
 - Linux 各版本产物链接系统 libstdc++，运行时免额外注入
+- deb 打包脚本 `scripts/build_deb.sh` 与 `build_ubuntu.sh` 编译器口径一致（`--gcc` / `--clang` / 省略默认），可同样逐版本产出对应编译器的 deb 包，见 Linux 方式 3
 
 ---
 
