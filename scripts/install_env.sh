@@ -3,7 +3,7 @@
 # 用法: ./scripts/install_env.sh [安装路径]（缺省 /opt/yomk）
 # 说明: build_ubuntu.sh 自动安装与 README 手动 CMake 安装共用本脚本，
 #       保证两种安装方式的最终结果完全一致:
-#   1. 校验安装结果: yomk/ 命名空间包（七域入口 + per-domain .so）存在，
+#   1. 校验安装结果: yomk/ 命名空间包（七域入口 + 纯 Python 面）存在，
 #      并做新包七域 import 冒烟
 #   2. 持久化环境变量 YOMK_PREFIX_PATH 与 PYTHONPATH（指向 lib/pythonX.Y/site-packages）:
 #      - /etc/profile.d/yomkpy.sh: 登录 shell（ssh/console）生效
@@ -44,10 +44,10 @@ PY_SITE_DIR=$(ls -d "${INSTALL_PREFIX}"/lib/python*[0-9].[0-9]*/site-packages 2>
 [ -n "${PY_SITE_DIR}" ] \
     || fail "未找到 ${INSTALL_PREFIX}/lib/pythonX.Y/site-packages，请先完成 cmake install"
 
-# 产物校验（L13 起新包为唯一 Python 面）：yomk/ 命名空间包就位
-for f in yomk/server/__init__.py yomk/server/py.typed yomk/server/YomkServer.so \
+# 产物校验（新包为唯一 Python 面）：yomk/ 命名空间包就位
+for f in yomk/server/__init__.py yomk/server/py.typed yomk/server/YomkServer.py \
          yomk/server/builder.py yomk/ctx/_version.py \
-         yomk/msgs/server/ServerMsg.so yomk/msgs/ctx/ContextMsg.so; do
+         yomk/msgs/server/ServerMsg.py yomk/msgs/ctx/ContextMsg.py; do
     [ -f "${PY_SITE_DIR}/${f}" ] \
         || fail "未找到 ${PY_SITE_DIR}/${f}，请先完成 cmake install"
 done

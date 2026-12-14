@@ -1,10 +1,10 @@
 # YomkServerPy
 
-Python Modular Fast Development Framework (Cython)
+Python Modular Fast Development Framework
 
 ## 简介
 
-YomkServerPy 是 YomkServer 的 Python 版本：核心服务逻辑以 Cython 编译为 C 扩展加速，对外提供纯 Python API。遵循关注点分离、约定优于配置的设计哲学，沿用"一切皆服务，一切皆请求"的设计理念，通过标准化的通信接口和灵活的模块机制，实现系统组件的高度解耦和动态组合。
+YomkServerPy 是 YomkServer 的 Python 版本：纯 Python 实现、无编译期产物，开箱即用。遵循关注点分离、约定优于配置的设计哲学，沿用"一切皆服务，一切皆请求"的设计理念，通过标准化的通信接口和灵活的模块机制，实现系统组件的高度解耦和动态组合。
 
 - **进程内服务总线**：服务（`YomkService`）注册到服务器（`YomkServer`），通过 URL 格式 `"/服务名/功能函数名"` 进行同步或异步调用。两级模块化——`YomkService` 封装独立业务域或技术组件，经 `install_func()` 安装的功能函数为服务内以唯一 URL 路径标识的功能单元
 - **轻量消息包**：继承 `YomkMsg` 定义消息类，实例直接作为请求负载传入、经回包 `data` 返回，属性直接访问；发送侧载荷任意对象直传，需要强类型时端点自行 `unpack` / 守卫
@@ -29,14 +29,14 @@ YomkServerPy 是 YomkServer 的 Python 版本：核心服务逻辑以 Cython 编
 
 | 位置 | 简述 |
 |---|---|
-| `src/yomk/` | 新包唯一 Python 面：`boot/ server/ ctx/ event_loop/ fn_pool/ log/ srv_info/` 七域 + `msgs/<域>/` 消息子包 + `url/<域>/` 端点常量池（纯命名空间层）+ `_diag.py` 诊断通道；链式 API 六域各带 `builder.py`（boot 域为 `YomkBoot.py` 编排基类）+ `py.typed`/`.pyi` 类型桩；PEP 420 命名空间包（`yomk/`、`yomk/url/` 两层无 `__init__.py`；`yomk/msgs/` 为标准工具层常规包）；模块经 Cython 独立编译为 `yomk/<域>/*.so` |
+| `src/yomk/` | 新包唯一 Python 面：`boot/ server/ ctx/ event_loop/ fn_pool/ log/ srv_info/` 七域 + `msgs/<域>/` 消息子包 + `url/<域>/` 端点常量池（纯命名空间层）+ `_diag.py` 诊断通道；链式 API 六域各带 `builder.py`（boot 域为 `YomkBoot.py` 编排基类）+ `py.typed`/`.pyi` 类型桩；PEP 420 命名空间包（`yomk/`、`yomk/url/` 两层无 `__init__.py`；`yomk/msgs/` 为标准工具层常规包）；模块以纯 Python 源码直接交付 |
 | `examples/` | 可运行示例：服务调用、共享上下文、事件循环、函数池、日志、服务内省六大主题 |
 | `template/` | 脚手架：`project/` 新工程模板、`extension/` 扩展库模板 |
 | `skills/yomkserverpy-modular/` | 模块化使用 skill：SKILL.md、reference.md、examples.md |
 | `scripts/` | `install_env.sh` 安装校验与 `PYTHONPATH` / `YOMK_PREFIX_PATH` 持久化 |
 | `test/` | 测试集合与一键测试脚本 `run_tests.sh` |
 | `docs/` | 使用文档分片（每域一篇，[索引](docs/README.md)）；内省描述惯例见 [YomkServer.md](docs/YomkServer.md#内省描述惯例第四参-description) |
-| `CMakeLists.txt`、`cmake/`、`build_ubuntu.sh`、`build_windows.bat` + `build_windows.ps1` | 构建安装体系：Cython 编译、install 规则与环境指纹报告（`abi_report.txt`） |
+| `CMakeLists.txt`、`build_ubuntu.sh`、`build_windows.bat` + `build_windows.ps1` | 构建安装体系：纯 Python 面 staging/install 规则与安装后环境配置 |
 
 ---
 
@@ -326,19 +326,17 @@ resp = srv_info().all()
 
 ---
 
-## 编译与安装
+## 构建与安装
 
 ### Linux
 
 #### 方式 1：自动安装脚本（推荐）
 
 ```bash
-./build_ubuntu.sh                # 机器默认编译器（gcc，CC 环境变量可覆盖）
-./build_ubuntu.sh --gcc 13       # 指定 GCC 版本（须已安装 gcc-<ver>）
-./build_ubuntu.sh --clang 15     # 指定 Clang 版本（须已安装 clang-<ver>）
+./build_ubuntu.sh
 ```
 
-脚本将自动检查依赖（cmake/gcc/python3/python3-dev/cython/readerwriterlock，缺失时可选自动安装）并交互式完成配置、编译、安装（默认安装路径 `/opt/yomk`），随后调用 `scripts/install_env.sh` 设置环境变量 `YOMK_PREFIX_PATH` 与 `PYTHONPATH`——新开任意终端即可直接 `import yomk.server`（无需手动 source 或 export）。`--gcc` 与 `--clang` 互斥、版本号须为纯数字，省略时使用所在机器默认编译器；指定版本后构建目录隔离为 `build-gcc-<ver>` / `build-clang-<ver>`，多版本产物互不覆盖，配合测试运行器的 `--prefix` 参数逐版本验证（见[跨平台编译测试矩阵](#跨平台编译测试矩阵)）；版本缺失时报错列出本机已装版本与安装途径（GCC 13 常规走 PPA/xPack 接入 `gcc-<ver>` 约定，Clang 16+ 走 apt.llvm.org），不会自动安装。
+脚本将自动检查依赖（cmake/python3/readerwriterlock，缺失时可选自动安装）并交互式完成配置与安装（默认安装路径 `/opt/yomk`），随后调用 `scripts/install_env.sh` 设置环境变量 `YOMK_PREFIX_PATH` 与 `PYTHONPATH`——新开任意终端即可直接 `import yomk.server`（无需手动 source 或 export）。
 
 #### 方式 2：手动 CMake 构建
 
@@ -346,10 +344,10 @@ resp = srv_info().all()
 
 ```bash
 # 依赖
-sudo apt update && sudo apt install gcc python3-dev cmake
-python3 -m pip install cython readerwriterlock
+sudo apt update && sudo apt install cmake
+python3 -m pip install readerwriterlock
 
-# 编译安装
+# 构建安装
 mkdir build && cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/yomk
 cmake --build . -j
@@ -360,12 +358,13 @@ cd ..
 
 说明：
 
-- `-DCMAKE_BUILD_TYPE=Release` 必须显式传入：Linux Makefiles 单配置生成器不识别 `--config Release`，缺失时将以无优化参数编译，产物与方式 1 不同
-- Python C 扩展与构建时解释器主次版本绑定，请确保运行解释器版本一致；可比对安装产物 `share/YomkServerPy/abi_report.txt` 确认构建环境一致（记录 Python/Cython/gcc/发行版等指纹，随库安装）
+- `-DCMAKE_BUILD_TYPE=Release` 建议与方式 1 口径一致显式传入（CMake 仅做纯 Python 面 staging/install 编排，无编译步骤）
 
 测试为运行时脚本，随用例补充后按[测试](#测试)章节使用，无需编译开关。
 
 ### Windows
+
+> 注：Windows 侧脚本（`build_windows.ps1`/`build_windows.bat` 等）仍为 Cython 编译口径，同步移除将在 Windows 平台处理。
 
 #### 方式 1：自动安装脚本（推荐）
 
@@ -399,22 +398,6 @@ scripts\install_env.bat %LOCALAPPDATA%\yomk   :: 安装校验 + YOMK_PREFIX_PATH
 - `abi_report.txt` 双平台生成（随库安装于 `share/YomkServerPy/`），记录系统/编译器/Python/Cython/CMake 指纹——排查换机换环境后 `.pyd` 无法 import 时优先比对这份文件
 
 测试为运行时脚本，随用例补充后按[测试](#测试)章节使用，无需编译开关（Windows 侧测试运行器见下文）。
-
-### 跨平台编译测试矩阵
-
-框架在以下编译器组合上完成「完整构建 + 全量测试 29/29」验证：
-
-| 平台 | 编译器 | 构建指定方式 |
-|---|---|---|
-| Ubuntu 22.04 | GCC 9 / 10 / 11 / 12 / 13 | `./build_ubuntu.sh --gcc <ver>` |
-| Ubuntu 22.04 | Clang 11 / 12 / 13 / 14 / 15 | `./build_ubuntu.sh --clang <ver>` |
-| Windows | MSVC v141（VS2017）/ v142（VS2019）/ v143（VS2022）/ v145（VS2026） | `build_windows.bat --toolset <vcvars_ver 版本号，如 14.16/14.29/14.44/14.51>` |
-
-说明：
-
-- 多版本构建目录隔离（`build-gcc-<ver>` / `build-clang-<ver>` / `build-msvc-<ver>`），产物互不覆盖；测试运行器 `--prefix`（Linux / Windows 均同）指定对应产物目录即可逐版本回归，如 `./test/run_tests.sh --prefix build-gcc-13/prefix`、`test\run_tests.bat --prefix build-msvc-14.44\prefix`
-- 编译器版本省略时使用所在机器默认编译器，不绑定特定版本
-- Linux 各版本产物为标准 C 扩展 `.so`，链接系统运行库，运行时免额外注入；Windows 产物与编译工具链绑定（`abi_report.txt` 记录完整指纹）
 
 ---
 
@@ -536,8 +519,8 @@ log().tag("demo").info("started, version =", server().version())
 ```
 
 - 新开任意终端免配置；未持久化的环境（如 CI、Windows）手动设置：`export PYTHONPATH=${YOMK_PREFIX_PATH}/lib/pythonX.Y/site-packages:$PYTHONPATH`
-- 各域 `.so`（Cython 编译）与 `__init__.py`/`builder.py`/`_version.py`（纯 Python）、`py.typed`/`.pyi` 类型桩随库安装于 `site-packages/yomk/` 下，IDE 可据此提供类型提示与补全
-- 各域版本号经 `yomk.<域>.__version__` 查询（源于 CMakeLists 的 `project(VERSION)` 单一来源，与 `share/YomkServerPy/abi_report.txt` 同源）
+- 纯 Python 源码（各域实现模块与 `__init__.py`/`builder.py`/`_version.py`）、`py.typed`/`.pyi` 类型桩随库安装于 `site-packages/yomk/` 下，IDE 可据此提供类型提示与补全
+- 各域版本号经 `yomk.<域>.__version__` 查询（源于 CMakeLists 的 `project(VERSION)` 单一来源）
 
 ### 命名空间包形态（PEP 420）
 

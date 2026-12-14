@@ -158,7 +158,7 @@ class MyService(YomkService):
 - **未初始化守卫（全框架统一约定）**：终结动作返回 `ResStatus.Invalid`（request / status / 各域写与内省终结）或 `-1`（create / add / remove），异步 `.request()` 静默丢弃、回调不触发，类型化读 `get()` 原样返回调用方默认值；守卫消息 `"YomkServer is not initialized"` 经裸链 `server().url(u).msg(msg).request()` 可查（写路径链式终结收敛为 `ResStatus`，不带 msg）；均记录错误诊断日志，不抛异常。`version()` / `instance()` / `shutdown()` 免初始化安全。
 - **所有权**：`create()` / `add()` 注册成功后实例交由框架服务表持有，调用方不应再将其作为活跃对象复用；`init()` 失败时框架回滚注销。
 - **服务对 server 为弱引用**（对齐 C++ weak_ptr 模型）：服务存活不阻碍 server 销毁；server 销毁后服务内 `request()` 返 `Failed` + `"server has been destroyed"`，`async_request()` 丢弃并记日志。派生服务读 `self.server` 得到活的 server 或 `None`，语义与旧强引用版一致。
-- **diag 门控**：诊断通道默认只输出 `WARN` 及以上（对齐 C++ 默认行为）。`from yomk import _diag` 后用 `_diag.set_min_level(_diag.TRACE)` 调整进程级阈值、`_diag.enabled(_diag.TRACE)` 做热路径自查；级别常量 TRACE=0 … FATAL=5。热路径建议先 `enabled()` 判断再构造消息字符串（C++ 侧为宏级零构造开销，Python 无法完全复刻）。诊断输出取不到调用点位置时（`.so` 编译调用点无 Python 帧、栈过浅）自动省略位置段，不会因此异常。
+- **diag 门控**：诊断通道默认只输出 `WARN` 及以上（对齐 C++ 默认行为）。`from yomk import _diag` 后用 `_diag.set_min_level(_diag.TRACE)` 调整进程级阈值、`_diag.enabled(_diag.TRACE)` 做热路径自查；级别常量 TRACE=0 … FATAL=5。热路径建议先 `enabled()` 判断再构造消息字符串（C++ 侧为宏级零构造开销，Python 无法完全复刻）。诊断输出取不到调用点位置时（栈过浅等场景）自动省略位置段，不会因此异常。
 
 ## 启动编排（YomkBoot）
 

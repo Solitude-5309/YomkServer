@@ -106,10 +106,10 @@ PY_SITE_DIR=$(ls -d "${PREFIX}"/lib/python*[0-9].[0-9]*/site-packages 2>/dev/nul
 [ -n "${PY_SITE_DIR}" ] \
     || fail "未找到 ${PREFIX}/lib/pythonX.Y/site-packages，请先构建: $(build_hint)（或用 --prefix 指定产物目录）"
 
-# 产物校验（L13 起新包为唯一 Python 面）：per-domain .so + 纯 Python 面就位
-for f in yomk/boot/YomkBoot.so yomk/server/__init__.py yomk/server/py.typed yomk/server/YomkServer.so \
+# 产物校验（新包为唯一 Python 面）：纯 Python 面就位
+for f in yomk/boot/YomkBoot.py yomk/server/__init__.py yomk/server/py.typed yomk/server/YomkServer.py \
          yomk/server/builder.py yomk/ctx/_version.py \
-         yomk/msgs/server/ServerMsg.so yomk/msgs/ctx/ContextMsg.so; do
+         yomk/msgs/server/ServerMsg.py yomk/msgs/ctx/ContextMsg.py; do
     [ -f "${PY_SITE_DIR}/${f}" ] || fail "未找到 ${PY_SITE_DIR}/${f}，请先构建: $(build_hint)"
 done
 
