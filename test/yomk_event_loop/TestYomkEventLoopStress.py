@@ -37,6 +37,7 @@ FAILED = 0
 # ---- 文件级观测装置（list.append/len GIL 单步原子，免锁）----
 EXEC_COUNT = []  # 计数 handler 执行总数
 
+
 def count_handler():
     def _handler(msg):
         EXEC_COUNT.append(1)
@@ -44,6 +45,8 @@ def count_handler():
     return _handler
 
 # ---- 文件级阻塞门：占住工作线程使投递/消费速率解耦 ----
+
+
 class Gate:
     def __init__(self):
         self.started = threading.Event()
@@ -53,7 +56,9 @@ class Gate:
         self.started.clear()
         self.release.clear()
 
+
 GATE = Gate()
+
 
 def gate_handler():
     def _handler(msg):
@@ -62,11 +67,14 @@ def gate_handler():
         return Response(ResStatus.Succeeded, "gate done")
     return _handler
 
+
 def wait_gate_started(timeout_s):
     return GATE.started.wait(timeout_s)
 
+
 def open_gate():
     GATE.release.set()
+
 
 def wait_until(pred, timeout_s):
     deadline = time.time() + timeout_s
@@ -98,8 +106,9 @@ def check(cond, msg):
     else:
         print("[ OK ]", msg)
 
+
 def stress_scale():
-    # 环境变量 YOMK_TEST_STRESS_SCALE（run_tests.sh 快速模式降规模用），缺省 10 万，clamp 下限 1000
+    # 环境变量 YOMK_TEST_STRESS_SCALE（run_tests.py 快速模式降规模用），缺省 10 万，clamp 下限 1000
     env = os.environ.get("YOMK_TEST_STRESS_SCALE")
     if not env:
         return 100000
@@ -109,6 +118,7 @@ def stress_scale():
         return 100000
     return max(v, 1000)
 
+
 def record_baseline(tag, ops, elapsed_ms):
     # 吞吐记录（仅打印，不断言）：耗时(ms) 与吞吐(ops/s)
     qps = ops * 1000.0 / elapsed_ms if elapsed_ms > 0 else 0.0
@@ -116,6 +126,8 @@ def record_baseline(tag, ops, elapsed_ms):
         f"[BASELINE] {tag} ops={ops} elapsed_ms={elapsed_ms} throughput={int(qps)}/s")
 
 # ============ Section 1: 单线程 10 万级投递吞吐（白盒）============
+
+
 def section_1(n):
     del EXEC_COUNT[:]
     loop = EventLoop()
@@ -137,6 +149,8 @@ def section_1(n):
     loop.destroy()
 
 # ============ Section 2: 8 线程并发 10 万级（白盒）============
+
+
 def section_2(n):
     del EXEC_COUNT[:]
     loop = EventLoop()
@@ -168,6 +182,8 @@ def section_2(n):
     loop.destroy()
 
 # ============ Section 3: 10 万级纯积压路径（白盒，gate 解耦投递/消费）============
+
+
 def section_3(n):
     del EXEC_COUNT[:]
     GATE.reset()
@@ -201,6 +217,8 @@ def section_3(n):
     loop.destroy()
 
 # ============ Section 4: 大数据量字符串（白盒）============
+
+
 def section_4(n):
     del EXEC_COUNT[:]
     loop = EventLoop()
@@ -227,6 +245,8 @@ def section_4(n):
     loop.destroy()
 
 # ============ Section 5: API 层 10 万级投递 ============
+
+
 def section_5(n):
     del EXEC_COUNT[:]
     server_api().async_thread(1).init()
@@ -237,7 +257,8 @@ def section_5(n):
 
     t0 = time.perf_counter()
     for _k in range(n):
-        event_loop().msg(String("payload")).loop("stress_loop").handle_fn(count_handler()).post()
+        event_loop().msg(String("payload")).loop(
+            "stress_loop").handle_fn(count_handler()).post()
     t1 = time.perf_counter()
     drained = wait_until(lambda: len(EXEC_COUNT) == n, 30.0)
     t2 = time.perf_counter()
@@ -252,6 +273,7 @@ def section_5(n):
           ResStatus.Succeeded, "S5 DESTROY 返回 Succeeded")
     server_api().shutdown()
 
+
 def main():
     n = stress_scale()
     print(f"stress scale N = {n}")
@@ -265,6 +287,7 @@ def main():
     print("TestYomkEventLoopStress all check passed." if FAILED == 0
           else f"TestYomkEventLoopStress FAILED ({FAILED} checks failed).")
     sys.exit(0 if FAILED == 0 else 1)
+
 
 if __name__ == "__main__":
     main()

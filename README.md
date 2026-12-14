@@ -33,7 +33,7 @@ YomkServerPy 是 YomkServer 的 Python 版本：纯 Python 实现、无编译期
 | `examples/` | 可运行示例：服务调用、共享上下文、事件循环、函数池、日志、服务内省六大主题 |
 | `template/` | 脚手架：`project/` 新工程模板、`extension/` 扩展库模板 |
 | `skills/yomkserverpy-modular/` | 模块化使用 skill：SKILL.md、reference.md、examples.md |
-| `test/` | 测试集合与一键测试脚本 `run_tests.sh` |
+| `test/` | 测试集合与一键测试脚本 `run_tests.py`（纯 Python 跨平台单实现） |
 | `docs/` | 使用文档分片（每域一篇，[索引](docs/README.md)）；内省描述惯例见 [YomkServer.md](docs/YomkServer.md#内省描述惯例第四参-description) |
 | `build_whl.sh`、`pyproject.toml`、`setup.py` | whl 打包面：pip 生态唯一分发形态（构建 + `--install` 一键安装） |
 
@@ -348,7 +348,7 @@ python3 -c 'import yomk.server; import yomk.msgs.server; print("YomkServerPy", y
 
 - 打包直接消费 `src/yomk/` 源码树；版本号唯一来源为 `pyproject.toml` `[project] version`（由 setup.py 构建期解析注入各域 `_version.py`）
 - 安装进当前环境 site-packages，无需任何环境变量配置，新开终端即可 `import yomk.server`
-- Windows 下同样适用：`py3-none-any` 纯包无平台差异，命令换成 `py -m pip install`（或 `python -m pip`）即可；Windows 侧测试运行器（`test\run_tests.bat` 等）保留，待 Windows 平台真机收尾后同步口径
+- Windows 下同样适用：`py3-none-any` 纯包无平台差异，命令换成 `py -m pip install`（或 `python -m pip`）即可；测试门禁同为纯 Python 单实现（`python test\run_tests.py` 等），无 Windows 侧特殊收尾
 
 测试为运行时脚本，随用例补充后按[测试](#测试)章节使用，无需编译开关。
 
@@ -389,43 +389,34 @@ examples/
 
 ## 测试
 
-一键测试脚本 `./test/run_tests.sh`（Windows: `test\run_tests.bat`，同参数口径）已就绪，测试按模块子目录组织（yomk_server / yomk_context / yomk_event_loop / yomk_function_pool / yomk_logger / yomk_msg / yomk_server_info / yomk_layout），覆盖生命周期、并发与压力场景：
+一键测试脚本 `./test/run_tests.py`（纯 Python 跨平台单实现，Windows: `python test\run_tests.py`）已就绪，测试按模块子目录组织（yomk_server / yomk_context / yomk_event_loop / yomk_function_pool / yomk_logger / yomk_msg / yomk_server_info / yomk_layout），覆盖生命周期、并发与压力场景：
 
 ```bash
-./test/run_tests.sh                      # 快速模式（压测规模缩为 10000）——默认测试环境中的 YomkServerPy
-./test/run_tests.sh --full               # 完整规模（测试内部默认，10 万级投递；超时默认 900s）
-./test/run_tests.sh --prefix DIR         # 显式测试指定产物目录（任意安装产物，如 pip --target 的安装目录）
-./test/run_tests.sh --timeout N          # 单测试超时秒数（默认 300）
+./test/run_tests.py                      # 快速模式（压测规模缩为 10000）——默认测试环境中的 YomkServerPy
+./test/run_tests.py --full               # 完整规模（测试内部默认 ，10 万级投递；超时默认 900s）
+./test/run_tests.py --prefix DIR         # 显式测试指定产物目录（任意安装产物，如 pip --target 的安装目录）
+./test/run_tests.py --timeout N          # 单测试超时秒数（默认 300）
 ```
 
-Windows 侧（bat 壳 + ps1 引擎，参数与行为 1:1 对齐 .sh）：
-
-```bat
-test\run_tests.bat                       :: 快速模式（压测规模缩为 10000）
-test\run_tests.bat --full                :: 完整规模
-test\run_tests.bat --prefix DIR          :: 显式指定产物目录
-test\run_tests.bat --timeout N           :: 单测试超时秒数
-```
-
-- Windows 侧脚本待 Windows 平台真机收尾后同步 whl 口径（测试进程输出强制 UTF-8 `PYTHONIOENCODING`、超时以 `Process.Kill` 实现等机制不变）
+Windows 口径：`python test\run_tests.py`（运行器以 `sys.executable` 调起测试子进程，无 `python3` 命令名依赖；子进程输出强制 `PYTHONIOENCODING=utf-8`，控制台默认代码页 GBK 下不乱码）
 
 说明：
 
 - **测试对象显式可见**：默认测试环境中的 YomkServerPy（whl 安装进 site-packages 天然可达）；`--prefix DIR` 显式切换指定产物目录（任意安装产物，如 pip --target 目录）。两种模式都打印实际加载源与版本号，多份产物不同步（如改源码后未同步环境）导致的测试失真一目了然；环境未安装时报错并给出安装命令
 - 逐个运行 TESTS 清单（快→慢，stress 类压尾），每个测试在独立临时工作目录运行；任一测试失败（退出码非 0 / 超时）→ **立即停止**，输出 `[FAIL]` 行摘要与日志路径
 - 日志落盘 `test/test_logs/<时间戳>/`（含 `summary.log`）
-- **现场清理**：每个测试在独立临时工作目录运行（隔离 CWD，防意外写文件污染仓库）；测试临时产物统一落 `test/test_logs/tmp`（经 `YOMK_TEST_TMP_ROOT` 注入测试进程，独立单独运行时回退系统临时目录），启动时整目录重建（兜底上次崩溃遗留）、退出时整目录删除（含失败/中断/超时路径，经 EXIT trap 兜底）
+- **现场清理**：每个测试在独立临时工作目录运行（隔离 CWD，防意外写文件污染仓库）；测试临时产物统一落 `test/test_logs/tmp`（经 `YOMK_TEST_TMP_ROOT` 注入测试进程，独立单独运行时回退系统临时目录），启动时整目录重建（兜底上次崩溃遗留）、退出时整目录删除（含失败/中断/超时路径，经 finally + atexit 兜底）
 - 测试程序风格约定：退出码 0 = 全部通过，非 0 = 存在失败用例（`[FAIL]` 行输出）
 - 静态检查：独立于测试套件的仓库级静态检查见下节
 
-### 仓库级静态检查（test/run_static_checks.sh，Windows: run_static_checks.bat）
+### 仓库级静态检查（test/run_static_checks.py）
 
-与 `run_tests.sh` 成对（动态测试 + 静态检测），对新包 `src/yomk/` 做**零告警门禁**：
+与 `run_tests.py` 成对（动态测试 + 静态检测），对新包 `src/yomk/` 做**零告警门禁**：
 
 ```bash
-./test/run_static_checks.sh            # 默认双跑 ruff + mypy
-./test/run_static_checks.sh --ruff     # 仅 ruff（规则集 E4/E7/E9/F，--isolated 消除用户级配置干扰）
-./test/run_static_checks.sh --mypy     # 仅 mypy（-p yomk，PEP 420 命名空间包形态）
+./test/run_static_checks.py            # 默认双跑 ruff + mypy
+./test/run_static_checks.py --ruff     # 仅 ruff（规则集 E4/E7/E9/F，--isolated 消除用户级配置干扰）
+./test/run_static_checks.py --mypy     # 仅 mypy（-p yomk，PEP 420 命名空间包形态）
 ```
 
 - 依赖：`python -m pip install --user ruff mypy`（缺失时报错并给出安装提示）
@@ -433,19 +424,19 @@ test\run_tests.bat --timeout N           :: 单测试超时秒数
 - 日志落盘 `test/test_logs/<时间戳>/`（`ruff_yomk.log` / `mypy_yomk.log` / `summary.log`），与测试日志同层
 - 任一档检出告警 → `[FAIL]` 摘要 + 非零退出码；全部零告警 → `[PASS]`
 
-### 示例冒烟门禁（test/run_examples.sh，Windows: run_examples.bat）
+### 示例冒烟门禁（test/run_examples.py）
 
 `examples/` 六枚示例是各文档"完整示例"节指向的用户第一入口，独立于单元回归设运行级冒烟闸（示例不随库安装，以"真跑通"为验收口径）：
 
 ```bash
-./test/run_examples.sh                   # 默认单例超时 300s——默认测试环境中的 YomkServerPy
-./test/run_examples.sh --prefix DIR      # 显式测试指定产物目录（与 run_tests.sh 同口径）
-./test/run_examples.sh --timeout N       # 单示例超时秒数
+./test/run_examples.py                   # 默认单例超时 300s——默认测试环境中的 YomkServerPy
+./test/run_examples.py --prefix DIR      # 显式测试指定产物目录（与 run_tests.py 同口径）
+./test/run_examples.py --timeout N       # 单示例超时秒数
 ```
 
 - 逐例在独立临时目录全量运行（stdin=/dev/null，示例末尾 `input()` 有 `isatty` 守卫）；任一例非零退出/超时 → **立即停止**并尾打日志
 - 日志落盘 `test/test_logs/<时间戳>_examples/`（含 `summary.log`）；清单带总数守卫（6 项声明）
-- 验收口径 = `run_tests.sh` **29/29** 且 `run_examples.sh` **6/6**
+- 验收口径 = `run_tests.py` **29/29** 且 `run_examples.py` **6/6**
 
 ---
 

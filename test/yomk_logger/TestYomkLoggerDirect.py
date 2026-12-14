@@ -74,7 +74,7 @@ def read_file(path):
 
 
 def test_tmp_root():
-    # 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退系统临时目录
+    # 测试临时根：run_tests.py 注入（test/test_logs/tmp），独立运行回退系统临时目录
     return os.environ.get("YOMK_TEST_TMP_ROOT") or tempfile.gettempdir()
 
 
@@ -322,7 +322,8 @@ def main():
 
     # 15b 关断隔离：Info 关断后 log 不入缓冲（write 落盘不增长），其余级别不受影响
     gate_fl.set_level_on(LogOpts.eInfo, False)
-    check(not gate_fl.is_level_on(LogOpts.eInfo), "15b: is_level_on 反查 Info 关断生效")
+    check(not gate_fl.is_level_on(LogOpts.eInfo),
+          "15b: is_level_on 反查 Info 关断生效")
     check(gate_fl.is_level_on(LogOpts.eWarn), "15b: 关断 Info 不影响其他级别")
     gate_fl.log(LogOpts.eInfo, "", "lg1_df_gate_off_marker")
     gate_fl.log(LogOpts.eWarn, "", "lg1_df_gate_warn_marker")

@@ -73,7 +73,7 @@ def wait_until(
 
 
 def test_tmp_root():
-    # 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退系统临时目录
+    # 测试临时根：run_tests.py 注入（test/test_logs/tmp），独立运行回退系统临时目录
     return os.environ.get("YOMK_TEST_TMP_ROOT") or tempfile.gettempdir()
 
 

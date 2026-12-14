@@ -56,6 +56,7 @@ from yomk.log import log, log_mgr
 g_failed = 0
 TIME_RE = re.compile(r"\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\]")
 
+
 def check(cond, msg):
     global g_failed
     line = sys._getframe(1).f_lineno
@@ -65,21 +66,26 @@ def check(cond, msg):
         print(f"[FAIL] [line {line}] {msg}")
         g_failed += 1
 
+
 def capture(func):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         return func(), buf.getvalue()
 
+
 def check_time_format(line):
     return TIME_RE.match(line) is not None
+
 
 def count_lines(content):
     # 统计非空行数
     return sum(1 for ln in content.splitlines() if ln)
 
+
 def read_file(path):
     with open(path) as f:
         return f.read()
+
 
 def collect_tail_markers(text, prefix):
     # 行尾最后一段（末个空格之后）以 prefix 开头的 marker 出现次数
@@ -93,18 +99,22 @@ def collect_tail_markers(text, prefix):
             markers[tail] = markers.get(tail, 0) + 1
     return markers
 
+
 def count_bad_occurrence(markers):
     # 统计 markers 中出现次数 != 1 的条目数（0 即"不丢不重"）
     return sum(1 for c in markers.values() if c != 1)
 
+
 def count_lines_containing(lines, needle):
     return sum(1 for ln in lines if needle in ln)
+
 
 def unpack_lines(resp):
     # 解包 LOGGERS 的 list[str]；失败返回空列表
     if resp.status != ResStatus.Succeeded or not resp.data:
         return []
     return list(resp.data)
+
 
 def first_console_state(data):
     # 从 ALL 清单取首条 console 条目的控制台状态段（无 console 条目返回 None）
@@ -113,11 +123,13 @@ def first_console_state(data):
             return lg.logger_status
     return None
 
+
 def is_legal_status(resp):
     # 状态码是否属于框架合法集合 {Invalid, Succeeded, Failed}
     # 兼容两形态：读路径 Response 取 .status；写路径链式收敛为 ResStatus 本体
     status = resp.status if hasattr(resp, "status") else resp
     return status in (ResStatus.Invalid, ResStatus.Succeeded, ResStatus.Failed)
+
 
 class StartGate:
     # 起始屏障
@@ -140,9 +152,11 @@ class StartGate:
             self._go = True
             self._cv.notify_all()
 
+
 def test_tmp_root():
-    # 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退系统临时目录
+    # 测试临时根：run_tests.py 注入（test/test_logs/tmp），独立运行回退系统临时目录
     return os.environ.get("YOMK_TEST_TMP_ROOT") or tempfile.gettempdir()
+
 
 def main():
     server_api().async_thread(1).init()
@@ -501,7 +515,8 @@ def main():
         def log_worker(t=t):
             gate.wait()
             for i in range(k_logs_per_thread):
-                resp = log().to_file(k_sink_name).tag("lg3s4c").info("lg3s4c_t" + str(t) + "_i" + str(i))
+                resp = log().to_file(k_sink_name).tag("lg3s4c").info(
+                    "lg3s4c_t" + str(t) + "_i" + str(i))
                 if not is_legal_status(resp):
                     bad_status.append(1)
                 if resp == ResStatus.Succeeded:
@@ -912,6 +927,7 @@ def main():
         return 0
     print(f"TestYomkLoggerConcurrency FAILED ({g_failed} checks failed).")
     return 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

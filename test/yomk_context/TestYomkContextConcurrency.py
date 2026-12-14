@@ -17,7 +17,7 @@ TestYomkContextConcurrency.py —— YomkContext 多线程并发功能测试与 
 - 并发计数用 CPython list.append 原子操作承载（GIL 下安全），
   读取用 len()
 - 总操作数读 YOMK_TEST_STRESS_SCALE（缺省 100000，
-  快速模式由 run_tests.sh 注入 10000，clamp 下限 1000），8 线程均分
+  快速模式由 run_tests.py 注 入 10000，clamp 下限 1000），8 线程均分
 
 风格：纯 main() + 失败计数，退出码非 0 表示存在失败用例（零第三方依赖）
 门面单例拉起 /YomkContext，全程经门面 API 多线程并发路由（真实 API 路径）；

@@ -17,7 +17,7 @@ B 分组全量回收 / C 残量扫除 -> LOGGERS 行数为 0 硬断言）；S6 �
 磁盘足迹守恒 / shutdown 计时 / rmtree / 临时目录不存在硬断言 / RSS 峰值）
 
 实现机制说明：
-- 规模经 YOMK_TEST_STRESS_SCALE 参数化（缺省 100000，clamp 下限 1000；run_tests.sh
+- 规模经 YOMK_TEST_STRESS_SCALE 参数化（缺省 100000，clamp 下限 1000；run_tests.py
   快速模式 export 10000、--full unset 回落缺省），激进规模口径：console tag=N；
   file logger=N（分片）+N/10（单目录对照）+2xN/100（S4-D）+1（S3 大缓冲）
   +N/500x8（S5 churn，建后即删但磁盘文件保留）→ 峰值约 1.11N+0.016N 个真实 .log 文件
@@ -77,7 +77,7 @@ def check(cond, msg):
 
 
 def stress_scale():
-    # 环境变量 YOMK_TEST_STRESS_SCALE（run_tests.sh 快速模式降规模用），
+    # 环境变量 YOMK_TEST_STRESS_SCALE（run_tests.py 快速模式降规模用），
     # 缺省 10 万，clamp 下限 1000
     env = os.environ.get("YOMK_TEST_STRESS_SCALE")
     if not env:
@@ -274,7 +274,7 @@ class StartGate:
 
 
 def test_tmp_root():
-    # 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退系统临时目录
+    # 测试临时根：run_tests.py 注入（test/test_logs/tmp），独立运行回退系统 临时目录
     return os.environ.get("YOMK_TEST_TMP_ROOT") or tempfile.gettempdir()
 
 

@@ -137,7 +137,7 @@ print(f"加载源: {origin}")
 EOF
         echo "==========================================="
         echo " YomkServerPy ${VERSION} 已安装到 ${TARGET_DIR}"
-        echo " 测试: ./test/run_tests.sh --prefix ${TARGET_DIR}"
+        echo " 测试: ./test/run_tests.py --prefix ${TARGET_DIR}"
         echo "==========================================="
     else
         echo "-- 开始安装到当前环境..."
@@ -152,7 +152,7 @@ assert actual == expect, f"版本不符: 实际 {actual}，预期 {expect}"
 print(f"安装冒烟通过: YomkServerPy {actual}（七域 import 正常）")
 EOF
         echo "==========================================="
-        echo " YomkServerPy 已安装到当前环境，可运行 ./test/run_tests.sh 验证"
+        echo " YomkServerPy 已安装到当前环境，可运行 ./test/run_tests.py 验证"
         echo "==========================================="
     fi
 else

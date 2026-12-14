@@ -94,7 +94,7 @@ def first_console_state(data):
 
 
 def test_tmp_root():
-    # 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退系统临时目录
+    # 测试临时根：run_tests.py 注入（test/test_logs/tmp），独立运行回退系统临时目录
     return os.environ.get("YOMK_TEST_TMP_ROOT") or tempfile.gettempdir()
 
 
@@ -348,7 +348,8 @@ def main():
 
     # 不可创建 dir 处置验证：init False -> Failed 且不注册幽灵 logger
     # Linux /proc 下嵌套新目录（非 root 必失败）/ Windows 非法文件名字符路径（不落盘即失败）
-    impossible_sub = os.path.join(tmp_dir, "lg1_impossible<dir", "sub")         if sys.platform == "win32" else "/proc/lg1_impossible/sub"
+    impossible_sub = os.path.join(tmp_dir, "lg1_impossible<dir",
+                                  "sub") if sys.platform == "win32" else "/proc/lg1_impossible/sub"
     bad_dir = log_mgr().dir(impossible_sub).file("lg1_bad_dir_logger").create()
     check(bad_dir == ResStatus.Failed
           and raw_logger("/YomkLogger/create_file_logger",

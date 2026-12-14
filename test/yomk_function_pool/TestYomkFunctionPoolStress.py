@@ -11,7 +11,7 @@ S5 API 端到端混合负载五相守恒）。
 - 计时用 time.perf_counter()
 - 吞吐仅以 [BASELINE] 行记录 ops/s，不断言 timing，仅断言守恒与正确性
 - 规模经 YOMK_TEST_STRESS_SCALE 环境变量参数化（缺省 100000，clamp 下限 1000），
-  与 run_tests.sh 快速模式（10000）/--full（缺省 10 万级）三档惯例一致
+  与 run_tests.py 快速 模式（10000）/--full（缺省 10 万级）三档惯例一致
 """
 
 import os
@@ -26,6 +26,7 @@ from yomk.fn_pool import fn_pool
 PASS = 0
 FAIL = 0
 
+
 def check(cond, name):
     """断言计数：[ OK ] / [FAIL] 行形态与全库测试一致。"""
     global PASS, FAIL
@@ -36,11 +37,13 @@ def check(cond, name):
         FAIL += 1
         print(f"[FAIL] {name}")
 
+
 def stress_scale():
     """YOMK_TEST_STRESS_SCALE 参数化（缺省 100000，clamp 下限 1000）。"""
     env = os.environ.get("YOMK_TEST_STRESS_SCALE")
     n = int(env) if env else 100000
     return n if n >= 1000 else 1000
+
 
 def record_baseline(section, ops, elapsed_ms):
     """[BASELINE] 吞吐记录（不断言 timing，环境相关）。"""
@@ -52,18 +55,23 @@ def record_baseline(section, ops, elapsed_ms):
 # 测试用函数
 # ============================================================================
 
+
 def stress_noop_func(msg):
     return Response(ResStatus.Succeeded, "ok")
 
+
 s2_exec = []  # 跨线程计数用 list.append（GIL 原子）
+
 
 def stress_count_func(msg):
     s2_exec.append(1)
     return Response(ResStatus.Succeeded, "ok")
 
+
 def make_name(prefix, index):
     """生成唯一函数名（前缀 + 序号）。"""
     return f"{prefix}{index}"
+
 
 def main():
     global PASS, FAIL
@@ -232,7 +240,8 @@ def main():
     for g in range(groups):
         # install 10
         for k in range(k_group_size):
-            resp = fn_pool().fn_name(make_name("s5_mix_", g * k_group_size + k)).fn(stress_noop_func).install()
+            resp = fn_pool().fn_name(make_name("s5_mix_", g * k_group_size + k)
+                                     ).fn(stress_noop_func).install()
             if resp == ResStatus.Succeeded:
                 reg_ok += 1
         # call 10
@@ -269,6 +278,7 @@ def main():
 
     print(f"\n=== Result: {PASS}/{PASS + FAIL} passed, {FAIL} failed ===")
     sys.exit(0 if FAIL == 0 else 1)
+
 
 if __name__ == "__main__":
     main()

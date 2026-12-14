@@ -59,7 +59,7 @@ def check(cond, msg):
 
 
 def test_tmp_root():
-    # 测试临时根：run_tests.sh 注入（test/test_logs/tmp），独立运行回退系统临时目录
+    # 测试临时根：run_tests.py 注入（test/test_logs/tmp），独立运行回退系统临时目录
     return os.environ.get("YOMK_TEST_TMP_ROOT") or tempfile.gettempdir()
 
 
@@ -76,7 +76,8 @@ def normalize_line(ln, lineno):
 
 def main():
     Succeeded = ResStatus.Succeeded
-    tmp_dir = os.path.join(test_tmp_root(), "yomk_logger_loc_" + str(os.getpid()))
+    tmp_dir = os.path.join(
+        test_tmp_root(), "yomk_logger_loc_" + str(os.getpid()))
 
     # 初始化框架（发射链依赖已 init 的服务路由：server().async_thread(1).init()）
     server().async_thread(1).init()
@@ -101,7 +102,8 @@ def main():
         if ret != Succeeded or not ln.endswith(
                 f"[{label}] [main] [{want}] {marker}"):
             s1_ok = False
-            print(f"       S1 {meth} 实际行: {ln!r} 期望尾部: ...[{label}] [main] [{want}] {marker}")
+            print(
+                f"       S1 {meth} 实际行: {ln!r} 期望尾部: ...[{label}] [main] [{want}] {marker}")
     check(s1_ok, "S1: 六级别 Succeeded + [tag] [行号] marker 精确（行号=发射行）")
 
     want = sys._getframe().f_lineno + 3
@@ -213,7 +215,8 @@ def main():
     check(matrix_ok, "S3: 8 组合开关矩阵前缀精确（含 --n 与 tag main 撞名仍命中）")
 
     # 收尾恢复默认（file=关/line=开/func=关）并实测一行
-    ret = log_mgr().location().show_file(False).show_line(True).show_func(False).apply()
+    ret = log_mgr().location().show_file(
+        False).show_line(True).show_func(False).apply()
     want = sys._getframe().f_lineno + 3
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):

@@ -379,8 +379,8 @@ class MyService(YomkService):
 
 1. **运行验证（代理轨道）**：工程目录 `bash check_env.sh`（环境/依赖就绪）→ `python3 main.py`（stdin 可为 /dev/null——`input()` 遇 EOF 走优雅关闭自动退出），启动日志（install func / started successfully / config name 等）输出正常、无未捕获异常；扩展以 staging 方式运行 `test/test_extension.py` 通过（方式见任务三「生成规则」）
 2. **测试约定**：工程 `test/` 内为独立可执行脚本，逐用例输出 `[PASS]/[FAIL]` 与 `Test Summary`，存在失败时退出码为 1；驱动侧 `print`，服务体内走日志通道
-3. **框架全量回归**（改动框架源码后，框架仓库内轨道）：框架仓库根 `./build_whl.sh --install` 一键构建安装 → `./test/run_tests.sh` 全量用例全绿 → `./test/run_examples.sh` 六示例冒烟全过（29/29 + 6/6 为验收口径）
-4. **静态检查**（改动框架源码后）：框架仓库根 `bash test/run_static_checks.sh`——ruff（E4/E7/E9/F 规则集，零告警）+ mypy（零告警）双门禁，输出 `[PASS]` 与日志目录
+3. **框架全量回归**（改动框架源码后，框架仓库内轨道）：框架仓库根 `./build_whl.sh --install` 一键构建安装 → `./test/run_tests.py` 全量用例全绿 → `./test/run_examples.py` 六示例冒烟全过（29/29 + 6/6 为验收口径）
+4. **静态检查**（改动框架源码后）：框架仓库根 `python3 test/run_static_checks.py`——ruff（E4/E7/E9/F 规则集，零告警）+ mypy（零告警）双门禁，输出 `[PASS]` 与日志目录
 
 ## 详细参考
 

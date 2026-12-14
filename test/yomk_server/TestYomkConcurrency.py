@@ -13,7 +13,7 @@ TestYomkConcurrency.py —— 多线程并发功能测试与持续压测
 7. N7 持续压测：8 线程混合操作（同步 ping / 异步 echo / service_names 内省）
    跨两个 server 实例，server2 在 100ms 后被并发 shutdown（连续两次调用顺带
    验证幂等）；总操作数读 YOMK_TEST_STRESS_SCALE（缺省 100000
-   10 万级，快速模式由 run_tests.sh 注入 10000，clamp 下限 1000）
+   10 万级，快速模式由 run_tests.py  注入 10000，clamp 下限 1000）
 
 语言机制说明：
 - "删除即停并发形态"（弱绑定回调判活 + "deleted or unregistered"

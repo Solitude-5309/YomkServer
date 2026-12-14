@@ -42,6 +42,7 @@ FAILED = 0
 EXEC_COUNT = []   # 计数 handler 执行总数（S2/S3/S4/S5）
 EXEC_IDS = []     # S1 专用：事件执行时的 eventId（handler 闭包持事件引用）
 
+
 def count_handler():
     def _handler(msg):
         EXEC_COUNT.append(1)
@@ -49,6 +50,8 @@ def count_handler():
     return _handler
 
 # ---- 文件级阻塞门：占住指定 loop 的工作线程制造确定性窗口 ----
+
+
 class Gate:
     def __init__(self):
         self.started = threading.Event()
@@ -58,7 +61,9 @@ class Gate:
         self.started.clear()
         self.release.clear()
 
+
 GATE = Gate()
+
 
 def gate_handler():
     def _handler(msg):
@@ -67,11 +72,14 @@ def gate_handler():
         return Response(ResStatus.Succeeded, "gate done")
     return _handler
 
+
 def wait_gate_started(timeout_s):
     return GATE.started.wait(timeout_s)
 
+
 def open_gate():
     GATE.release.set()
+
 
 def wait_until(pred, timeout_s):
     deadline = time.time() + timeout_s
@@ -104,6 +112,8 @@ def check(cond, msg):
         print("[ OK ]", msg)
 
 # ============ Section 1: 并发 post 计数守恒 + 赋号唯一（白盒，单 loop）============
+
+
 def section_1():
     del EXEC_IDS[:]
     loop = EventLoop()
@@ -129,7 +139,7 @@ def section_1():
     check(post_ok[0] == 320, "S1 并发 post 全部返回 0（320/320）")
 
     check(wait_until(lambda: "pending:0" in _info_line(loop,
-        "conc1", 0), 5.0), "S1 队列排空（drain 完成）")
+                                                       "conc1", 0), 5.0), "S1 队列排空（drain 完成）")
 
     ids = list(EXEC_IDS)
     check(len(ids) == 320, "S1 计数守恒：执行数==投递数（320/320，无丢失无重复）")
@@ -141,6 +151,8 @@ def section_1():
     loop.destroy()
 
 # ============ Section 2: 多 loop 并行（白盒，确定性）============
+
+
 def section_2():
     del EXEC_COUNT[:]
     GATE.reset()
@@ -173,6 +185,8 @@ def section_2():
     loop_b.destroy()
 
 # ============ Section 3: 并发 postWait（白盒）============
+
+
 def section_3():
     del EXEC_COUNT[:]
     loop = EventLoop()
@@ -185,7 +199,8 @@ def section_3():
 
     def waiter():
         for _k in range(10):
-            rc, resp = loop.post_wait(EventOpts("conc3", None, count_handler(), ""))
+            rc, resp = loop.post_wait(
+                EventOpts("conc3", None, count_handler(), ""))
             with stat_lock:
                 if rc == 0:
                     wait_rc_ok[0] += 1
@@ -212,6 +227,8 @@ def section_3():
     loop.destroy()
 
 # ============ Section 4: start/stop/post/postWait 混合 churn 无死锁（白盒）============
+
+
 def section_4():
     del EXEC_COUNT[:]
     loop = EventLoop()
@@ -230,7 +247,8 @@ def section_4():
     def waiter():
         for _k in range(100):
             # 停止态返回 (2, None) 被拒：事件未入队不计数，直接投下一个
-            rc_w, _resp_w = loop.post_wait(EventOpts("conc4", None, count_handler(), ""))
+            rc_w, _resp_w = loop.post_wait(
+                EventOpts("conc4", None, count_handler(), ""))
             if rc_w == 0:
                 with stat_lock:
                     accepted_wait[0] += 1
@@ -249,7 +267,7 @@ def section_4():
     for th in workers:
         th.start()
     for th in workers:
-        th.join()  # 死锁将表现为 join 卡死，由 run_tests.sh 超时兜底判 FAIL
+        th.join()  # 死锁将表现为 join 卡死，由 run_tests.py 超时兜底判 FAIL
 
     check(loop.start() == 0, "S4 churn 结束后确保运行态（幂等）")
     expected = accepted_post[0] + accepted_wait[0]
@@ -263,6 +281,8 @@ def section_4():
     loop.destroy()
 
 # ============ Section 5: API 层并发投递 + 内省轮询 ============
+
+
 def section_5():
     del EXEC_COUNT[:]
     server_api().async_thread(1).init()
@@ -320,6 +340,7 @@ def section_5():
           ResStatus.Succeeded, "S5 DESTROY conc_loop 返回 Succeeded")
     server_api().shutdown()
 
+
 def main():
     section_1()
     section_2()
@@ -330,6 +351,7 @@ def main():
     print("TestYomkEventLoopConcurrency all check passed." if FAILED == 0
           else f"TestYomkEventLoopConcurrency FAILED ({FAILED} checks failed).")
     sys.exit(0 if FAILED == 0 else 1)
+
 
 if __name__ == "__main__":
     main()
