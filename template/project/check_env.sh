@@ -21,7 +21,7 @@ if python3 -c "import yomk.server" 2>/dev/null; then
     echo "    python3 ${PROJECT_ROOT}/main.py"
 else
     echo "错误: 无法导入 yomk.server（当前环境未安装 YomkServerPy）"
-    echo "提示: 在 YomkServerPy 源码仓库根执行 ./build_whl.sh --install 一键构建安装，"
+    echo "提示: 在 YomkServerPy 源码仓库根执行 ./build_whl.sh 一键构建安装，"
     echo "  或 python3 -m pip install <yomkserverpy whl 路径>"
     exit 1
 fi

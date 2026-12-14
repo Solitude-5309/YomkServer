@@ -28,7 +28,7 @@ REPO_DIR = TEST_DIR.parent
 
 INSTALL_HINT = (
     "环境中未找到 YomkServerPy，请先安装:\n"
-    "  ./build_whl.sh --install                                            "
+    "  ./build_whl.sh                                                      "
     "一键构建 + pip 安装 + import 冒烟\n"
     "或用 --prefix DIR 显式指定本地产物目录测试"
 )
@@ -65,7 +65,7 @@ def resolve_target(prefix: str) -> tuple[Path, str, str]:
         if site_dir is None:
             fail(
                 f"未在 {p} 找到安装面（直装布局 yomk/ 或前缀布局 "
-                f"lib/pythonX.Y/site-packages），请先安装: ./build_whl.sh --install"
+                f"lib/pythonX.Y/site-packages），请先安装: ./build_whl.sh"
             )
         existing = os.environ.get("PYTHONPATH", "")
         os.environ["PYTHONPATH"] = (

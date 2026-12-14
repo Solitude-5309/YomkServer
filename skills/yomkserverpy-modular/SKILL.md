@@ -7,9 +7,9 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 
 ## 分发与适用版本
 
-- 本 skill 面向基于 YomkServerPy 开发的下游用户（人类开发者与 AI 助手），**可被下游工程携带使用**：`template/`、`examples/`、`docs/`、`test/run_*.sh` 质量工具均属框架仓库（YomkServerPy 仓库），下游仓库中不存在属正常现象，不影响本 skill 的使用（生成工程/扩展时按 [examples.md](examples.md) 逐文件生成即可）。
+- 本 skill 面向基于 YomkServerPy 开发的下游用户（人类开发者与 AI 助手），**可被下游工程携带使用**：`template/`、`examples/`、`docs/`、`test/run_*.py` 质量工具均属框架仓库（YomkServerPy 仓库），下游仓库中不存在属正常现象，不影响本 skill 的使用（生成工程/扩展时按 [examples.md](examples.md) 逐文件生成即可）。
 - **适用 YomkServerPy ≥ 2.6.2**（verified 2026-12-04，框架版本经 `yomk.server.__version__` 查询，唯一来源 pyproject.toml）；框架破坏性变更时本 skill 随框架版本同步升级。
-- **前置条件**：Ubuntu 22.04、Python ≥ 3.10、YomkServerPy 已安装（框架仓库 `./build_whl.sh --install` 一键或 `pip install` whl）；`sudo` 仅扩展 `install.sh` 写 site-packages 阶段按需使用。
+- **前置条件**：Ubuntu 22.04、Python ≥ 3.10、YomkServerPy 已安装（框架仓库 `./build_whl.sh` 一键或 `pip install` whl）；`sudo` 仅扩展 `install.sh` 写 site-packages 阶段按需使用。
 - **已验证编译器**：GCC 9~13 / Clang 11~15（Ubuntu 22.04）、MSVC v141 / v142 / v143 / v145（Windows，VS2017~VS2026），均通过完整构建 + 全量测试；下游任选其一即可，构建指定方式与完整矩阵见框架仓库 README「跨平台编译测试矩阵」。
 - frontmatter description 中的英文片段为 AI 检索触发词，正文知识均为中文。
 
@@ -379,7 +379,7 @@ class MyService(YomkService):
 
 1. **运行验证（代理轨道）**：工程目录 `bash check_env.sh`（环境/依赖就绪）→ `python3 main.py`（stdin 可为 /dev/null——`input()` 遇 EOF 走优雅关闭自动退出），启动日志（install func / started successfully / config name 等）输出正常、无未捕获异常；扩展以 staging 方式运行 `test/test_extension.py` 通过（方式见任务三「生成规则」）
 2. **测试约定**：工程 `test/` 内为独立可执行脚本，逐用例输出 `[PASS]/[FAIL]` 与 `Test Summary`，存在失败时退出码为 1；驱动侧 `print`，服务体内走日志通道
-3. **框架全量回归**（改动框架源码后，框架仓库内轨道）：框架仓库根 `./build_whl.sh --install` 一键构建安装 → `./test/run_tests.py` 全量用例全绿 → `./test/run_examples.py` 六示例冒烟全过（29/29 + 6/6 为验收口径）
+3. **框架全量回归**（改动框架源码后，框架仓库内轨道）：框架仓库根 `./build_whl.sh` 一键构建安装 → `./test/run_tests.py` 全量用例全绿 → `./test/run_examples.py` 六示例冒烟全过（29/29 + 6/6 为验收口径）
 4. **静态检查**（改动框架源码后）：框架仓库根 `python3 test/run_static_checks.py`——ruff（E4/E7/E9/F 规则集，零告警）+ mypy（零告警）双门禁，输出 `[PASS]` 与日志目录
 
 ## 详细参考

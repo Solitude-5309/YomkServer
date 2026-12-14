@@ -449,7 +449,7 @@ if python3 -c "import yomk.server" 2>/dev/null; then
     echo "    python3 ${PROJECT_ROOT}/main.py"
 else
     echo "错误: 无法导入 yomk.server（当前环境未安装 YomkServerPy）"
-    echo "提示: 在 YomkServerPy 源码仓库根执行 ./build_whl.sh --install 一键构建安装，"
+    echo "提示: 在 YomkServerPy 源码仓库根执行 ./build_whl.sh 一键构建安装，"
     echo "  或 python3 -m pip install <yomkserverpy whl 路径>"
     exit 1
 fi
@@ -472,8 +472,8 @@ YomkServerPy 是基于 Python 的模块化服务开发框架，核心设计理�
 
 ```bash
 # 在 YomkServerPy 源码目录下，一键构建安装（whl 构建进当前环境 site-packages）
-./build_whl.sh --install
-# 或分步: ./build_whl.sh && python3 -m pip install dist/yomkserverpy-*.whl
+./build_whl.sh
+# 或分步: python3 -m build --wheel --outdir dist . && python3 -m pip install dist/yomkserverpy-*.whl
 ```
 
 安装后进当前环境 site-packages，任意终端可 `import yomk.server`，无需额外环境变量配置。
