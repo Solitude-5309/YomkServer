@@ -35,7 +35,7 @@ YomkServerPy 是 YomkServer 的 Python 版本：纯 Python 实现、无编译期
 | `skills/yomkserverpy-modular/` | 模块化使用 skill：SKILL.md、reference.md、examples.md |
 | `test/` | 测试集合与一键测试脚本 `run_tests.py`（纯 Python 跨平台单实现） |
 | `docs/` | 使用文档分片（每域一篇，[索引](docs/README.md)）；内省描述惯例见 [YomkServer.md](docs/YomkServer.md#内省描述惯例第四参-description) |
-| `build_whl.sh`、`pyproject.toml`、`setup.py` | whl 打包面：pip 生态唯一分发形态（一键构建安装） |
+| `build_whl.py`、`pyproject.toml`、`setup.py` | whl 打包面：pip 生态唯一分发形态（一键构建安装，纯 Python 跨平台） |
 
 ---
 
@@ -332,8 +332,8 @@ YomkServerPy 为纯 Python 包，唯一分发形态 = pip 安装 whl（`py3-none
 ### 一键构建安装（推荐）
 
 ```bash
-./build_whl.sh                # 构建 + pip 安装到当前环境 + 七域 import 冒烟断言
-./build_whl.sh --target DIR   # 同上，安装到指定目录（直装布局，装前自动清理旧 yomk/）
+python build_whl.py             # 构建 + pip 安装到当前环境 + 七域 import 冒烟断言
+python build_whl.py --target DIR   # 同上，安装到指定目录（直装布局，装前自动清理旧 yomk/）
 ```
 
 ### 分步（手动执行等价命令）
@@ -502,4 +502,4 @@ L13 起旧伞门面已删除，按域显式导入替代：
 
 - 命名空间守卫：`yomk/`、`yomk/msgs/`、`yomk/url/` 三层无 `__init__.py` 是合并的前提，扩展仓库自带任一则遮蔽框架其它子包
 - 第三方运行时服务**不做隐式发现**：框架只拉起 5 个内置服务，扩展服务须由使用方显式 `server().srv(ExtService).create()` 注册
-- 完整可运行模板见 `template/extension/`（`src/yomk/msgs/extension` + `src/yomk/extension` + `src/yomk/url/extension` + 安装/测试脚本），其 `install.sh` 内置命名空间守卫与导入冒烟
+- 完整可运行模板见 `template/extension/`（`src/yomk/msgs/extension` + `src/yomk/extension` + `src/yomk/url/extension` + 打包面与测试脚本），其 `pyproject.toml` + `build_whl.py` 打包面内置命名空间守卫与三域导入冒烟

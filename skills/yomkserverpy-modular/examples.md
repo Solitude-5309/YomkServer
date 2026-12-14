@@ -34,7 +34,7 @@ TemplateProject/
 │   └── TypeDefine.py
 ├── test/
 ├── scripts/
-├── check_env.sh
+├── check_yomk_server.py
 └── README.md
 ```
 
@@ -424,35 +424,56 @@ class ConfigService(YomkService):
 }
 ```
 
-### check_env.sh
-```bash
-#!/bin/bash
-# 环境检查脚本
-# 用法: bash check_env.sh（在任意目录执行均可）
-# 检查 YomkServerPy 运行环境（PYTHONPATH 由框架安装环节配置，本脚本只做检查）
+### check_yomk_server.py
+```python
+#!/usr/bin/env python3
+"""工程环境检查脚本。
+
+用法: python3 check_yomk_server.py（在任意目录执行均可）
+检查 YomkServerPy 运行环境（whl 安装后天然可达，本脚本只做检查）
+跨平台: 原 bash 时代结束，Windows 直接 python check_yomk_server.py
+"""
+import importlib.util
+import sys
+from pathlib import Path
 
 # 工程根 = 本脚本所在目录（绝对路径，供结尾启动命令整行复制，不依赖调用方 cwd）
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT = Path(__file__).resolve().parent
 
-echo "== YomkServerPy 环境检查 =="
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "错误: 未找到 python3"
-    exit 1
-fi
-echo "-- python3: $(python3 --version 2>&1)"
+def setup_stdio() -> None:
+    """stdout 统一 UTF-8（Windows 控制台默认代码页可能为 GBK）。"""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-if python3 -c "import yomk.server" 2>/dev/null; then
-    echo "-- yomk 命名空间锚点: yomk.__file__ = $(python3 -c 'import yomk; print(getattr(yomk, "__file__", None))')（None 即 PEP 420 命名空间包正常形态）"
-    echo "-- 框架版本: $(python3 -c 'import yomk.server; print(yomk.server.__version__)')"
-    echo "环境检查通过，复制以下整行启动工程（在任意目录均可执行）："
-    echo "    python3 ${PROJECT_ROOT}/main.py"
-else
-    echo "错误: 无法导入 yomk.server（当前环境未安装 YomkServerPy）"
-    echo "提示: 在 YomkServerPy 源码仓库根执行 ./build_whl.sh 一键构建安装，"
-    echo "  或 python3 -m pip install <yomkserverpy whl 路径>"
-    exit 1
-fi
+
+def main() -> int:
+    setup_stdio()
+    print("== YomkServerPy 环境检查 ==")
+    print(f"-- python: {sys.version.split()[0]}（{sys.executable}）")
+
+    spec = importlib.util.find_spec("yomk.server")
+    if spec is None or not spec.origin:
+        print("错误: 无法导入 yomk.server（当前环境未安装 YomkServerPy）")
+        print("提示: 在 YomkServerPy 源码仓库根执行 python build_whl.py 一键构建安装，")
+        print("  或 python -m pip install <yomkserverpy whl 路径>")
+        return 1
+
+    import yomk
+    import yomk.server
+
+    print(
+        f"-- yomk 命名空间锚点: yomk.__file__ = {getattr(yomk, '__file__', None)}"
+        "（None 即 PEP 420 命名空间包正常形态）"
+    )
+    print(f"-- 框架版本: {yomk.server.__version__}")
+    print("环境检查通过，复制以下整行启动工程（在任意目录均可执行）：")
+    print(f"    python {PROJECT_ROOT / 'main.py'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 ```
 
 ### README.md
@@ -472,8 +493,8 @@ YomkServerPy 是基于 Python 的模块化服务开发框架，核心设计理�
 
 ```bash
 # 在 YomkServerPy 源码目录下，一键构建安装（whl 构建进当前环境 site-packages）
-./build_whl.sh
-# 或分步: python3 -m build --wheel --outdir dist . && python3 -m pip install dist/yomkserverpy-*.whl
+python build_whl.py
+# 或分步: python -m build --wheel --outdir dist . && python -m pip install dist/yomkserverpy-*.whl
 ```
 
 安装后进当前环境 site-packages，任意终端可 `import yomk.server`，无需额外环境变量配置。
@@ -496,7 +517,7 @@ TemplateProject/
 │   └── TypeDefine.py       # 公共常量定义（含工程版本号 APP_VERSION）
 ├── test/                   # 单元测试文件
 ├── scripts/                # 项目辅助脚本
-├── check_env.sh            # 环境检查脚本
+├── check_yomk_server.py     # 环境检查脚本
 └── README.md
 ```
 
@@ -511,12 +532,12 @@ TemplateProject/
 ## Linux 运行
 
 ```bash
-bash check_env.sh          # 检查 YomkServerPy 运行环境（PYTHONPATH 由框架安装环节配置），
-                           # 通过时输出可直接复制的启动命令
+python3 check_yomk_server.py # 检查 YomkServerPy 运行环境（whl 安装后天然可达），
+                             # 通过时输出可直接复制的启动命令
 python3 main.py
 ```
 
-`check_env.sh` 检查 python3 可用性并验证 `import yomk.server`（含命名空间锚点），输出框架版本；失败时提示 PYTHONPATH 应指向的 site-packages 路径。
+`check_yomk_server.py` 验证 `import yomk.server` 可达（含命名空间锚点），输出框架版本与解释器信息；失败时提示安装命令。
 
 ## 演示的框架要素
 
@@ -1056,7 +1077,7 @@ log_mgr().location().show_file(True).show_func(True).apply()   # [main.py:42:<mo
 
 ## 示例7：创建扩展库（yomk 命名空间并入形态）
 
-扩展为 yomk 命名空间并入形态：独立仓库源树只写 `src/yomk/<域>/`（运行时服务 + 可选 builder）、`src/yomk/msgs/<域>/`（消息类型）与 `src/yomk/url/<域>/`（URL 常量池，并入框架 `yomk.url` 常量池）三个叶子目录，`install.sh` 按 PEP 420 命名空间合并装入 YomkServerPy 的 site-packages/yomk/ 下（与框架子包平级共存，不动框架文件），安装后任意终端可 `from yomk.<域> import ExtensionService`。占位符替换：域名 `extension` → 用户指定名（snake_case；域目录、import、服务类 `ExtensionService`、消息类 `ExtEchoReq`/`ExtEchoRsp` 同步替换）。纪律：**不得创建或覆盖** `yomk/__init__.py`、`yomk/msgs/__init__.py` 或 `yomk/url/__init__.py`；扩展服务由使用方**显式注册**（框架不做隐式发现）；调用方**推荐优先**使用统一请求接口 `server().url(EXTENSION_ECHO).msg(ExtEchoReq("hello ext")).request()`（builder 为模块自有 API 的可选件）。内省描述（五章节 `*_DESC`）为推荐惯例而非强制，模板作为示例填写。
+扩展为 yomk 命名空间并入形态：独立仓库源树只写 `src/yomk/<域>/`（运行时服务 + 可选 builder）、`src/yomk/msgs/<域>/`（消息类型）与 `src/yomk/url/<域>/`（URL 常量池，并入框架 `yomk.url` 常量池）三个叶子目录，通过扩展自带 pyproject.toml 打包面 + build_whl.py 构建 whl 并装入 YomkServerPy 所在环境（pip 合并安装，PEP 420 命名空间与框架子包平级合并，不动框架文件），安装后任意终端可 `from yomk.<域> import ExtensionService`。占位符替换：域名 `extension` → 用户指定名（snake_case；域目录、import、服务类 `ExtensionService`、消息类 `ExtEchoReq`/`ExtEchoRsp` 同步替换）。纪律：**不得创建或覆盖** `yomk/__init__.py`、`yomk/msgs/__init__.py` 或 `yomk/url/__init__.py`；扩展服务由使用方**显式注册**（框架不做隐式发现）；调用方**推荐优先**使用统一请求接口 `server().url(EXTENSION_ECHO).msg(ExtEchoReq("hello ext")).request()`（builder 为模块自有 API 的可选件）。内省描述（五章节 `*_DESC`）为推荐惯例而非强制，模板作为示例填写。
 
 ### 目录结构（模板实名）
 
@@ -1080,7 +1101,8 @@ ExtensionName/
 │       └── py.typed
 ├── test/
 │   └── test_extension.py   # 测试程序（就地运行，不随扩展安装）
-├── install.sh                       # 扩展安装脚本（交互式，含命名空间守卫）
+├── pyproject.toml                  # 扩展打包面（whl 只含三棵叶子树，版本唯一来源 [project] version）
+├── build_whl.py                    # 构建 + 安装脚本（守卫 + 产物校验 + pip 安装 + import 冒烟）
 └── README.md
 ```
 
@@ -1409,111 +1431,334 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-### install.sh
-```bash
-#!/bin/bash
-# 第三方扩展安装脚本（交互式）
-# 用法: bash install.sh
-# 交互询问 YomkServerPy 安装路径（site 目录或前缀路径），默认动态探测当前环境 yomk 包所在位置，可修改
-# 扩展源树布局为 src/yomk/msgs/extension/（消息）+ src/yomk/extension/（运行时）
-# + src/yomk/url/extension/（URL 常量池，并入框架 yomk.url 常量池），按 PEP 420 命名空间
-# 并入框架 site-packages/yomk/（与框架子包平级共存，合并安装，不动框架文件）
-# 安装后任意终端可 import yomk.extension / yomk.msgs.extension / yomk.url.extension
+### pyproject.toml
+```toml
+# YomkServerPy 第三方扩展打包面（模板实名: YomkServerPyExtension / extension 域）
+# 扩展为 yomk 命名空间并入形态: whl 只含扩展自身三棵叶子树
+# （yomk/extension/、yomk/msgs/extension/、yomk/url/extension/），pip 安装后
+# 与框架子包平级合并（PEP 420 命名空间，不动框架文件）；卸载 pip uninstall 即可
+# 版本唯一来源: 本文件 [project] version（须与 src/yomk/extension/__init__.py
+# 的 __version__ 常量一致，build_whl.py 校验断言）
+# 下游生成扩展时替换: name（项目名）、version、description、域名目录
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
 
-# 路径规范化：展开 ~ 、相对路径补全
-_normalize_path() {
-    local p="$1"
-    p="${p/#\~/$HOME}"
-    if [[ -n "${p}" && "${p}" != /* ]]; then
-        p="$(pwd)/${p}"
-    fi
-    echo "${p}"
-}
+[project]
+name = "YomkServerPyExtension"
+version = "0.0.1"
+description = "YomkServerPy 第三方扩展示例（extension 域: 运行时服务 + 消息 + URL 常量池）"
+readme = "README.md"
+requires-python = ">=3.10"
 
-# 默认框架安装路径：动态探测当前环境 yomk 包所在的 site 目录（whl 安装天然可达），
-# 探测失败回退交互输入
-DETECTED_SITE="$(python3 -c "import yomk.server, os; print(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(yomk.server.__file__)))))" 2>/dev/null || true)"
-if [ -n "${DETECTED_SITE}" ]; then
-    echo "-- 探测到框架安装目录（当前环境 yomk 包所在 site）: ${DETECTED_SITE}"
-else
-    echo "提示: 当前环境未检测到 yomk.server，请手动输入框架安装路径"
-fi
+# 只打包扩展自身叶子树（include 白名单），绝不带上框架命名空间段的三层
+# __init__.py（构建前 build_whl.py 另有源树守卫双保险）
+[tool.setuptools]
+package-dir = {"" = "src"}
 
-read -r -p "请输入 YomkServerPy 安装路径 [默认: ${DETECTED_SITE:-无}]: " _INPUT_PREFIX
-YOMK_SERVER_PATH="$(_normalize_path "${_INPUT_PREFIX:-${DETECTED_SITE}}")"
-unset _INPUT_PREFIX
-if [ -z "${YOMK_SERVER_PATH}" ]; then
-    echo "错误: 未指定 YomkServerPy 安装路径"
-    exit 1
-fi
-echo "-- YomkServerPy 安装路径: ${YOMK_SERVER_PATH}"
+[tool.setuptools.packages.find]
+where = ["src"]
+include = [
+    "yomk.extension",
+    "yomk.extension.*",
+    "yomk.msgs.extension",
+    "yomk.msgs.extension.*",
+    "yomk.url.extension",
+    "yomk.url.extension.*",
+]
+namespaces = true
 
-# 探测 site-packages 目录：兼容两种布局——
-#   a) 直装布局（whl 安装 / pip --target，路径下即 yomk/）
-#   b) 前缀布局（<prefix>/lib/pythonX.Y/site-packages，如 venv）
-SITE_PACKAGES=""
-if [ -d "${YOMK_SERVER_PATH}/yomk" ]; then
-    SITE_PACKAGES="${YOMK_SERVER_PATH}"
-else
-    SITE_PACKAGES="$(ls -d "${YOMK_SERVER_PATH}"/lib/python*/site-packages 2>/dev/null | head -n 1)"
-fi
-if [ -z "${SITE_PACKAGES}" ] || [ ! -d "${SITE_PACKAGES}/yomk" ]; then
-    echo "错误: 未找到 site-packages 目录（尝试过直装布局 ${YOMK_SERVER_PATH} 与前缀布局 ${YOMK_SERVER_PATH}/lib/pythonX.Y/site-packages）"
-    exit 1
-fi
+[tool.setuptools.package-data]
+"*" = ["*.pyi", "py.typed"]
+```
 
-# 校验框架新包（PEP 420 命名空间包：yomk/ 顶层无 __init__.py，域入口就位）
-if [ ! -f "${SITE_PACKAGES}/yomk/server/__init__.py" ] || [ ! -d "${SITE_PACKAGES}/yomk/msgs" ]; then
-    echo "错误: site-packages 中未找到 yomk 命名空间包: ${SITE_PACKAGES}"
-    exit 1
-fi
-echo "-- 框架新包校验通过: ${SITE_PACKAGES}/yomk"
+### build_whl.py
+```python
+#!/usr/bin/env python3
+"""第三方扩展 whl 打包安装脚本（模板实名: YomkServerPyExtension / extension 域）。
 
-# 命名空间守卫：扩展仓库自身不得带 yomk/__init__.py、yomk/msgs/__init__.py 或 yomk/url/__init__.py
-# （会破坏 PEP 420 合并，遮蔽框架其它子包）
-if [ -f "${SCRIPT_DIR}/src/yomk/__init__.py" ] || [ -f "${SCRIPT_DIR}/src/yomk/msgs/__init__.py" ] \
-   || [ -f "${SCRIPT_DIR}/src/yomk/url/__init__.py" ]; then
-    echo "错误: 扩展源树含 yomk/__init__.py / yomk/msgs/__init__.py / yomk/url/__init__.py，违反命名空间包纪律，禁止安装"
-    exit 1
-fi
+用法:
+  python3 build_whl.py              构建 + 安装到当前环境（框架所在 site-packages）+ import 冒烟
+  python3 build_whl.py --target DIR 构建 + 安装到指定目录（直装布局，DIR 须已含框架）+ import 冒烟
+说明:
+  - 扩展为 yomk 命名空间并入形态: whl 只含扩展自身三棵叶子树
+    （yomk/extension/、yomk/msgs/extension/、yomk/url/extension/），pip 安装后
+    与框架子包平级合并（不动框架文件）；卸载 pip uninstall YomkServerPyExtension 即可
+  - 版本唯一来源: 本目录 pyproject.toml [project] version（与
+    src/yomk/extension/__init__.py 的 __version__ 常量一致，校验断言）
+  - 命名空间守卫: 构建前检查扩展源树不得含 yomk/__init__.py、yomk/msgs/__init__.py、
+    yomk/url/__init__.py（会遮蔽框架其它子包，PEP 420 合并被破坏）
+功能:
+  1. 框架就位探测（缺省模式要求当前环境 yomk.server 可达；--target 模式要求
+     DIR 下已有框架 yomk/——扩展与框架同面合并安装）
+  2. 依赖检查（python -m build 缺失时交互询问自动安装）+ 版本解析
+  3. 命名空间守卫 -> 构建 -> 产物校验（三棵叶子树在 whl、三层 __init__.py 不在、
+     扩展 __init__.py 版本与 pyproject 一致）
+  4. pip 安装（缺省当前环境 / --target DIR 直装布局，装前清理扩展旧叶子）+ 三域 import 冒烟
+跨平台: 原 install.sh 时代结束，Windows 直接 python build_whl.py
+"""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
 
-# 安装目录不可写时（如系统级 site-packages）使用 sudo 执行安装
-SUDO=""
-if [ ! -w "${SITE_PACKAGES}" ]; then
-    SUDO="sudo"
-fi
+REPO_DIR = Path(__file__).resolve().parent
+DIST_DIR = REPO_DIR / "dist"
+SRC_DIR = REPO_DIR / "src"
 
-# 合并安装（幂等覆盖：仅落扩展自身文件，不删框架文件）
-if [ -d "${SITE_PACKAGES}/yomk/extension" ]; then
-    echo "-- 移除旧版本: ${SITE_PACKAGES}/yomk/extension"
-    ${SUDO} rm -rf "${SITE_PACKAGES}/yomk/extension"
-fi
-if [ -d "${SITE_PACKAGES}/yomk/msgs/extension" ]; then
-    echo "-- 移除旧版本: ${SITE_PACKAGES}/yomk/msgs/extension"
-    ${SUDO} rm -rf "${SITE_PACKAGES}/yomk/msgs/extension"
-fi
-if [ -d "${SITE_PACKAGES}/yomk/url/extension" ]; then
-    echo "-- 移除旧版本: ${SITE_PACKAGES}/yomk/url/extension"
-    ${SUDO} rm -rf "${SITE_PACKAGES}/yomk/url/extension"
-fi
-${SUDO} cp -R "${SCRIPT_DIR}/src/yomk/extension" "${SITE_PACKAGES}/yomk/"
-${SUDO} cp -R "${SCRIPT_DIR}/src/yomk/msgs/extension" "${SITE_PACKAGES}/yomk/msgs/"
-${SUDO} cp -R "${SCRIPT_DIR}/src/yomk/url/extension" "${SITE_PACKAGES}/yomk/url/"
+# 与框架 build_whl.py 同源: pyproject.toml [project] version 解析
+PYPROJECT_VERSION_RE = re.compile(r'^version = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
 
-# 安装后验证：新终端等价环境（仅 PYTHONPATH 指向 site-packages）下导入扩展域与 URL 常量池
-if PYTHONPATH="${SITE_PACKAGES}" python3 -c "import yomk.extension, yomk.msgs.extension, yomk.url.extension; print('扩展版本:', yomk.extension.__version__)" 2>/dev/null; then
-    echo "-- 扩展导入验证通过"
-else
-    echo "错误: 扩展安装后无法导入，错误详情:"
-    PYTHONPATH="${SITE_PACKAGES}" python3 -c "import yomk.extension, yomk.msgs.extension, yomk.url.extension"
-    exit 1
-fi
+# 扩展叶子树（模板实名 extension 域；下游替换域名时三棵同步替换）
+TREES = ("yomk/extension", "yomk/msgs/extension", "yomk/url/extension")
+# 命名空间守卫: 框架命名空间段三层 __init__.py（扩展源树绝不允许出现）
+NAMESPACE_GUARDS = (
+    SRC_DIR / "yomk" / "__init__.py",
+    SRC_DIR / "yomk" / "msgs" / "__init__.py",
+    SRC_DIR / "yomk" / "url" / "__init__.py",
+)
 
-echo "安装完成，扩展已并入框架 yomk 命名空间，新开任意终端即可 import yomk.extension / yomk.msgs.extension / yomk.url.extension"
-echo "运行以下命令验证："
-echo "    python3 ${SCRIPT_DIR}/test/test_extension.py"
+# 三域 import 冒烟（环境模式: 框架 + 扩展版本双断言）
+SMOKE_ENV = """\
+import sys
+import yomk.server, yomk.msgs.server
+import yomk.extension, yomk.msgs.extension, yomk.url.extension
+expect = sys.argv[1]
+actual = yomk.extension.__version__
+assert actual == expect, f"扩展版本不符: 实际 {actual}，预期 {expect}"
+print(f"扩展安装冒烟通过: YomkServerPyExtension {actual}（三域 import 正常，框架 {yomk.server.__version__}）")
+"""
+
+# --target 直装布局冒烟: PYTHONPATH 隔离 + 加载源断言（三棵叶子树全部命中 DIR）
+SMOKE_TARGET = """\
+import sys
+import yomk.server, yomk.msgs.server
+import yomk.extension, yomk.msgs.extension, yomk.url.extension
+expect, target = sys.argv[1], sys.argv[2]
+origin = str(yomk.extension.__file__)
+assert origin.startswith(target), f"扩展加载源未命中安装目录: {origin}"
+actual = yomk.extension.__version__
+assert actual == expect, f"扩展版本不符: 实际 {actual}，预期 {expect}"
+print(f"扩展安装冒烟通过: YomkServerPyExtension {actual}（三域 import 正常）")
+print(f"加载源: {origin}")
+"""
+
+
+def setup_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+def fail(msg: str) -> None:
+    print(f"错误: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        prog="build_whl.py",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=__doc__,
+    )
+    parser.add_argument(
+        "--target", "-t", metavar="DIR", default="",
+        help="安装到指定目录（直装布局，DIR 须已含框架 yomk/；缺省安装到当前环境）",
+    )
+    return parser.parse_args()
+
+
+def ensure_framework(target: str) -> None:
+    """框架就位探测: 缺省模式查当前环境，--target 模式查 DIR/yomk/server/__init__.py。"""
+    if target:
+        if not (Path(target) / "yomk" / "server" / "__init__.py").is_file():
+            fail(
+                f"--target 指向的目录未包含框架 yomk/（{target}/yomk/server/__init__.py 缺失），"
+                "请先用框架仓库 build_whl.py --target 安装框架到同一目录"
+            )
+        print(f"-- 框架就位（直装布局）: {target}/yomk")
+    else:
+        probe = subprocess.run(
+            [sys.executable, "-c", "import yomk.server"], capture_output=True
+        )
+        if probe.returncode != 0:
+            fail(
+                "当前环境未安装 YomkServerPy（扩展与框架同面合并安装，请先装框架）:\n"
+                "  在框架源码仓库根执行 python build_whl.py 一键构建安装，\n"
+                "  或 python -m pip install <yomkserverpy whl 路径>"
+            )
+        version_out = subprocess.run(
+            [sys.executable, "-c", "import yomk.server; print(yomk.server.__version__)"],
+            capture_output=True, text=True, check=True,
+        )
+        print(f"-- 框架就位（当前环境）: YomkServerPy {version_out.stdout.strip()}")
+
+
+def ensure_build_dep() -> None:
+    probe = subprocess.run(
+        [sys.executable, "-m", "build", "--version"], capture_output=True
+    )
+    if probe.returncode == 0:
+        print("-- 依赖检查通过: python3 -m build 可用")
+        return
+    print("-- 检测到缺失依赖: python3 -m build (pip 包 build)")
+    if not sys.stdin.isatty():
+        fail("非交互环境无法自动安装，请手动执行:\n   python3 -m pip install build")
+    answer = input("   是否自动安装？[Y/n]，默认: Y ").strip().lower()
+    if answer.startswith("n"):
+        fail("已取消自动安装，请手动执行: python3 -m pip install build")
+    try:
+        subprocess.run([sys.executable, "-m", "pip", "install", "build"], check=True)
+    except subprocess.CalledProcessError:
+        fail("依赖 build 安装失败")
+    recheck = subprocess.run(
+        [sys.executable, "-m", "build", "--version"], capture_output=True
+    )
+    if recheck.returncode != 0:
+        fail("依赖 build 安装后仍不可用")
+    print("-- 依赖安装完成")
+
+
+def namespace_guard() -> None:
+    """扩展源树不得含框架命名空间段三层 __init__.py（遮蔽框架其它子包）。"""
+    leaked = [str(p.relative_to(REPO_DIR)) for p in NAMESPACE_GUARDS if p.is_file()]
+    if leaked:
+        fail(
+            f"扩展源树含框架命名空间段 __init__.py: {leaked}，违反 PEP 420 命名空间纪律，"
+            "禁止打包（会遮蔽框架其它子包）"
+        )
+    print("-- 命名空间守卫通过: 扩展源树无 yomk/msgs/url 三层 __init__.py")
+
+
+def project_version() -> str:
+    text = (REPO_DIR / "pyproject.toml").read_text(encoding="utf-8")
+    match = PYPROJECT_VERSION_RE.search(text)
+    if match is None:
+        fail("无法从 pyproject.toml 解析 [project] version——版本唯一来源缺失")
+    return match.group(1)
+
+
+def build_wheel() -> Path:
+    print("-- 开始构建扩展 whl...")
+    shutil.rmtree(REPO_DIR / "build_whl", ignore_errors=True)
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "build", "--wheel", "--outdir", str(DIST_DIR), "."],
+            cwd=str(REPO_DIR),
+            check=True,
+        )
+    except subprocess.CalledProcessError:
+        fail("扩展 whl 构建失败")
+    candidates = sorted(DIST_DIR.glob("yomkserverpyextension-*-py3-none-any.whl"))
+    if not candidates:
+        actual = " ".join(p.name for p in sorted(DIST_DIR.glob("*")))
+        fail(f"未找到预期产物 yomkserverpyextension-*-py3-none-any.whl（实际产物: {actual}）")
+    return candidates[-1]
+
+
+def verify_wheel(whl_path: Path, version: str) -> None:
+    """产物校验: 三棵叶子树在 whl + 三层 __init__.py 不在 + 版本与 __init__.py 常量一致。"""
+    with zipfile.ZipFile(whl_path) as archive:
+        names = archive.namelist()
+        for tree in TREES:
+            assert any(n.startswith(f"{tree}/") for n in names), f"whl 缺失叶子树 {tree}/"
+        leaked = [n for n in names if n in ("yomk/__init__.py", "yomk/msgs/__init__.py", "yomk/url/__init__.py")]
+        assert not leaked, f"whl 混入框架命名空间段 __init__.py: {leaked}"
+        init_content = archive.read("yomk/extension/__init__.py").decode("utf-8")
+        assert f'__version__ = "{version}"' in init_content, (
+            f"pyproject version ({version}) 与 src/yomk/extension/__init__.py __version__ 不一致"
+        )
+    print("wheel 内容校验通过: 三棵叶子树就位、无命名空间段 __init__.py 混入、版本一致")
+
+
+def pip_install(whl_path: Path, target: str) -> None:
+    cmd = [sys.executable, "-m", "pip", "install"]
+    if target:
+        cmd += ["--target", target]
+    cmd.append(str(whl_path))
+    try:
+        subprocess.run(cmd, check=True)
+    except subprocess.CalledProcessError:
+        fail("pip 安装失败")
+
+
+def run_smoke(version: str, target: str) -> None:
+    if target:
+        env = os.environ.copy()
+        env["PYTHONPATH"] = target
+        subprocess.run(
+            [sys.executable, "-c", SMOKE_TARGET, version, target],
+            env=env,
+            check=True,
+        )
+    else:
+        subprocess.run([sys.executable, "-c", SMOKE_ENV, version], check=True)
+
+
+def main() -> int:
+    setup_stdio()
+    args = parse_args()
+
+    # --target 路径规范化（~ 展开 + 相对路径补全，对齐框架 build_whl.py）
+    target = ""
+    if args.target:
+        target = os.path.expanduser(args.target)
+        target = str(Path(target).resolve())
+
+    # 1. 框架就位探测（扩展与框架同面合并安装）
+    ensure_framework(target)
+    # 2. 依赖检查 + 版本解析
+    ensure_build_dep()
+    version = project_version()
+    print(f"-- 版本来源: pyproject.toml version {version}")
+    # 3. 命名空间守卫 -> 构建 -> 产物校验
+    namespace_guard()
+    whl_path = build_wheel()
+    verify_wheel(whl_path, version)
+    # 4. 安装与完成提示
+    print()
+    print("===========================================")
+    print(" YomkServerPyExtension whl 构建成功!")
+    print("-------------------------------------------")
+    print(f" 产物: {whl_path}")
+    if target:
+        stale = [
+            target / "yomk" / "extension",
+            target / "yomk" / "msgs" / "extension",
+            target / "yomk" / "url" / "extension",
+        ]
+        for path in stale:
+            if path.is_dir():
+                print(f"-- 清理旧安装面: {path}（pip --target 不自动清理旧文件，仅清扩展叶子不动框架）")
+                shutil.rmtree(path)
+        print(f"-- 开始安装到指定目录（直装布局）: {target}")
+        pip_install(whl_path, target)
+        print("-- 安装冒烟（PYTHONPATH 隔离 + 加载源断言）...")
+        run_smoke(version, target)
+        print("===========================================")
+        print(f" YomkServerPyExtension {version} 已安装到 {target}")
+        print(f" 验证: PYTHONPATH={target} python3 test/test_extension.py")
+        print("===========================================")
+    else:
+        print("-- 开始安装到当前环境（框架所在 site-packages）...")
+        pip_install(whl_path, "")
+        run_smoke(version, "")
+        print("===========================================")
+        print(
+            f" YomkServerPyExtension 已安装到当前环境，"
+            f"可运行 python3 test/test_extension.py 验证"
+        )
+        print("===========================================")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 ```
 
 ### README.md
@@ -1546,7 +1791,7 @@ echo "    python3 ${SCRIPT_DIR}/test/test_extension.py"
 | 6 | 链式 API（`extension()` 薄封装统一请求接口） | `yomk/extension/builder.py` |
 | 7 | 同步与异步请求（`request()` / `async_cb(cb).request()`） | 测试程序（客户端侧） |
 | 8 | 注册与所有权（`srv(Cls).create()` 显式注册、弱绑定） | 测试程序注册行 |
-| 9 | 构建与导出（PEP 420 叶子并入 site-packages） | install.sh |
+| 9 | 构建与导出（PEP 420 叶子并入 site-packages） | pyproject.toml + build_whl.py |
 | 10 | 发送侧载荷放行（裸值直传、接收端自守卫，Python 特有） | echo 裸值错型用例 |
 
 **明确不演示**（框架能力而非扩展接入要素，README 指路 docs）：`call()` 服务内直调、
@@ -1573,7 +1818,8 @@ template/extension/
 │       ├── __init__.pyi            #   类型桩
 │       └── py.typed
 ├── test/test_extension.py
-├── install.sh
+├── pyproject.toml          # 扩展打包面（whl 只含三棵叶子树，版本唯一来源 [project] version）
+├── build_whl.py            # 构建 + 安装脚本（守卫 + 产物校验 + pip 安装 + import 冒烟）
 └── README.md
 ```
 
@@ -1585,7 +1831,7 @@ template/extension/
 UnpackResult 与 std 类 9 个）。第三方扩展依赖包合并机制与框架共存，因此：
 
 - 扩展仓库**不得创建或覆盖** `yomk/__init__.py`、`yomk/msgs/__init__.py` 或
-  `yomk/url/__init__.py`（install.sh 安装前会做守卫检查）；
+  `yomk/url/__init__.py`（build_whl.py 构建前会做守卫检查）；
 - 只新增自己的叶子目录（本模板为 `yomk/msgs/extension/`、`yomk/extension/` 与 `yomk/url/extension/`）；
 - 扩展域的 `__init__.py` 内自带版本常量（框架各域由构建期注入
   `_version.py`，扩展可简化为普通常量）。
@@ -1605,7 +1851,7 @@ server().srv(ExtensionService).create()   # 显式注册后 /ExtensionService/* 
 ## 安装与验证
 
 ```bash
-bash install.sh                        # 交互输入框架安装路径（默认动态探测当前环境 yomk 包所在 site），
+python3 build_whl.py                   # 构建 + 安装到当前环境（须已装框架；--target DIR 装入指定目录），
                                        # 结尾输出可直接复制的验证命令
 python3 test/test_extension.py         # 就地运行测试（退出码 0 = 通过）
 ```
@@ -1670,13 +1916,13 @@ class ExtEchoReq(YomkMsg):
    ——发送侧载荷任意（裸值也可直传），强类型由端点自行 `unpack` 守卫：传错类型时端点判假返回 `Failed` + 实际类型文案（`msg is not ...`），不再入口 `TypeError`。
 ````
 
-**运行输出**（实测：扩展 `src/` 三个叶子目录并入框架安装树的 `yomk/` 下（与 `install.sh` 装载同构的 staging 方式，不安装、不动 site-packages）后运行 `python3 test/test_extension.py`，YomkServerPy 2.6.2）：
+**运行输出**（实测：框架 `build_whl.py --target <临时目录>` 装框架后，扩展 `build_whl.py --target <同一目录>` 落盘合并装扩展，`PYTHONPATH=<临时目录>` 隔离运行 `python3 test/test_extension.py`（不装 site-packages、不动系统环境），YomkServerPy 2.6.14）：
 
 ```text
-[2026-12-04 16:28:14.929] [INFO ] [test_extension] [32] version: framework=2.6.2 extension=0.0.1
-[2026-12-04 16:28:14.929] [INFO ] [ExtensionService::init] [25] install func [ /echo /version ] to  /ExtensionService
-[2026-12-04 16:28:14.929] [INFO ] [test_extension] [47] extension version OK: extension v0.0.1
-[2026-12-04 16:28:14.930] [INFO ] [test_extension] [57] extension echo OK: hello 世界
-[2026-12-04 16:28:14.930] [INFO ] [test_extension] [73] extension async OK: async
-[2026-12-04 16:28:14.931] [INFO ] [test_extension] [87] all 6 cases PASS
+[2026-12-14 16:38:03.630] [INFO ] [test_extension] [32] version: framework=2.6.14 extension=0.0.1
+[2026-12-14 16:38:03.630] [INFO ] [ExtensionService::init] [25] install func [ /echo /version ] to  /ExtensionService
+[2026-12-14 16:38:03.630] [INFO ] [test_extension] [47] extension version OK: extension v0.0.1
+[2026-12-14 16:38:03.630] [INFO ] [test_extension] [57] extension echo OK: hello 世界
+[2026-12-14 16:38:03.630] [INFO ] [test_extension] [73] extension async OK: async
+[2026-12-14 16:38:03.630] [INFO ] [test_extension] [87] all 6 cases PASS
 ```

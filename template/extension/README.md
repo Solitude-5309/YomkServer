@@ -26,7 +26,7 @@
 | 6 | 链式 API（`extension()` 薄封装统一请求接口） | `yomk/extension/builder.py` |
 | 7 | 同步与异步请求（`request()` / `async_cb(cb).request()`） | 测试程序（客户端侧） |
 | 8 | 注册与所有权（`srv(Cls).create()` 显式注册、弱绑定） | 测试程序注册行 |
-| 9 | 构建与导出（PEP 420 叶子并入 site-packages） | install.sh |
+| 9 | 构建与导出（PEP 420 叶子并入 site-packages） | pyproject.toml + build_whl.py |
 | 10 | 发送侧载荷放行（裸值直传、接收端自守卫，Python 特有） | echo 裸值错型用例 |
 
 **明确不演示**（框架能力而非扩展接入要素，README 指路 docs）：`call()` 服务内直调、
@@ -53,7 +53,8 @@ template/extension/
 │       ├── __init__.pyi            #   类型桩
 │       └── py.typed
 ├── test/test_extension.py
-├── install.sh
+├── pyproject.toml          # 扩展打包面（whl 只含三棵叶子树，版本唯一来源 [project] version）
+├── build_whl.py            # 构建 + 安装脚本（守卫 + 产物校验 + pip 安装 + import 冒烟）
 └── README.md
 ```
 
@@ -65,7 +66,7 @@ template/extension/
 UnpackResult 与 std 类 9 个）。第三方扩展依赖包合并机制与框架共存，因此：
 
 - 扩展仓库**不得创建或覆盖** `yomk/__init__.py`、`yomk/msgs/__init__.py` 或
-  `yomk/url/__init__.py`（install.sh 安装前会做守卫检查）；
+  `yomk/url/__init__.py`（build_whl.py 构建前会做守卫检查）；
 - 只新增自己的叶子目录（本模板为 `yomk/msgs/extension/`、`yomk/extension/` 与 `yomk/url/extension/`）；
 - 扩展域的 `__init__.py` 内自带版本常量（框架各域由构建期注入
   `_version.py`，扩展可简化为普通常量）。
@@ -85,7 +86,7 @@ server().srv(ExtensionService).create()   # 显式注册后 /ExtensionService/* 
 ## 安装与验证
 
 ```bash
-bash install.sh                        # 交互输入框架安装路径（默认动态探测当前环境 yomk 包所在 site），
+python3 build_whl.py                   # 构建 + 安装到当前环境（须已装框架；--target DIR 装入指定目录），
                                        # 结尾输出可直接复制的验证命令
 python3 test/test_extension.py         # 就地运行测试（退出码 0 = 通过）
 ```
