@@ -2,11 +2,11 @@
 # YomkServerPy 示例冒烟门禁
 # 用法:
 #   ./test/run_examples.sh              默认超时 300s/例——默认测试环境中的 YomkServerPy
-#   ./test/run_examples.sh --prefix DIR 显式测试指定产物目录（如 <仓库根>/build/prefix）
+#   ./test/run_examples.sh --prefix DIR 显式测试指定产物目录（任意安装形态的 site 目录，如 pip --target 的安装目录）
 #   ./test/run_examples.sh --timeout N  单示例超时秒数（默认 300）
 #   ./test/run_examples.sh -h|--help    打印本说明
 # 口径:
-#   1. 示例不随库安装（源码树直接运行，CMakeLists §10 成文），存在性校验无物可查，
+#   1. 示例不随库安装（源码树 examples/ 直接运行），存在性校验无物可查，
 #      故本闸为**运行级冒烟**：六例逐一经测试对象（默认 = 环境中的 YomkServerPy，
 #      --prefix = 指定产物目录）在独立临时目录全量跑通（stdin=/dev/null，
 #      示例末尾 input() 有 isatty 守卫）
@@ -53,15 +53,20 @@ done
 
 # -------------sl 2. 确定测试对象：环境中的 YomkServerPy（默认）或 --prefix 指定产物（与 run_tests.sh 同口径）----
 build_hint() {
-    echo "cmake -S ${REPO_DIR} -B ${REPO_DIR}/build -DCMAKE_BUILD_TYPE=Release && cmake --build ${REPO_DIR}/build -j"
+    echo "./build_whl.sh --install"
 }
 
 if [ -n "${PREFIX}" ]; then
     # --prefix 显式产物目录模式：只消费该目录产物，无环境回退
     PREFIX="${PREFIX/#\~/$HOME}"
-    PY_SITE_DIR=$(ls -d "${PREFIX}"/lib/python*[0-9].[0-9]*/site-packages 2>/dev/null | head -1)
+    # 兼容两种布局：直装（pip --target，目录下即 yomk/）与前缀（lib/pythonX.Y/site-packages）
+    if [ -d "${PREFIX}/yomk" ]; then
+        PY_SITE_DIR="${PREFIX}"
+    else
+        PY_SITE_DIR=$(ls -d "${PREFIX}"/lib/python*[0-9].[0-9]*/site-packages 2>/dev/null | head -1)
+    fi
     [ -n "${PY_SITE_DIR}" ] \
-        || fail "未找到 ${PREFIX}/lib/pythonX.Y/site-packages，请先构建: $(build_hint)"
+        || fail "未在 ${PREFIX} 找到安装面（直装布局 yomk/ 或前缀布局 lib/pythonX.Y/site-packages），请先安装: $(build_hint)"
     # 产物校验（新包为唯一 Python 面）：纯 Python 面就位
     for f in yomk/server/__init__.py yomk/server/py.typed yomk/server/YomkServer.py \
              yomk/server/builder.py yomk/ctx/_version.py \
@@ -83,9 +88,8 @@ except (ImportError, ValueError):
 print(spec.origin if spec is not None and spec.origin else "")
 EOF
 )
-    [ -n "${YOMK_ORIGIN}" ] || fail "环境中未找到 YomkServerPy，请先安装（两种方式任选其一）:
-  ./build_ubuntu.sh                                                          CMake 前缀安装（PYTHONPATH 持久化，新开终端可达）
-  ./build_whl.sh && python3 -m pip install dist/yomkserverpy-*.whl    whl 安装（进当前环境 site-packages）
+    [ -n "${YOMK_ORIGIN}" ] || fail "环境中未找到 YomkServerPy，请先安装:
+  ./build_whl.sh --install                                            一键构建 + pip 安装 + import 冒烟
 或用 --prefix DIR 显式指定本地产物目录测试"
     YOMK_SITE_DIR="${YOMK_ORIGIN%/yomk/server/__init__.py}"
     YOMK_TARGET_DESC="环境安装: ${YOMK_SITE_DIR}"

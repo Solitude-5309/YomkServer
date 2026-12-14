@@ -1,7 +1,7 @@
 #!/bin/bash
 # 环境检查脚本
 # 用法: bash check_env.sh（在任意目录执行均可）
-# 检查 YomkServerPy 运行环境（PYTHONPATH 由框架安装环节配置，本脚本只做检查）
+# 检查 YomkServerPy 运行环境（whl 安装后天然可达，本脚本只做检查）
 
 # 工程根 = 本脚本所在目录（绝对路径，供结尾启动命令整行复制，不依赖调用方 cwd）
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,8 +20,8 @@ if python3 -c "import yomk.server" 2>/dev/null; then
     echo "环境检查通过，复制以下整行启动工程（在任意目录均可执行）："
     echo "    python3 ${PROJECT_ROOT}/main.py"
 else
-    echo "错误: 无法导入 yomk.server（PYTHONPATH 未指向 YomkServerPy 安装路径下的 site-packages）"
-    echo "提示: 确认框架已安装；若 YOMK_PREFIX_PATH 已配置，检查 PYTHONPATH 是否包含:"
-    echo "  ${YOMK_PREFIX_PATH:-/opt/yomk}/lib/pythonX.Y/site-packages"
+    echo "错误: 无法导入 yomk.server（当前环境未安装 YomkServerPy）"
+    echo "提示: 在 YomkServerPy 源码仓库根执行 ./build_whl.sh --install 一键构建安装，"
+    echo "  或 python3 -m pip install <yomkserverpy whl 路径>"
     exit 1
 fi

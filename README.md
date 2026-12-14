@@ -33,10 +33,9 @@ YomkServerPy 是 YomkServer 的 Python 版本：纯 Python 实现、无编译期
 | `examples/` | 可运行示例：服务调用、共享上下文、事件循环、函数池、日志、服务内省六大主题 |
 | `template/` | 脚手架：`project/` 新工程模板、`extension/` 扩展库模板 |
 | `skills/yomkserverpy-modular/` | 模块化使用 skill：SKILL.md、reference.md、examples.md |
-| `scripts/` | `install_env.sh` 安装校验与 `PYTHONPATH` / `YOMK_PREFIX_PATH` 持久化 |
 | `test/` | 测试集合与一键测试脚本 `run_tests.sh` |
 | `docs/` | 使用文档分片（每域一篇，[索引](docs/README.md)）；内省描述惯例见 [YomkServer.md](docs/YomkServer.md#内省描述惯例第四参-description) |
-| `CMakeLists.txt`、`build_ubuntu.sh`、`build_windows.bat` + `build_windows.ps1` | 构建安装体系：纯 Python 面 staging/install 规则与安装后环境配置 |
+| `build_whl.sh`、`pyproject.toml`、`setup.py` | whl 打包面：pip 生态唯一分发形态（构建 + `--install` 一键安装） |
 
 ---
 
@@ -328,41 +327,16 @@ resp = srv_info().all()
 
 ## 构建与安装
 
-### Linux
+YomkServerPy 为纯 Python 包，唯一分发形态 = pip 安装 whl（`py3-none-any` 纯包，天然跨平台，无编译产物）。
 
-#### 方式 1：自动安装脚本（推荐）
-
-```bash
-./build_ubuntu.sh
-```
-
-脚本将自动检查依赖（cmake/python3/readerwriterlock，缺失时可选自动安装）并交互式完成配置与安装（默认安装路径 `/opt/yomk`），随后调用 `scripts/install_env.sh` 设置环境变量 `YOMK_PREFIX_PATH` 与 `PYTHONPATH`——新开任意终端即可直接 `import yomk.server`（无需手动 source 或 export）。
-
-#### 方式 2：手动 CMake 构建
-
-与方式 1 产生完全一致的安装结果（同一套 install 规则 + 同一份安装后配置脚本）：
+### 一键构建安装（推荐）
 
 ```bash
-# 依赖
-sudo apt update && sudo apt install cmake
-python3 -m pip install readerwriterlock
-
-# 构建安装
-mkdir build && cd build
-cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/yomk
-cmake --build . -j
-sudo cmake --install .
-cd ..
-./scripts/install_env.sh /opt/yomk   # 安装校验 + YOMK_PREFIX_PATH/PYTHONPATH 持久化（与方式 1 共用）
+./build_whl.sh --install                # 构建 + pip 安装到当前环境 + 七域 import 冒烟断言
+./build_whl.sh --install --target DIR   # 同上，安装到指定目录（直装布局，装前自动清理旧 yomk/）
 ```
 
-说明：
-
-- `-DCMAKE_BUILD_TYPE=Release` 建议与方式 1 口径一致显式传入（CMake 仅做纯 Python 面 staging/install 编排，无编译步骤）
-
-测试为运行时脚本，随用例补充后按[测试](#测试)章节使用，无需编译开关。
-
-#### 方式 3：pip 安装 whl（Python 生态标准形态）
+### 分步
 
 ```bash
 ./build_whl.sh                                          # 生成 dist/yomkserverpy-<ver>-py3-none-any.whl（依赖缺失时交互自动安装）
@@ -372,45 +346,11 @@ python3 -c 'import yomk.server; import yomk.msgs.server; print("YomkServerPy", y
 
 说明：
 
-- 打包独立于 CMake 编排：直接消费 `src/yomk/` 源码树，无需先执行方式 1/2；版本号与 CMake 同源（`CMakeLists.txt project(VERSION)`，由 setup.py 构建期解析注入）
-- whl 为 `py3-none-any` 纯包，天然跨平台；安装进 venv/系统 site-packages 后无需 `YOMK_PREFIX_PATH`（该环境变量仅方式 1/2 前缀安装形态使用）
+- 打包直接消费 `src/yomk/` 源码树；版本号唯一来源为 `pyproject.toml` `[project] version`（由 setup.py 构建期解析注入各域 `_version.py`）
+- 安装进当前环境 site-packages，无需任何环境变量配置，新开终端即可 `import yomk.server`
+- Windows 下同样适用：`py3-none-any` 纯包无平台差异，命令换成 `py -m pip install`（或 `python -m pip`）即可；Windows 侧测试运行器（`test\run_tests.bat` 等）保留，待 Windows 平台真机收尾后同步口径
 
-### Windows
-
-> 注：Windows 侧脚本（`build_windows.ps1`/`build_windows.bat` 等）仍为 Cython 编译口径，同步移除将在 Windows 平台处理。
-
-#### 方式 1：自动安装脚本（推荐）
-
-```bat
-build_windows.bat
-```
-
-脚本将自动检查依赖（cmake/python/cython/Python.h/readerwriterlock，pip 类依赖缺失时可交互自动安装，系统级依赖报错给安装提示）、检测编译工具链（MSVC > MinGW gcc > clang++，多套时交互选择）并交互式完成配置、编译、安装（默认安装路径 `%LOCALAPPDATA%\yomk`，对齐 Linux `/opt/yomk`），随后调用 `scripts/install_env.bat` 设置环境变量 `YOMK_PREFIX_PATH` 与用户级 `PYTHONPATH`——新开任意终端即可直接 `import yomk.server`（无需手动 set）。
-
-- MSVC 走 vcvars + Ninja 单配置生成器（与 Linux 构建流程对齐，导出 `compile_commands.json`）；`build_windows.bat --toolset <ver>` 可指定 MSVC 工具集版本（如 14.29/14.44/14.51），构建目录隔离为 `build-msvc-<ver>`，配合 `test\run_tests.bat --prefix build-msvc-<ver>\prefix` 逐版本验证
-- 非 MSVC 工具链产物与 MSVC 产物 ABI 不通用，运行解释器请使用相同工具链构建的 `.pyd`
-
-#### 方式 2：手动 CMake 构建
-
-与方式 1 产生完全一致的安装结果（同一套 install 规则 + 同一份安装后配置脚本）：
-
-```bat
-python -m pip install cython readerwriterlock
-
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="%LOCALAPPDATA%/yomk"
-cmake --build build --parallel
-cmake --install build
-scripts\install_env.bat %LOCALAPPDATA%\yomk   :: 安装校验 + YOMK_PREFIX_PATH/PYTHONPATH 持久化（与方式 1 共用）
-```
-
-说明：
-
-- `-DCMAKE_BUILD_TYPE=Release` 必须显式传入：Ninja/MinGW 单配置生成器不识别 `--config Release`，缺失时将以无优化参数编译，产物与方式 1 不同
-- MSVC 手动构建需在 VS 开发者命令行执行（cl.exe 入 PATH）；MinGW 需补 `-G "MinGW Makefiles"` 与 `-DCMAKE_C_COMPILER=gcc`
-- Python C 扩展与构建时解释器主次版本绑定，请确保运行解释器版本一致；扩展产物 Windows 下为 `.pyd`（Linux 为 `.so`），安装布局保持 `lib\pythonX.Y\site-packages\yomk\` 与 Linux 一致，`PYTHONPATH` 指向该目录即可
-- `abi_report.txt` 双平台生成（随库安装于 `share/YomkServerPy/`），记录系统/编译器/Python/Cython/CMake 指纹——排查换机换环境后 `.pyd` 无法 import 时优先比对这份文件
-
-测试为运行时脚本，随用例补充后按[测试](#测试)章节使用，无需编译开关（Windows 侧测试运行器见下文）。
+测试为运行时脚本，随用例补充后按[测试](#测试)章节使用，无需编译开关。
 
 ---
 
@@ -427,7 +367,7 @@ scripts\install_env.bat %LOCALAPPDATA%\yomk   :: 安装校验 + YOMK_PREFIX_PATH
 | ExampleYomkLogger.py | 分级日志：控制台六级别与级别开关、日志代理（消费/放行）、位置前缀、文件日志创建/写入/落盘/回读/删除 |
 | ExampleYomkServerInfo.py | 服务内省：服务清单/函数清单/单函数元信息/全量拓扑，注册与删除的运行期实时视图 |
 
-运行方式（进入源码目录直接运行；PYTHONPATH 已由 `scripts/install_env.sh`（Windows: `scripts/install_env.bat`）持久化，新终端免配置）：
+运行方式（进入源码目录直接运行；whl 安装后进当前环境 site-packages，任意终端免配置）：
 
 ```bash
 cd <源码目录>
@@ -454,7 +394,7 @@ examples/
 ```bash
 ./test/run_tests.sh                      # 快速模式（压测规模缩为 10000）——默认测试环境中的 YomkServerPy
 ./test/run_tests.sh --full               # 完整规模（测试内部默认，10 万级投递；超时默认 900s）
-./test/run_tests.sh --prefix DIR         # 显式测试指定产物目录（本地产物，如 <仓库根>/build/prefix）
+./test/run_tests.sh --prefix DIR         # 显式测试指定产物目录（任意安装产物，如 pip --target 的安装目录）
 ./test/run_tests.sh --timeout N          # 单测试超时秒数（默认 300）
 ```
 
@@ -463,17 +403,15 @@ Windows 侧（bat 壳 + ps1 引擎，参数与行为 1:1 对齐 .sh）：
 ```bat
 test\run_tests.bat                       :: 快速模式（压测规模缩为 10000）
 test\run_tests.bat --full                :: 完整规模
-test\run_tests.bat --prefix build-msvc-14.44\prefix  :: 指定工具集构建产物目录
+test\run_tests.bat --prefix DIR          :: 显式指定产物目录
 test\run_tests.bat --timeout N           :: 单测试超时秒数
 ```
 
-- 参数口径注意：python 分支产物目录参数为 `--prefix`（指向构建树 `prefix\` 目录，其下含 `lib\pythonX.Y\site-packages`）；C++ main 分支为 `--bin`（可执行文件目录），两分支不通用。产物缺失报错时会自动列出检测到的工具集构建目录（`build-msvc-*\prefix`）候选
-
-- Windows 侧测试进程输出强制 UTF-8（`PYTHONIOENCODING`，控制台默认代码页 GBK）；超时以 `Process.Kill` 实现（对齐 bash `timeout` 的 124 退出码）
+- Windows 侧脚本待 Windows 平台真机收尾后同步 whl 口径（测试进程输出强制 UTF-8 `PYTHONIOENCODING`、超时以 `Process.Kill` 实现等机制不变）
 
 说明：
 
-- **测试对象显式可见**：默认测试环境中的 YomkServerPy（CMake 前缀安装经 `PYTHONPATH` 持久化可达 / whl 安装进 site-packages 天然可达）；`--prefix DIR` 显式切换指定产物目录（构建即可测闭环）。两种模式都打印实际加载源与版本号，多份产物不同步（如改源码后未同步环境）导致的测试失真一目了然；环境未安装时报错并给出安装命令
+- **测试对象显式可见**：默认测试环境中的 YomkServerPy（whl 安装进 site-packages 天然可达）；`--prefix DIR` 显式切换指定产物目录（任意安装产物，如 pip --target 目录）。两种模式都打印实际加载源与版本号，多份产物不同步（如改源码后未同步环境）导致的测试失真一目了然；环境未安装时报错并给出安装命令
 - 逐个运行 TESTS 清单（快→慢，stress 类压尾），每个测试在独立临时工作目录运行；任一测试失败（退出码非 0 / 超时）→ **立即停止**，输出 `[FAIL]` 行摘要与日志路径
 - 日志落盘 `test/test_logs/<时间戳>/`（含 `summary.log`）
 - **现场清理**：每个测试在独立临时工作目录运行（隔离 CWD，防意外写文件污染仓库）；测试临时产物统一落 `test/test_logs/tmp`（经 `YOMK_TEST_TMP_ROOT` 注入测试进程，独立单独运行时回退系统临时目录），启动时整目录重建（兜底上次崩溃遗留）、退出时整目录删除（含失败/中断/超时路径，经 EXIT trap 兜底）
@@ -513,7 +451,7 @@ test\run_tests.bat --timeout N           :: 单测试超时秒数
 
 ## Python 项目集成
 
-安装完成后 PYTHONPATH 已持久化（Linux 由 `scripts/install_env.sh` 写入 profile），业务代码按域显式导入即可使用：
+安装完成后包已进当前环境 site-packages，业务代码按域显式导入即可使用：
 
 ```python
 # 域入口（链式 API 起点与运行时类型）
@@ -531,10 +469,9 @@ server().async_thread(1).init()
 log().tag("demo").info("started, version =", server().version())
 ```
 
-- 新开任意终端免配置；未持久化的环境（如 CI、Windows）手动设置：`export PYTHONPATH=${YOMK_PREFIX_PATH}/lib/pythonX.Y/site-packages:$PYTHONPATH`
-- wheel 安装形态（方式 3 pip 安装）：包直接进入当前环境 site-packages，新开终端即可 import，无需任何 `PYTHONPATH`/`YOMK_PREFIX_PATH` 配置
+- 新开任意终端免配置：whl 安装后包直接进入当前环境 site-packages，无需任何 `PYTHONPATH`/环境变量配置
 - 纯 Python 源码（各域实现模块与 `__init__.py`/`builder.py`/`_version.py`）、`py.typed`/`.pyi` 类型桩随库安装于 `site-packages/yomk/` 下，IDE 可据此提供类型提示与补全
-- 各域版本号经 `yomk.<域>.__version__` 查询（源于 CMakeLists 的 `project(VERSION)` 单一来源）
+- 各域版本号经 `yomk.<域>.__version__` 查询（源于 `pyproject.toml` `[project] version` 单一来源）
 
 ### 命名空间包形态（PEP 420）
 

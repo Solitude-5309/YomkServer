@@ -448,9 +448,9 @@ if python3 -c "import yomk.server" 2>/dev/null; then
     echo "环境检查通过，复制以下整行启动工程（在任意目录均可执行）："
     echo "    python3 ${PROJECT_ROOT}/main.py"
 else
-    echo "错误: 无法导入 yomk.server（PYTHONPATH 未指向 YomkServerPy 安装路径下的 site-packages）"
-    echo "提示: 确认框架已安装；若 YOMK_PREFIX_PATH 已配置，检查 PYTHONPATH 是否包含:"
-    echo "  ${YOMK_PREFIX_PATH:-/opt/yomk}/lib/pythonX.Y/site-packages"
+    echo "错误: 无法导入 yomk.server（当前环境未安装 YomkServerPy）"
+    echo "提示: 在 YomkServerPy 源码仓库根执行 ./build_whl.sh --install 一键构建安装，"
+    echo "  或 python3 -m pip install <yomkserverpy whl 路径>"
     exit 1
 fi
 ```
@@ -471,11 +471,12 @@ YomkServerPy 是基于 Python 的模块化服务开发框架，核心设计理�
 ### 安装 YomkServerPy
 
 ```bash
-# 在 YomkServerPy 源码目录下，一键编译安装（默认安装到 /opt/yomk，可交互自定义路径）
-./build_ubuntu.sh
+# 在 YomkServerPy 源码目录下，一键构建安装（whl 构建进当前环境 site-packages）
+./build_whl.sh --install
+# 或分步: ./build_whl.sh && python3 -m pip install dist/yomkserverpy-*.whl
 ```
 
-安装后会自动配置环境变量 `YOMK_PREFIX_PATH` 指向安装路径，并将 `PYTHONPATH` 指向安装路径下的 site-packages（任意终端可 `import yomk.server`）。
+安装后进当前环境 site-packages，任意终端可 `import yomk.server`，无需额外环境变量配置。
 
 ## 工程结构
 
@@ -1413,7 +1414,7 @@ if __name__ == "__main__":
 #!/bin/bash
 # 第三方扩展安装脚本（交互式）
 # 用法: bash install.sh
-# 交互询问 YomkServerPy 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH，可修改
+# 交互询问 YomkServerPy 安装路径（site 目录或前缀路径），默认动态探测当前环境 yomk 包所在位置，可修改
 # 扩展源树布局为 src/yomk/msgs/extension/（消息）+ src/yomk/extension/（运行时）
 # + src/yomk/url/extension/（URL 常量池，并入框架 yomk.url 常量池），按 PEP 420 命名空间
 # 并入框架 site-packages/yomk/（与框架子包平级共存，合并安装，不动框架文件）
@@ -1431,13 +1432,17 @@ _normalize_path() {
     echo "${p}"
 }
 
-if [ -z "${YOMK_PREFIX_PATH}" ]; then
-    echo "警告: 未检测到环境变量 YOMK_PREFIX_PATH，可能未通过 build_ubuntu.sh 安装 YomkServerPy，请手动输入安装路径"
+# 默认框架安装路径：动态探测当前环境 yomk 包所在的 site 目录（whl 安装天然可达），
+# 探测失败回退交互输入
+DETECTED_SITE="$(python3 -c "import yomk.server, os; print(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(yomk.server.__file__)))))" 2>/dev/null || true)"
+if [ -n "${DETECTED_SITE}" ]; then
+    echo "-- 探测到框架安装目录（当前环境 yomk 包所在 site）: ${DETECTED_SITE}"
+else
+    echo "提示: 当前环境未检测到 yomk.server，请手动输入框架安装路径"
 fi
 
-# 交互询问 YomkServerPy 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH
-read -r -p "请输入 YomkServerPy 安装路径 [默认: ${YOMK_PREFIX_PATH:-无}]: " _INPUT_PREFIX
-YOMK_SERVER_PATH="$(_normalize_path "${_INPUT_PREFIX:-${YOMK_PREFIX_PATH}}")"
+read -r -p "请输入 YomkServerPy 安装路径 [默认: ${DETECTED_SITE:-无}]: " _INPUT_PREFIX
+YOMK_SERVER_PATH="$(_normalize_path "${_INPUT_PREFIX:-${DETECTED_SITE}}")"
 unset _INPUT_PREFIX
 if [ -z "${YOMK_SERVER_PATH}" ]; then
     echo "错误: 未指定 YomkServerPy 安装路径"
@@ -1445,10 +1450,17 @@ if [ -z "${YOMK_SERVER_PATH}" ]; then
 fi
 echo "-- YomkServerPy 安装路径: ${YOMK_SERVER_PATH}"
 
-# 探测 site-packages 目录（lib/pythonX.Y/site-packages）
-SITE_PACKAGES="$(ls -d "${YOMK_SERVER_PATH}"/lib/python*/site-packages 2>/dev/null | head -n 1)"
-if [ -z "${SITE_PACKAGES}" ]; then
-    echo "错误: 未找到 site-packages 目录: ${YOMK_SERVER_PATH}/lib/pythonX.Y/site-packages"
+# 探测 site-packages 目录：兼容两种布局——
+#   a) 直装布局（whl 安装 / pip --target，路径下即 yomk/）
+#   b) 前缀布局（<prefix>/lib/pythonX.Y/site-packages，如 venv）
+SITE_PACKAGES=""
+if [ -d "${YOMK_SERVER_PATH}/yomk" ]; then
+    SITE_PACKAGES="${YOMK_SERVER_PATH}"
+else
+    SITE_PACKAGES="$(ls -d "${YOMK_SERVER_PATH}"/lib/python*/site-packages 2>/dev/null | head -n 1)"
+fi
+if [ -z "${SITE_PACKAGES}" ] || [ ! -d "${SITE_PACKAGES}/yomk" ]; then
+    echo "错误: 未找到 site-packages 目录（尝试过直装布局 ${YOMK_SERVER_PATH} 与前缀布局 ${YOMK_SERVER_PATH}/lib/pythonX.Y/site-packages）"
     exit 1
 fi
 
@@ -1467,7 +1479,7 @@ if [ -f "${SCRIPT_DIR}/src/yomk/__init__.py" ] || [ -f "${SCRIPT_DIR}/src/yomk/m
     exit 1
 fi
 
-# 安装目录不可写时（如 /opt/yomk）使用 sudo 执行安装
+# 安装目录不可写时（如系统级 site-packages）使用 sudo 执行安装
 SUDO=""
 if [ ! -w "${SITE_PACKAGES}" ]; then
     SUDO="sudo"
@@ -1593,7 +1605,7 @@ server().srv(ExtensionService).create()   # 显式注册后 /ExtensionService/* 
 ## 安装与验证
 
 ```bash
-bash install.sh                        # 交互输入框架安装路径（默认取 YOMK_PREFIX_PATH），
+bash install.sh                        # 交互输入框架安装路径（默认动态探测当前环境 yomk 包所在 site），
                                        # 结尾输出可直接复制的验证命令
 python3 test/test_extension.py         # 就地运行测试（退出码 0 = 通过）
 ```
