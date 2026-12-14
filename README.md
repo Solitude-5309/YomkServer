@@ -332,8 +332,8 @@ YomkServerPy 为纯 Python 包，唯一分发形态 = pip 安装 whl（`py3-none
 ### 一键构建安装（推荐）
 
 ```bash
-python build_whl.py             # 构建 + pip 安装到当前环境 + 七域 import 冒烟断言
-python build_whl.py --target DIR   # 同上，安装到指定目录（直装布局，装前自动清理旧 yomk/）
+python3 build_whl.py            # 构建 + pip 安装到当前环境 + 七域 import 冒烟断言
+python3 build_whl.py --target DIR  # 同上，安装到指定目录（直装布局，装前自动清理旧 yomk/）
 ```
 
 ### 分步（手动执行等价命令）

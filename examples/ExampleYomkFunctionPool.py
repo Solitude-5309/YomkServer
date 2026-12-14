@@ -42,7 +42,8 @@ ExampleYomkFunctionPool —— YomkFunctionPool 动态函数池示例：机械�
   tool.handshake   声明类型+说明登记      班次握手（入参 String 操作工名，出参问候语）
   tool.handshake   声明类型再登记(V2)     热替换为升级版问候（场景 4）
 
-运行方式：PYTHONPATH=src python3 examples/ExampleYomkFunctionPool.py
+运行方式：PYTHONPATH=src python3 examples/ExampleYomkFunctionPool.py（Linux/macOS）
+          Windows PowerShell: $env:PYTHONPATH="src"; python examples/ExampleYomkFunctionPool.py
 """
 
 import sys

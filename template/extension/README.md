@@ -91,6 +91,8 @@ python3 build_whl.py                   # 构建 + 安装到当前环境（须已
 python3 test/test_extension.py         # 就地运行测试（退出码 0 = 通过）
 ```
 
+Windows（PowerShell）: 命令名换为 python（`python build_whl.py`、`python test/test_extension.py`），其余一致；脚本结尾输出的验证命令已按当前平台给出。
+
 ## 使用示例
 
 安装后拷贝为独立脚本可直接运行：

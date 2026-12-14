@@ -2,8 +2,8 @@
 """YomkServerPy 测试运行器共享层（run_tests.py / run_examples.py / run_static_checks.py）。
 
 职责（收敛三 .sh 时代的重复段，单实现跨平台——Windows 直接 python test\\run_tests.py）:
-- 测试对象定位: --prefix 双布局（直装 <DIR>/yomk 或前缀 lib/pythonX.Y/site-packages）
-  与环境模式（find_spec 探测），PYTHONPATH 注入后运行器进程内 import yomk.server
+- 测试对象定位: --prefix 多布局（直装 <DIR>/yomk、前缀 lib/pythonX.Y/site-packages 或
+  Windows venv Lib\site-packages）与环境模式（find_spec 探测），PYTHONPATH 注入后运行器进程内 import yomk.server
 - 日志落盘约定: test/test_logs/<时间戳><tag>/summary.log
 - 临时根管理: 启动整目录重建、退出（含失败/中断/超时，atexit 兜底）整目录删除，
   per-item mkdtemp 独立工作目录；YOMK_TEST_TMP_ROOT 注入契约不变
@@ -26,9 +26,12 @@ from pathlib import Path
 TEST_DIR = Path(__file__).resolve().parent
 REPO_DIR = TEST_DIR.parent
 
+# 提示命令名动态跟随当前解释器（Linux python3 / Windows python——照抄输出即可运行）
+CMD = Path(sys.executable).stem
+
 INSTALL_HINT = (
     "环境中未找到 YomkServerPy，请先安装:\n"
-    "  python build_whl.py                                                "
+    f"  {CMD} build_whl.py                                                "
     "一键构建 + pip 安装 + import 冒烟\n"
     "或用 --prefix DIR 显式指定本地产物目录测试"
 )
@@ -61,7 +64,11 @@ def resolve_target(prefix: str) -> tuple[Path, str, str]:
             site_dir = p  # 直装布局（pip --target / build_whl.py --target，目录下即 yomk/）
         else:
             found = sorted(p.glob("lib/python*[0-9].[0-9]*/site-packages"))
-            site_dir = found[0] if found else None  # 前缀布局（如 venv）
+            site_dir = found[0] if found else None  # 前缀布局（如 venv，Linux/macOS）
+            if site_dir is None:
+                win_site = p / "Lib" / "site-packages"
+                if win_site.is_dir():
+                    site_dir = win_site  # Windows venv 前缀布局（无 lib/pythonX.Y 中间层）
         if site_dir is None:
             fail(
                 f"未在 {p} 找到安装面（直装布局 yomk/ 或前缀布局 "
@@ -69,7 +76,8 @@ def resolve_target(prefix: str) -> tuple[Path, str, str]:
             )
         existing = os.environ.get("PYTHONPATH", "")
         os.environ["PYTHONPATH"] = (
-            f"{site_dir}:{existing}" if existing else str(site_dir)
+            os.pathsep.join((str(site_dir), existing)
+                            ) if existing else str(site_dir)
         )
         # 运行器进程内立即生效（os.environ 改动只影响子进程，sys.path 是启动时快照）
         sys.path.insert(0, str(site_dir))

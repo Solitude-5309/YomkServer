@@ -6,6 +6,7 @@
   python3 test/run_static_checks.py --ruff   仅 ruff
   python3 test/run_static_checks.py --mypy   仅 mypy
   python3 test/run_static_checks.py -h|--help 打印本说明
+跨平台: Windows 直接 python test\\run_static_checks.py（参数一致，docstring 示例以 Linux 命令名书写）
 检查对象:
   ruff: 新包 src/yomk（--isolated --select E4,E7,E9,F —— 错误级子集，
         不含风格类规则；纯 python 交付后源码即交付物，此为文本层唯一闸）

@@ -53,7 +53,8 @@ tag 规划（arm.demo 叙事之外，演示对象按业务分层）：
   blackbox    安全黑匣子文件器（场景 3 创建/6 清档）    WARN/ERROR 转写落盘
   shiftlog    班次存档文件器（场景 4 创建/6 清档）      全级别存档落盘
 
-运行方式：PYTHONPATH=src python3 examples/ExampleYomkLogger.py
+运行方式：PYTHONPATH=src python3 examples/ExampleYomkLogger.py（Linux/macOS）
+          Windows PowerShell: $env:PYTHONPATH="src"; python examples/ExampleYomkLogger.py
 """
 
 from pathlib import Path

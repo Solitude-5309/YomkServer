@@ -49,7 +49,8 @@ xxx"——操作是用户视角的业务动作，随后结果行标注本次接�
   /quality_check 声明类型+说明注册  质量抽检（入参 QualityCheckReq；声明期望消息类型
                           与函数说明，供场景 2/3 的自省识别）
 
-运行方式：PYTHONPATH=src python3 examples/ExampleYomkServerInfo.py
+运行方式：PYTHONPATH=src python3 examples/ExampleYomkServerInfo.py（Linux/macOS）
+          Windows PowerShell: $env:PYTHONPATH="src"; python examples/ExampleYomkServerInfo.py
 """
 
 import sys

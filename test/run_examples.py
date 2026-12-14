@@ -6,6 +6,7 @@
   python3 test/run_examples.py --prefix DIR 显式测试指定产物目录（双布局探测）
   python3 test/run_examples.py --timeout N  单例超时秒数（默认 300）
   python3 test/run_examples.py -h|--help    打印本说明
+跨平台: Windows 直接 python test\\run_examples.py（参数一致，docstring 示例以 Linux 命令名书写）
 行为:
   1. 探测测试对象加载源并打印（与 run_tests.py 统一口径，不静默）
   2. 逐例运行 EXAMPLES 清单，每例在独立临时工作目录运行（示例的 logs/ 等副产物

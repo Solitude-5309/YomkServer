@@ -291,7 +291,10 @@ def main() -> int:
         run_smoke(version, target)
         print("===========================================")
         print(f" YomkServerPyExtension {version} 已安装到 {target}")
-        print(f" 验证: PYTHONPATH={target} python3 test/test_extension.py")
+        print(
+            f" 验证(Linux/macOS): PYTHONPATH={target} {Path(sys.executable).stem} test/test_extension.py")
+        print(
+            f" 验证(Windows PowerShell): $env:PYTHONPATH='{target}'; {Path(sys.executable).stem} test/test_extension.py")
         print("===========================================")
     else:
         print("-- 开始安装到当前环境（框架所在 site-packages）...")
@@ -300,7 +303,7 @@ def main() -> int:
         print("===========================================")
         print(
             f" YomkServerPyExtension 已安装到当前环境，"
-            f"可运行 python3 test/test_extension.py 验证"
+            f"可运行 {Path(sys.executable).stem} test/test_extension.py 验证"
         )
         print("===========================================")
     return 0

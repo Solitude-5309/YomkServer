@@ -27,8 +27,9 @@ def main() -> int:
     spec = importlib.util.find_spec("yomk.server")
     if spec is None or not spec.origin:
         print("错误: 无法导入 yomk.server（当前环境未安装 YomkServerPy）")
-        print("提示: 在 YomkServerPy 源码仓库根执行 python build_whl.py 一键构建安装，")
-        print("  或 python -m pip install <yomkserverpy whl 路径>")
+        cmd = Path(sys.executable).stem
+        print(f"提示: 在 YomkServerPy 源码仓库根执行 {cmd} build_whl.py 一键构建安装，")
+        print(f"  或 {cmd} -m pip install <yomkserverpy whl 路径>")
         return 1
 
     import yomk
@@ -40,7 +41,7 @@ def main() -> int:
     )
     print(f"-- 框架版本: {yomk.server.__version__}")
     print("环境检查通过，复制以下整行启动工程（在任意目录均可执行）：")
-    print(f"    python {PROJECT_ROOT / 'main.py'}")
+    print(f"    {Path(sys.executable).stem} {PROJECT_ROOT / 'main.py'}")
     return 0
 
 

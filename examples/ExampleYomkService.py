@@ -68,7 +68,8 @@ arm.motion 运动服务函数体 / arm.telemetry 留痕服务函数体），日�
   srv_info().services() / .functions() / .fn_url(u).info() / .all()  调用拓扑自省
   install_func(2/4 参) / 成员 request          服务侧 API
 
-运行方式：PYTHONPATH=src python3 examples/ExampleYomkService.py
+运行方式：PYTHONPATH=src python3 examples/ExampleYomkService.py（Linux/macOS）
+          Windows PowerShell: $env:PYTHONPATH="src"; python examples/ExampleYomkService.py
 """
 
 import sys
@@ -93,6 +94,8 @@ from msgs.ArmMsgs import MoveCmd, MoveResp
 # ---------------------------------------------------------------------------
 
 # 场景横幅：编号 + 标题 + 涉及接口，随后一行场景背景；横幅前留一个空行分隔场景
+
+
 def log_scene(n, title, apis, explain):
     log().tag("arm.demo").info("")
     log().tag("arm.demo").info(f"========== 场景 {n}：{title}（{apis}）==========")
@@ -101,6 +104,8 @@ def log_scene(n, title, apis, explain):
 # API 结果行：打印 Response 三要素中的 status/msg（数据形态各异，由调用处按需展开）。
 # 回包挂字符串 data 时随行展示；结构化包形态各异，由调用处专项展开
 # status 三态：0=Succeeded 成功；1=Failed 名字不存在或被拒绝；-1=Invalid 参数无效或未初始化
+
+
 def log_resp(api, resp):
     # 双形态分展：写路径链式终结收敛为 ResStatus（无 msg/data），只打 status 行；
     # 读路径终结给 Response，status+msg（字符串负载并打 data）照旧
@@ -123,6 +128,8 @@ def log_resp(api, resp):
 # 操作是用户视角的业务动作（一个接口调用，或多个接口调用组合成的完整动作），
 # 结果行标注本次接口调用；同步 request/fn_pool().call() 在调用方线程执行服务函数体，
 # arm.motion/arm.telemetry 等服务日志被夹在开始行与结果行之间，归属一目了然
+
+
 def log_action(op, api, call):
     log().tag("arm.demo").info("开始执行 " + op)
     resp = call()
@@ -131,33 +138,48 @@ def log_action(op, api, call):
 
 # 操作开始行（返回值需要定制展开的动作，如清单/拓扑类查询与异步请求）：
 # 由调用处随后打结果行
+
+
 def log_action_start(op):
     log().tag("arm.demo").info("开始执行 " + op)
 
 # 操作日志（int 返回版）：server().create()/server().srv_ptr().add()/server().remove()/server().boot().run() 等框架管理
 # 接口返回 int（0=成功，-1=失败），先打开始行再调用，结果行标注返回值
+
+
 def log_action_int(op, api, call):
     log().tag("arm.demo").info("开始执行 " + op)
     ret = call()
-    log().tag("arm.demo").info(f"[{api}] ret={ret}" + ("(成功)" if ret == 0 else "(失败)"))
+    log().tag("arm.demo").info(
+        f"[{api}] ret={ret}" + ("(成功)" if ret == 0 else "(失败)"))
 
 # 服务清单行：清单逐行展示（" - " 无序列表风格）
+
+
 def log_string_line(api, line):
     log().tag("arm.demo").info(f"[{api}] - {line}")
 
 # 自省结果展开：单个函数 FunctionEntryInfo 的全部字段逐行展示（函数名行 + 字段行），
 # FUNCTIONS 清单与 FUNCTION 单查共用；紧随其结果行输出，函数名行以 "-" 起头、
 # 字段行缩进对齐，元数据为空时兜底"(未指定)"
+
+
 def log_func_info(api, info):
     log().tag("arm.demo").info(f"[{api}] - {info.func_name}")
-    log().tag("arm.demo").info(f"[{api}]     msgName: {info.msg_name if info.msg_name else '(未指定)'}")
-    log().tag("arm.demo").info(f"[{api}]     description: {info.description if info.description else '(未指定)'}")
+    log().tag("arm.demo").info(
+        f"[{api}]     msgName: {info.msg_name if info.msg_name else '(未指定)'}")
+    log().tag("arm.demo").info(
+        f"[{api}]     description: {info.description if info.description else '(未指定)'}")
 
 # 拓扑摘要行：服务名 + 函数计数（收班终态用，拓扑全量展开详见 ExampleYomkServerInfo）
+
+
 def log_srv_brief(api, srv_name, func_count):
     log().tag("arm.demo").info(f"[{api}] - {srv_name}（{func_count} 个功能函数）")
 
 # 自证结论：期望与实际写在同一行，读者无需查源码即可确认框架行为
+
+
 def log_verify(text):
     log().tag("arm.demo").info("[验证] " + text)
 
@@ -169,6 +191,8 @@ def log_verify(text):
 # ---------------------------------------------------------------------------
 
 # 场景 1：控制柜上电与工位注册（自检 + server().create() + server().boot().run() + 在册清单）
+
+
 def show_arm_power_on_register():
     log_scene(
         1,
@@ -180,13 +204,15 @@ def show_arm_power_on_register():
 
     log_action_start("控制柜上电自检：读取框架版本与全局单例")
     log().tag("arm.demo").info(f"[server().version()] version={__version__}")
-    log().tag("arm.demo").info(f"[server().instance()] instance={'ready' if server().instance() is not None else 'null'}")
+    log().tag("arm.demo").info(
+        f"[server().instance()] instance={'ready' if server().instance() is not None else 'null'}")
     log_verify("init 后单例就绪：server().instance() 可判空，服务构造时以该引用为入参")
 
     log_action_int(
         "运动工位上线：一步创建并注册 /MotionService", "server().create() /MotionService",
         lambda: server().srv(MotionService).create())
-    log_verify("返回 0 即注册成功：URL 前缀 /MotionService 生效，init() 已被框架调用（arm.motion 的 init 日志为证）")
+    log_verify(
+        "返回 0 即注册成功：URL 前缀 /MotionService 生效，init() 已被框架调用（arm.motion 的 init 日志为证）")
 
     log_action_int(
         "启动编排注册留痕工位 /TelemetryService", "server().boot().run() ArmBoot",
@@ -202,6 +228,8 @@ def show_arm_power_on_register():
     log_verify("清单 7 项 = 2 个业务工位（排最前）+ 5 个内置服务，按字典序排列")
 
 # 场景 2：通讯自检与寻址异常（server().url().request() 回环 + not-found 分支）
+
+
 def show_arm_link_check():
     log_scene(
         2,
@@ -226,6 +254,8 @@ def show_arm_link_check():
     log_verify("两种 not-found 均为 Failed 且 msg 说明原因：寻址失败是普通返回值，不报错不崩溃")
 
 # 场景 3：异步下发示教任务（server().async_cb().request() 线程自证）
+
+
 def show_arm_async_teach():
     log_scene(
         3,
@@ -238,7 +268,7 @@ def show_arm_async_teach():
 
     def on_teach_done(resp):
         log().tag("arm.demo").info(f'[server().async_cb().request() 回调] status={resp.status.value}, msg="{resp.msg}"'
-            f"（池线程: {threading.current_thread().name}）")
+                                   f"（池线程: {threading.current_thread().name}）")
 
     log_action_start("异步下发示教点自检请求")
     server().url("/MotionService/echo").async_cb(on_teach_done).msg(String("teach point #1")).request()
@@ -249,6 +279,8 @@ def show_arm_async_teach():
     log_verify("池线程不同于主线程：请求在框架内置线程池并发执行，不阻塞控制回路")
 
 # 场景 4：运动指令调用链（跨服务调用 + 强类型回包）
+
+
 def show_arm_move_chain():
     log_scene(
         4,
@@ -265,12 +297,17 @@ def show_arm_move_chain():
     log_action_start("展开到位回执 MoveResp")
     data = move_resp.data
     if isinstance(data, MoveResp):
-        log().tag("arm.demo").info(f"[server().url().request() /MotionService/move] | MoveResp 到位 ({data.reach_x}, {data.reach_y}, {data.reach_z})mm")
+        log().tag("arm.demo").info(
+            f"[server().url().request() /MotionService/move] | MoveResp 到位 ({data.reach_x}, {data.reach_y}, {data.reach_z})mm")
     else:
-        log().tag("arm.demo").info("[server().url().request() /MotionService/move] | (no MoveResp data)")
-    log_verify("arm.motion 与 arm.telemetry 日志夹在开始行与结果行之间：调用链 main→/move→/record 同步执行；data 携带强类型 MoveResp")
+        log().tag("arm.demo").info(
+            "[server().url().request() /MotionService/move] | (no MoveResp data)")
+    log_verify(
+        "arm.motion 与 arm.telemetry 日志夹在开始行与结果行之间：调用链 main→/move→/record 同步执行；data 携带强类型 MoveResp")
 
 # 场景 5：自省读取工位职能（简要展示，细节见 ExampleYomkServerInfo）
+
+
 def show_arm_introspect():
     log_scene(
         5,
@@ -287,7 +324,8 @@ def show_arm_introspect():
     if funcs_resp.data:
         for func in funcs_resp.data:
             log_func_info("srv_info().functions()", func)
-    log_verify("msgName 即 install_func 第三参声明的期望消息类型、description 即第四参函数说明；2 参注册的 /echo 两字段为(未指定)")
+    log_verify(
+        "msgName 即 install_func 第三参声明的期望消息类型、description 即第四参函数说明；2 参注册的 /echo 两字段为(未指定)")
 
     log_action_start("调阅运动指令函数名片")
     resp = srv_info().fn_url("/MotionService/move").info()
@@ -297,6 +335,8 @@ def show_arm_introspect():
     log_verify("命中契约：msg 恒 ok、元数据走 data")
 
 # 场景 6：留痕工位升级（同名替换，服务与钩子一并热切换）
+
+
 def show_arm_station_upgrade():
     log_scene(
         6,
@@ -314,8 +354,10 @@ def show_arm_station_upgrade():
     log_action_int(
         "留痕工位升级：同名注册替换 /TelemetryService", "server().srv_ptr().add() /TelemetryService",
         lambda: server().srv_ptr(TelemetryService(server().instance())).srv_name("/TelemetryService").add())
-    log_verify("框架直出 service already exists -> replace with current service：旧实例 deinit 注销钩子，实例 #1 随即回收")
-    log_verify("新实例 init 重挂 telemetry_hook，函数池直出 already exists -> hot-swap to current function：服务与钩子一并换新")
+    log_verify(
+        "框架直出 service already exists -> replace with current service：旧实例 deinit 注销钩子，实例 #1 随即回收")
+    log_verify(
+        "新实例 init 重挂 telemetry_hook，函数池直出 already exists -> hot-swap to current function：服务与钩子一并换新")
 
     log_action(
         "直调留痕钩子（替换后）", "fn_pool().call() telemetry_hook (V2)",
@@ -323,6 +365,8 @@ def show_arm_station_upgrade():
     log_verify("留痕记录 [实例#2]：diag check V2——旧实例已回收而钩子仍可用，钩子确已换新")
 
 # 场景 7：留痕工位下线（删除即停与断链传播）
+
+
 def show_arm_station_offline():
     log_scene(
         7,
@@ -343,7 +387,8 @@ def show_arm_station_offline():
     log_action(
         "直调留痕钩子（已下线）", "fn_pool().call() telemetry_hook (已下线)",
         lambda: fn_pool().fn_name("telemetry_hook").msg(String("diag check V2")).call())
-    log_verify("钩子返回 Failed(function 'telemetry_hook' is not registered)：deinit 显式注销承担失效语义，删除即停不悬垂")
+    log_verify(
+        "钩子返回 Failed(function 'telemetry_hook' is not registered)：deinit 显式注销承担失效语义，删除即停不悬垂")
 
     log_action(
         "重发运动指令（留痕缺失）", "server().url().request() /MotionService/move",
@@ -351,6 +396,8 @@ def show_arm_station_offline():
     log_verify("move 返回 Failed(move failed: ...)：留痕是运动的依赖前置，失败沿调用链传播")
 
 # 场景 8：收班断电（srv_info().all() 终态 + server().shutdown() 后守卫）
+
+
 def show_arm_power_off():
     log_scene(
         8,
@@ -368,14 +415,18 @@ def show_arm_power_off():
             log_srv_brief("srv_info().all()", srv.service_name, len(srv.funcs))
     log_verify("6 个服务 = 5 个内置 + 1 个运动工位：留痕工位已在场景 7 下线，拓扑实时反映运行期服务表")
 
-    log().tag("arm.demo").info('收班预告：shutdown 后框架已关闭，此后任何请求统一返回 Invalid "YomkServer is not initialized"；')
+    log().tag("arm.demo").info(
+        '收班预告：shutdown 后框架已关闭，此后任何请求统一返回 Invalid "YomkServer is not initialized"；')
     log().tag("arm.demo").info("本示例所有日志门面随之静默——下面的静默段正是演示效果，示例日志至此结束，程序停在 input 等待回车退出")
 
     def shutdown_and_guard():
         server().shutdown()
-        return server().url("/MotionService/echo").msg(String("after shutdown")).request()  # Invalid：结果行随日志门面静默，行为已由收班预告说明
+        # Invalid：结果行随日志门面静默，行为已由收班预告说明
+        return server().url("/MotionService/echo").msg(String("after shutdown")).request()
 
-    log_action("收班断电：优雅关闭框架", "server().shutdown() + server().url().request() (关闭后守卫)", shutdown_and_guard)
+    log_action("收班断电：优雅关闭框架",
+               "server().shutdown() + server().url().request() (关闭后守卫)", shutdown_and_guard)
+
 
 def main():
     # 初始化框架（/YomkServerInfo 等 5 个内置服务随之自动启动）
@@ -383,7 +434,7 @@ def main():
 
     log().tag("arm.demo").info("机械臂控制 x YomkService 示例：控制柜一次上电会话贯穿 8 个场景，覆盖服务定义与调用全部用户接口")
     log().tag("arm.demo").info("日志按 tag 分层：arm.demo=叙事与结果 / arm.boot=启动编排 / arm.motion=运动服务函数体 / "
-        "arm.telemetry=留痕服务函数体（同步调用在调用方线程执行）")
+                               "arm.telemetry=留痕服务函数体（同步调用在调用方线程执行）")
 
     show_arm_power_on_register()
     show_arm_link_check()
@@ -398,6 +449,7 @@ def main():
     # 结束预告已并入场景 8 的收班预告锚点，程序在此等待回车退出
     if sys.stdin.isatty():
         input()
+
 
 if __name__ == "__main__":
     main()

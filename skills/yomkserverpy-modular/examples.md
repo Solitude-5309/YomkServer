@@ -49,7 +49,7 @@ log().tag("main").info("running, press Enter to exit.")
 try:
     input()
 except (EOFError, KeyboardInterrupt):
-    pass  # Ctrl-D/Ctrl-C 同样走优雅关闭（不接住则异常冲垮主线程后依旧挂死）
+    pass  # Ctrl-D/Ctrl-C（Windows: Ctrl-Z+Enter / Ctrl-C）同样走优雅关闭（不接住则异常冲垮主线程后依旧挂死）
 # 优雅关闭是生命周期最后一环：不停服则进程退出时解释器先 join 非守护线程
 # （事件循环 worker 永不被 notify），进程挂死——atexit 兜底晚于该 join
 server().shutdown()
@@ -455,8 +455,9 @@ def main() -> int:
     spec = importlib.util.find_spec("yomk.server")
     if spec is None or not spec.origin:
         print("错误: 无法导入 yomk.server（当前环境未安装 YomkServerPy）")
-        print("提示: 在 YomkServerPy 源码仓库根执行 python build_whl.py 一键构建安装，")
-        print("  或 python -m pip install <yomkserverpy whl 路径>")
+        cmd = Path(sys.executable).stem
+        print(f"提示: 在 YomkServerPy 源码仓库根执行 {cmd} build_whl.py 一键构建安装，")
+        print(f"  或 {cmd} -m pip install <yomkserverpy whl 路径>")
         return 1
 
     import yomk
@@ -468,7 +469,7 @@ def main() -> int:
     )
     print(f"-- 框架版本: {yomk.server.__version__}")
     print("环境检查通过，复制以下整行启动工程（在任意目录均可执行）：")
-    print(f"    python {PROJECT_ROOT / 'main.py'}")
+    print(f"    {Path(sys.executable).stem} {PROJECT_ROOT / 'main.py'}")
     return 0
 
 
@@ -493,8 +494,8 @@ YomkServerPy 是基于 Python 的模块化服务开发框架，核心设计理�
 
 ```bash
 # 在 YomkServerPy 源码目录下，一键构建安装（whl 构建进当前环境 site-packages）
-python build_whl.py
-# 或分步: python -m build --wheel --outdir dist . && python -m pip install dist/yomkserverpy-*.whl
+python3 build_whl.py
+# 或分步: python3 -m build --wheel --outdir dist . && python3 -m pip install dist/yomkserverpy-*.whl
 ```
 
 安装后进当前环境 site-packages，任意终端可 `import yomk.server`，无需额外环境变量配置。
@@ -1495,7 +1496,8 @@ namespaces = true
   2. 依赖检查（python -m build 缺失时交互询问自动安装）+ 版本解析
   3. 命名空间守卫 -> 构建 -> 产物校验（三棵叶子树在 whl、三层 __init__.py 不在、
      扩展 __init__.py 版本与 pyproject 一致）
-  4. pip 安装（缺省当前环境 / --target DIR 直装布局，装前清理扩展旧叶子）+ 三域 import 冒烟
+  4. pip 安装（环境模式）/ whl 落盘合并（--target 直装，pip --target 无法合并
+     已存在 yomk/ 面），装前清理扩展旧叶子 + 三域 import 冒烟
 跨平台: 原 install.sh 时代结束，Windows 直接 python build_whl.py
 """
 import argparse
@@ -1512,7 +1514,8 @@ DIST_DIR = REPO_DIR / "dist"
 SRC_DIR = REPO_DIR / "src"
 
 # 与框架 build_whl.py 同源: pyproject.toml [project] version 解析
-PYPROJECT_VERSION_RE = re.compile(r'^version = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
+PYPROJECT_VERSION_RE = re.compile(
+    r'^version = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
 
 # 扩展叶子树（模板实名 extension 域；下游替换域名时三棵同步替换）
 TREES = ("yomk/extension", "yomk/msgs/extension", "yomk/url/extension")
@@ -1593,7 +1596,8 @@ def ensure_framework(target: str) -> None:
                 "  或 python -m pip install <yomkserverpy whl 路径>"
             )
         version_out = subprocess.run(
-            [sys.executable, "-c", "import yomk.server; print(yomk.server.__version__)"],
+            [sys.executable, "-c",
+                "import yomk.server; print(yomk.server.__version__)"],
             capture_output=True, text=True, check=True,
         )
         print(f"-- 框架就位（当前环境）: YomkServerPy {version_out.stdout.strip()}")
@@ -1613,7 +1617,8 @@ def ensure_build_dep() -> None:
     if answer.startswith("n"):
         fail("已取消自动安装，请手动执行: python3 -m pip install build")
     try:
-        subprocess.run([sys.executable, "-m", "pip", "install", "build"], check=True)
+        subprocess.run([sys.executable, "-m", "pip",
+                       "install", "build"], check=True)
     except subprocess.CalledProcessError:
         fail("依赖 build 安装失败")
     recheck = subprocess.run(
@@ -1626,7 +1631,8 @@ def ensure_build_dep() -> None:
 
 def namespace_guard() -> None:
     """扩展源树不得含框架命名空间段三层 __init__.py（遮蔽框架其它子包）。"""
-    leaked = [str(p.relative_to(REPO_DIR)) for p in NAMESPACE_GUARDS if p.is_file()]
+    leaked = [str(p.relative_to(REPO_DIR))
+              for p in NAMESPACE_GUARDS if p.is_file()]
     if leaked:
         fail(
             f"扩展源树含框架命名空间段 __init__.py: {leaked}，违反 PEP 420 命名空间纪律，"
@@ -1648,16 +1654,19 @@ def build_wheel() -> Path:
     shutil.rmtree(REPO_DIR / "build_whl", ignore_errors=True)
     try:
         subprocess.run(
-            [sys.executable, "-m", "build", "--wheel", "--outdir", str(DIST_DIR), "."],
+            [sys.executable, "-m", "build", "--wheel",
+                "--outdir", str(DIST_DIR), "."],
             cwd=str(REPO_DIR),
             check=True,
         )
     except subprocess.CalledProcessError:
         fail("扩展 whl 构建失败")
-    candidates = sorted(DIST_DIR.glob("yomkserverpyextension-*-py3-none-any.whl"))
+    candidates = sorted(DIST_DIR.glob(
+        "yomkserverpyextension-*-py3-none-any.whl"))
     if not candidates:
         actual = " ".join(p.name for p in sorted(DIST_DIR.glob("*")))
-        fail(f"未找到预期产物 yomkserverpyextension-*-py3-none-any.whl（实际产物: {actual}）")
+        fail(
+            f"未找到预期产物 yomkserverpyextension-*-py3-none-any.whl（实际产物: {actual}）")
     return candidates[-1]
 
 
@@ -1666,10 +1675,13 @@ def verify_wheel(whl_path: Path, version: str) -> None:
     with zipfile.ZipFile(whl_path) as archive:
         names = archive.namelist()
         for tree in TREES:
-            assert any(n.startswith(f"{tree}/") for n in names), f"whl 缺失叶子树 {tree}/"
-        leaked = [n for n in names if n in ("yomk/__init__.py", "yomk/msgs/__init__.py", "yomk/url/__init__.py")]
+            assert any(n.startswith(f"{tree}/")
+                       for n in names), f"whl 缺失叶子树 {tree}/"
+        leaked = [n for n in names if n in (
+            "yomk/__init__.py", "yomk/msgs/__init__.py", "yomk/url/__init__.py")]
         assert not leaked, f"whl 混入框架命名空间段 __init__.py: {leaked}"
-        init_content = archive.read("yomk/extension/__init__.py").decode("utf-8")
+        init_content = archive.read(
+            "yomk/extension/__init__.py").decode("utf-8")
         assert f'__version__ = "{version}"' in init_content, (
             f"pyproject version ({version}) 与 src/yomk/extension/__init__.py __version__ 不一致"
         )
@@ -1685,6 +1697,18 @@ def pip_install(whl_path: Path, target: str) -> None:
         subprocess.run(cmd, check=True)
     except subprocess.CalledProcessError:
         fail("pip 安装失败")
+
+
+def install_target(whl_path: Path, target: str) -> None:
+    """--target 直装: whl 解压落盘合并进 DIR（同名文件覆盖、框架文件不动）。
+
+    不用 pip --target: 该模式下 pip 以顶层目录为粒度跳过已存在目录——
+    框架装入后 yomk/ 已占位，扩展文件会被整目录跳过（WARNING already exists），
+    无法与框架命名空间面合并。zipfile 落盘等效 install.sh 时代的合并复制，
+    dist-info 一并落盘留作安装记录。
+    """
+    with zipfile.ZipFile(whl_path) as archive:
+        archive.extractall(target)
 
 
 def run_smoke(version: str, target: str) -> None:
@@ -1728,21 +1752,25 @@ def main() -> int:
     print(f" 产物: {whl_path}")
     if target:
         stale = [
-            target / "yomk" / "extension",
-            target / "yomk" / "msgs" / "extension",
-            target / "yomk" / "url" / "extension",
+            Path(target) / "yomk" / "extension",
+            Path(target) / "yomk" / "msgs" / "extension",
+            Path(target) / "yomk" / "url" / "extension",
         ]
         for path in stale:
             if path.is_dir():
-                print(f"-- 清理旧安装面: {path}（pip --target 不自动清理旧文件，仅清扩展叶子不动框架）")
+                print(f"-- 清理旧安装面: {path}（先清扩展旧叶子，落盘合并只覆盖同名文件）")
                 shutil.rmtree(path)
+        for dist_info in sorted(Path(target).glob("yomkserverpyextension-*.dist-info")):
+            print(f"-- 清理旧安装元数据: {dist_info}")
+            shutil.rmtree(dist_info)
         print(f"-- 开始安装到指定目录（直装布局）: {target}")
-        pip_install(whl_path, target)
+        install_target(whl_path, target)
         print("-- 安装冒烟（PYTHONPATH 隔离 + 加载源断言）...")
         run_smoke(version, target)
         print("===========================================")
         print(f" YomkServerPyExtension {version} 已安装到 {target}")
-        print(f" 验证: PYTHONPATH={target} python3 test/test_extension.py")
+        print(f" 验证(Linux/macOS): PYTHONPATH={target} {Path(sys.executable).stem} test/test_extension.py")
+        print(f" 验证(Windows PowerShell): $env:PYTHONPATH='{target}'; {Path(sys.executable).stem} test/test_extension.py")
         print("===========================================")
     else:
         print("-- 开始安装到当前环境（框架所在 site-packages）...")
@@ -1751,7 +1779,7 @@ def main() -> int:
         print("===========================================")
         print(
             f" YomkServerPyExtension 已安装到当前环境，"
-            f"可运行 python3 test/test_extension.py 验证"
+            f"可运行 {Path(sys.executable).stem} test/test_extension.py 验证"
         )
         print("===========================================")
     return 0
@@ -1855,6 +1883,8 @@ python3 build_whl.py                   # 构建 + 安装到当前环境（须已
                                        # 结尾输出可直接复制的验证命令
 python3 test/test_extension.py         # 就地运行测试（退出码 0 = 通过）
 ```
+
+Windows（PowerShell）: 命令名换为 python（`python build_whl.py`、`python test/test_extension.py`），其余一致；脚本结尾输出的验证命令已按当前平台给出。
 
 ## 使用示例
 

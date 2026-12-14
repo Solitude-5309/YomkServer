@@ -212,14 +212,16 @@ def main() -> int:
         run_smoke(version, target)
         print("===========================================")
         print(f" YomkServerPy {version} 已安装到 {target}")
-        print(f" 测试: python3 test/run_tests.py --prefix {target}")
+        print(
+            f" 测试: {Path(sys.executable).stem} test/run_tests.py --prefix {target}")
         print("===========================================")
     else:
         print("-- 开始安装到当前环境...")
         pip_install(whl_path, "")
         run_smoke(version, "")
         print("===========================================")
-        print(" YomkServerPy 已安装到当前环境，可运行 python3 test/run_tests.py 验证")
+        print(
+            f" YomkServerPy 已安装到当前环境，可运行 {Path(sys.executable).stem} test/run_tests.py 验证")
         print("===========================================")
     return 0
 

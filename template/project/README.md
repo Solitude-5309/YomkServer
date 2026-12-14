@@ -13,8 +13,8 @@ YomkServerPy 是基于 Python 的模块化服务开发框架，核心设计理�
 
 ```bash
 # 在 YomkServerPy 源码目录下，一键构建安装（whl 构建进当前环境 site-packages）
-python build_whl.py
-# 或分步: python -m build --wheel --outdir dist . && python -m pip install dist/yomkserverpy-*.whl
+python3 build_whl.py
+# 或分步: python3 -m build --wheel --outdir dist . && python3 -m pip install dist/yomkserverpy-*.whl
 ```
 
 安装后进当前环境 site-packages，任意终端可 `import yomk.server`，无需额外环境变量配置。
@@ -58,6 +58,13 @@ python3 main.py
 ```
 
 `check_yomk_server.py` 验证 `import yomk.server` 可达（含命名空间锚点），输出框架版本与解释器信息；失败时提示安装命令。
+
+## Windows 运行
+
+```powershell
+python check_yomk_server.py   # 同 Linux（命令名换为 python；脚本输出的启动命令已按当前平台给出）
+python main.py
+```
 
 ## 演示的框架要素
 

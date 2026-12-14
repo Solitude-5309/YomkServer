@@ -52,7 +52,8 @@ arm.watch 通知 / arm.telemetry 上报），日志流即执行序、顺着读�
   arm.tcp_pose    FloatArray 末端位姿 [x,y,z,qx,qy,qz,qw]
   arm.payload_kg  Float      末端负载 kg（全程未注册，作 GET 兜底演示）
 
-运行方式：PYTHONPATH=src python3 examples/ExampleYomkContext.py
+运行方式：PYTHONPATH=src python3 examples/ExampleYomkContext.py（Linux/macOS）
+          Windows PowerShell: $env:PYTHONPATH="src"; python examples/ExampleYomkContext.py
 """
 
 import sys

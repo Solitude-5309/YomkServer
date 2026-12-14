@@ -8,6 +8,7 @@
                                          如 pip --target / build_whl.py --target 的安装目录）
   python3 test/run_tests.py --timeout N  单测试超时秒数（默认 300，--full 默认 900）
   python3 test/run_tests.py -h|--help    打印本说明
+跨平台: Windows 直接 python test\\run_tests.py（参数一致，docstring 示例以 Linux 命令名书写）
 测试对象:
   默认 = 环境中的 YomkServerPy（whl 安装后进当前环境 site-packages，天然可达）
   环境未安装时报错并给出安装命令；--prefix DIR 显式测试指定产物目录（双布局探测）

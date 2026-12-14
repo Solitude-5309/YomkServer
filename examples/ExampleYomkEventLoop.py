@@ -50,7 +50,8 @@ ExampleYomkEventLoop —— YomkEventLoop 线程隔离事件循环示例：机�
   motionLoop  带元数据启动（motion_handle + String.TYPE_NAME）  主控运动指令循环
   teachLoop   无元数据启动（仅默认处理函数 teach_handle）       示教器循环
 
-运行方式：PYTHONPATH=src python3 examples/ExampleYomkEventLoop.py
+运行方式：PYTHONPATH=src python3 examples/ExampleYomkEventLoop.py（Linux/macOS）
+          Windows PowerShell: $env:PYTHONPATH="src"; python examples/ExampleYomkEventLoop.py
 """
 
 import sys
