@@ -74,6 +74,10 @@ Thumbs.db
 *.pyc
 __pycache__/
 
+# Python packaging artifacts
+dist/
+*.egg-info/
+
 # Binaries
 # --------
 *.dll

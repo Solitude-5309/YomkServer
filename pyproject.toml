@@ -1,0 +1,25 @@
+# YomkServerPy whl 打包面（pip 生态分发入口，与 CMake 编排双形态并存；一键入口见根目录 build_whl.sh）
+# 版本号唯一来源为 CMakeLists.txt project(VERSION)，经 setup.py 动态解析注入，本文件不写版本号
+
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "YomkServerPy"
+description = "YomkServerPy：进程内多服务协同框架（共享上下文/事件循环/函数池/分级日志/服务内省），纯 Python 实现、无编译期产物"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+dependencies = ["readerwriterlock"]
+dynamic = ["version"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = true
+
+[tool.setuptools.package-data]
+"*" = ["*.pyi", "py.typed"]

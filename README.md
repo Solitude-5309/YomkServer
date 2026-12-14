@@ -362,6 +362,19 @@ cd ..
 
 测试为运行时脚本，随用例补充后按[测试](#测试)章节使用，无需编译开关。
 
+#### 方式 3：pip 安装 whl（Python 生态标准形态）
+
+```bash
+./build_whl.sh                                          # 生成 dist/yomkserverpy-<ver>-py3-none-any.whl（依赖缺失时交互自动安装）
+python3 -m pip install dist/yomkserverpy-*.whl          # 安装到当前环境（venv/用户/系统均可；wheel 文件名按 PEP 503 规范化为小写）
+python3 -c 'import yomk.server; import yomk.msgs.server; print("YomkServerPy", yomk.server.__version__)'
+```
+
+说明：
+
+- 打包独立于 CMake 编排：直接消费 `src/yomk/` 源码树，无需先执行方式 1/2；版本号与 CMake 同源（`CMakeLists.txt project(VERSION)`，由 setup.py 构建期解析注入）
+- whl 为 `py3-none-any` 纯包，天然跨平台；安装进 venv/系统 site-packages 后无需 `YOMK_PREFIX_PATH`（该环境变量仅方式 1/2 前缀安装形态使用）
+
 ### Windows
 
 > 注：Windows 侧脚本（`build_windows.ps1`/`build_windows.bat` 等）仍为 Cython 编译口径，同步移除将在 Windows 平台处理。
@@ -439,9 +452,9 @@ examples/
 一键测试脚本 `./test/run_tests.sh`（Windows: `test\run_tests.bat`，同参数口径）已就绪，测试按模块子目录组织（yomk_server / yomk_context / yomk_event_loop / yomk_function_pool / yomk_logger / yomk_msg / yomk_server_info / yomk_layout），覆盖生命周期、并发与压力场景：
 
 ```bash
-./test/run_tests.sh                      # 快速模式（压测规模缩为 10000）
+./test/run_tests.sh                      # 快速模式（压测规模缩为 10000）——默认测试环境中的 YomkServerPy
 ./test/run_tests.sh --full               # 完整规模（测试内部默认，10 万级投递；超时默认 900s）
-./test/run_tests.sh --prefix DIR         # 指定测试库产物目录（缺省 <仓库根>/build/prefix）
+./test/run_tests.sh --prefix DIR         # 显式测试指定产物目录（本地产物，如 <仓库根>/build/prefix）
 ./test/run_tests.sh --timeout N          # 单测试超时秒数（默认 300）
 ```
 
@@ -460,7 +473,7 @@ test\run_tests.bat --timeout N           :: 单测试超时秒数
 
 说明：
 
-- **只消费仓库内本地产物**：默认 `<仓库根>/build/prefix`，自动探测其下 `lib/pythonX.Y/site-packages` 并设置 PYTHONPATH；产物缺失时报错并给出构建安装命令，不静默回退系统安装（避免多份产物不同步时跑旧库）
+- **测试对象显式可见**：默认测试环境中的 YomkServerPy（CMake 前缀安装经 `PYTHONPATH` 持久化可达 / whl 安装进 site-packages 天然可达）；`--prefix DIR` 显式切换指定产物目录（构建即可测闭环）。两种模式都打印实际加载源与版本号，多份产物不同步（如改源码后未同步环境）导致的测试失真一目了然；环境未安装时报错并给出安装命令
 - 逐个运行 TESTS 清单（快→慢，stress 类压尾），每个测试在独立临时工作目录运行；任一测试失败（退出码非 0 / 超时）→ **立即停止**，输出 `[FAIL]` 行摘要与日志路径
 - 日志落盘 `test/test_logs/<时间戳>/`（含 `summary.log`）
 - **现场清理**：每个测试在独立临时工作目录运行（隔离 CWD，防意外写文件污染仓库）；测试临时产物统一落 `test/test_logs/tmp`（经 `YOMK_TEST_TMP_ROOT` 注入测试进程，独立单独运行时回退系统临时目录），启动时整目录重建（兜底上次崩溃遗留）、退出时整目录删除（含失败/中断/超时路径，经 EXIT trap 兜底）
@@ -487,8 +500,8 @@ test\run_tests.bat --timeout N           :: 单测试超时秒数
 `examples/` 六枚示例是各文档"完整示例"节指向的用户第一入口，独立于单元回归设运行级冒烟闸（示例不随库安装，以"真跑通"为验收口径）：
 
 ```bash
-./test/run_examples.sh                   # 默认单例超时 300s
-./test/run_examples.sh --prefix DIR      # 指定产物目录（与 run_tests.sh 同口径）
+./test/run_examples.sh                   # 默认单例超时 300s——默认测试环境中的 YomkServerPy
+./test/run_examples.sh --prefix DIR      # 显式测试指定产物目录（与 run_tests.sh 同口径）
 ./test/run_examples.sh --timeout N       # 单示例超时秒数
 ```
 
@@ -519,6 +532,7 @@ log().tag("demo").info("started, version =", server().version())
 ```
 
 - 新开任意终端免配置；未持久化的环境（如 CI、Windows）手动设置：`export PYTHONPATH=${YOMK_PREFIX_PATH}/lib/pythonX.Y/site-packages:$PYTHONPATH`
+- wheel 安装形态（方式 3 pip 安装）：包直接进入当前环境 site-packages，新开终端即可 import，无需任何 `PYTHONPATH`/`YOMK_PREFIX_PATH` 配置
 - 纯 Python 源码（各域实现模块与 `__init__.py`/`builder.py`/`_version.py`）、`py.typed`/`.pyi` 类型桩随库安装于 `site-packages/yomk/` 下，IDE 可据此提供类型提示与补全
 - 各域版本号经 `yomk.<域>.__version__` 查询（源于 CMakeLists 的 `project(VERSION)` 单一来源）
 

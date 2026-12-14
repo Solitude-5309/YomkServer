@@ -5,7 +5,8 @@ cmake_minimum_required(VERSION 3.14)
 # yomk/<域>/_version.py 的 __version__ → yomk.<域>.__version__
 # （server().version() 经 yomk.server.__version__ 暴露；构建期注入，无运行时读取）。
 # 本行即版本唯一来源，发布时手动 bump。
-project(YomkServerPy VERSION 2.6.10)
+# whl 打包面（pyproject.toml/setup.py）经构建期解析本行共享同一来源，双形态产物版本一致。
+project(YomkServerPy VERSION 2.6.11)
 
 # ---------- 各运行时域版本号 ----------
 # 集中定义，当前全部取项目版本号；若某域需要独立版本，只改对应行。
