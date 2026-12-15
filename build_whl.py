@@ -41,9 +41,15 @@ import sys
 import yomk.server, yomk.msgs.server
 import yomk.boot, yomk.ctx, yomk.event_loop, yomk.fn_pool, yomk.log, yomk.srv_info
 expect = sys.argv[1]
+origin = str(yomk.server.__file__)
 actual = yomk.server.__version__
-assert actual == expect, f"版本不符: 实际 {actual}，预期 {expect}"
+assert actual == expect, (
+    f"版本不符: 实际 {actual}，预期 {expect}"
+    f"\\n实际加载源: {origin}"
+    f"\\nsys.path = {sys.path}"
+)
 print(f"安装冒烟通过: YomkServerPy {actual}（七域 import 正常）")
+print(f"加载源: {origin}")
 """
 
 # --target 直装布局冒烟: PYTHONPATH 隔离 + 加载源断言（防环境旧面干扰）
@@ -176,7 +182,11 @@ def run_smoke(version: str, target: str) -> None:
             check=True,
         )
     else:
-        subprocess.run([sys.executable, "-c", SMOKE_ENV, version], check=True)
+        env = os.environ.copy()
+        # 冒烟目标是 pip 装出的官方 site-packages；环境里杂散的 PYTHONPATH
+        # （如部署面 %LOCALAPPDATA%\yomk）会遮蔽它，必须剔除。
+        env.pop("PYTHONPATH", None)
+        subprocess.run([sys.executable, "-c", SMOKE_ENV, version], env=env, check=True)
 
 
 def main() -> int:

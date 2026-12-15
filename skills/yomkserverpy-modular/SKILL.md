@@ -273,7 +273,7 @@ ExtensionName/                        // 扩展仓库根（域名 extension → 
 4. **模板接口最小化**：模板服务默认只包含 `/echo` 与 `/version` 两个接口，`/echo` 演示扩展消息的强类型往返（`ExtEchoReq` 作请求包、`ExtEchoRsp` 承载在 `Response.data` 位，req/rsp 分型惯例形态），`/version` 回标准消息 `String` 包并供 extension 域 builder 版本查询终结使用，不生成任何示例业务接口（如加减乘除）；业务功能通过「继续扩展」添加
 5. **扩展 API 形态纪律**：`yomk/<域>/builder.py` 为可选件——builder 是模块自己的 API，**只封装本模块自有接口**（模板为无参 `version()` + 带参 `echo(req)`），不重复框架通用请求链路；可以不写 builder，但不提供时**须在运行时域 `__init__` 或 URL 常量池注释中写明统一请求调用形态并说明各 URL 常量的功能作用**，保证使用方无 builder 也有文档可循；调用方**推荐优先**使用框架封装好的统一请求接口 `server().url(EXTENSION_ECHO).msg(ExtEchoReq("hello ext")).request()`，builder 终结仅作模块自有便捷入口
 6. **数据源无关原则**：扩展只负责处理逻辑，不关心数据来源。所有外部数据（如文件内容、路径等）必须通过请求参数传入，扩展内部不硬编码任何数据源
-7. **安装走 build_whl.py**：`python3 build_whl.py` 构建 + 安装到当前环境（须已装框架，pip 合并安装仅落扩展自身文件、不删框架文件），`python3 build_whl.py --target DIR` 装入指定直装布局目录（DIR 须已含框架 yomk/，装前仅清理扩展三棵叶子）；流程 = 框架就位探测 → 命名空间守卫（扩展源树不得含 `yomk/__init__.py`/`yomk/msgs/__init__.py`/`yomk/url/__init__.py`）→ 构建 whl → 产物校验（三棵叶子树在 whl、三层 __init__.py 不在、版本一致）→ 安装（pip 环境模式 / --target whl 落盘合并）→ 三域 import 冒烟；卸载 `pip uninstall YomkServerPyExtension` 即可
+7. **安装走 build_whl.py**：`python3 build_whl.py` 构建 + 安装到当前环境（须已装框架，pip 合并安装仅落扩展自身文件、不删框架文件），`python3 build_whl.py --target DIR` 装入指定直装布局目录（DIR 须已含框架 yomk/，装前仅清理扩展三棵叶子）；流程 = 框架就位探测 → 命名空间守卫（扩展源树不得含 `yomk/__init__.py`/`yomk/msgs/__init__.py`/`yomk/url/__init__.py`）→ 构建 whl → 产物校验（三棵叶子树在 whl、三层 __init__.py 不在、版本一致）→ 安装（pip 环境模式 / --target whl 落盘合并）→ 三域 import 冒烟；卸载 `pip uninstall yomk-extension` 即可
 8. **测试程序就地运行**：测试脚本不含路径自举，直接 `python3` 运行，依赖扩展已安装，不随扩展安装；通过 `server().srv(ExtensionService).create()` **显式注册**（框架不做隐式发现）并以统一请求接口验证功能，退出码 0 = 通过
 9. **README 使用示例完整可复制**：使用示例必须提供完整的 main.py（含按域 import、`server().init()`、`server().srv(...).create()` 显式注册扩展服务、`url(...).msg(...).request()` 与输出），用户复制后即可运行；不得只提供请求代码片段
 10. **不适用项（语言差异）**：无构建期包导出（原生 import 即引用）、无 ldconfig 注册（site-packages 已在环境可达路径内）、无 include/src 头文件分层（域 `__init__.py` re-export 即对外接口）
@@ -290,7 +290,7 @@ ExtensionName/                        // 扩展仓库根（域名 extension → 
 | 占位符 | 出现位置 | 替换为 |
 |---|---|---|
 | `ExtensionName` | 扩展根目录名、README 标题 | 扩展名（PascalCase） |
-| `YomkServerPyExtension` | pyproject.toml 项目名 name / description、whl 产物名（PEP 503 小写）、`pip uninstall` 卸载名 | `YomkServerPy<扩展名>`（PascalCase 项目名） |
+| `yomk-extension` | pyproject.toml 项目名 name / description、whl 产物名（PEP 503 小写 + wheel 文件名 `_` 转义）、`pip uninstall` 卸载名 | `yomk-<扩展名>`（kebab，如 `yomk-auth`） |
 | `extension` 域名 | 域目录（`src/yomk/extension/`、`src/yomk/msgs/extension/`、`src/yomk/url/extension/`）、import 语句、安装目标路径 | 扩展名蛇形小写 |
 | `ExtensionService` / `XxxService` | 服务文件名、类名、服务路由 `/ExtensionService` | `<扩展名>Service`（PascalCase） |
 | `ExtensionMsg` / `ExtEchoReq` / `ExtEchoRsp` | 消息文件名、消息类名 | `<扩展名>Msg` / `<业务>Req` / `<业务>Rsp` |
@@ -299,7 +299,7 @@ ExtensionName/                        // 扩展仓库根（域名 extension → 
 
 Python 版无 C++ `ext` 命名空间段占位（消息 `TYPE_NAME` 随模块自动生成，如 `yomk.msgs.extension.ExtEchoReq` 随域名替换自动跟随）；工程占位符清单见任务一。
 
-替换完成后自检（应零命中）：`grep -rn "ExtensionName\|EXTENSION_\|YomkServerPyExtension" <扩展目录>/`
+替换完成后自检（应零命中）：`grep -rn "ExtensionName\|EXTENSION_\|yomk-extension" <扩展目录>/`
 
 ### 继续扩展
 

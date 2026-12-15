@@ -1434,7 +1434,7 @@ if __name__ == "__main__":
 
 ### pyproject.toml
 ```toml
-# YomkServerPy 第三方扩展打包面（模板实名: YomkServerPyExtension / extension 域）
+# YomkServerPy 第三方扩展打包面（模板实名: yomk-extension / extension 域）
 # 扩展为 yomk 命名空间并入形态: whl 只含扩展自身三棵叶子树
 # （yomk/extension/、yomk/msgs/extension/、yomk/url/extension/），pip 安装后
 # 与框架子包平级合并（PEP 420 命名空间，不动框架文件）；卸载 pip uninstall 即可
@@ -1447,7 +1447,7 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "YomkServerPyExtension"
+name = "yomk-extension"
 version = "0.0.1"
 description = "YomkServerPy 第三方扩展示例（extension 域: 运行时服务 + 消息 + URL 常量池）"
 readme = "README.md"
@@ -1473,11 +1473,10 @@ namespaces = true
 [tool.setuptools.package-data]
 "*" = ["*.pyi", "py.typed"]
 ```
-
 ### build_whl.py
 ```python
 #!/usr/bin/env python3
-"""第三方扩展 whl 打包安装脚本（模板实名: YomkServerPyExtension / extension 域）。
+"""第三方扩展 whl 打包安装脚本（模板实名: yomk-extension / extension 域）。
 
 用法:
   python3 build_whl.py              构建 + 安装到当前环境（框架所在 site-packages）+ import 冒烟
@@ -1485,7 +1484,7 @@ namespaces = true
 说明:
   - 扩展为 yomk 命名空间并入形态: whl 只含扩展自身三棵叶子树
     （yomk/extension/、yomk/msgs/extension/、yomk/url/extension/），pip 安装后
-    与框架子包平级合并（不动框架文件）；卸载 pip uninstall YomkServerPyExtension 即可
+    与框架子包平级合并（不动框架文件）；卸载 pip uninstall yomk-extension 即可
   - 版本唯一来源: 本目录 pyproject.toml [project] version（与
     src/yomk/extension/__init__.py 的 __version__ 常量一致，校验断言）
   - 命名空间守卫: 构建前检查扩展源树不得含 yomk/__init__.py、yomk/msgs/__init__.py、
@@ -1516,6 +1515,9 @@ SRC_DIR = REPO_DIR / "src"
 # 与框架 build_whl.py 同源: pyproject.toml [project] version 解析
 PYPROJECT_VERSION_RE = re.compile(
     r'^version = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
+# [project] name 解析（下游替换项目名后，产物查找/清理 glob 随之动态化）
+PYPROJECT_NAME_RE = re.compile(
+    r'^name = "([^"]+)"$', re.MULTILINE)
 
 # 扩展叶子树（模板实名 extension 域；下游替换域名时三棵同步替换）
 TREES = ("yomk/extension", "yomk/msgs/extension", "yomk/url/extension")
@@ -1526,15 +1528,21 @@ NAMESPACE_GUARDS = (
     SRC_DIR / "yomk" / "url" / "__init__.py",
 )
 
-# 三域 import 冒烟（环境模式: 框架 + 扩展版本双断言）
+# 三域 import 冒烟（环境模式: 框架 + 扩展版本双断言 + 加载源追踪）
 SMOKE_ENV = """\
 import sys
 import yomk.server, yomk.msgs.server
 import yomk.extension, yomk.msgs.extension, yomk.url.extension
 expect = sys.argv[1]
+origin = str(yomk.extension.__file__)
 actual = yomk.extension.__version__
-assert actual == expect, f"扩展版本不符: 实际 {actual}，预期 {expect}"
-print(f"扩展安装冒烟通过: YomkServerPyExtension {actual}（三域 import 正常，框架 {yomk.server.__version__}）")
+assert actual == expect, (
+    f"扩展版本不符: 实际 {actual}，预期 {expect}"
+    f"\\n扩展实际加载源: {origin}"
+    f"\\nsys.path = {sys.path}"
+)
+print(f"扩展安装冒烟通过: yomk-extension {actual}（三域 import 正常，框架 {yomk.server.__version__}）")
+print(f"扩展加载源: {origin}")
 """
 
 # --target 直装布局冒烟: PYTHONPATH 隔离 + 加载源断言（三棵叶子树全部命中 DIR）
@@ -1547,7 +1555,7 @@ origin = str(yomk.extension.__file__)
 assert origin.startswith(target), f"扩展加载源未命中安装目录: {origin}"
 actual = yomk.extension.__version__
 assert actual == expect, f"扩展版本不符: 实际 {actual}，预期 {expect}"
-print(f"扩展安装冒烟通过: YomkServerPyExtension {actual}（三域 import 正常）")
+print(f"扩展安装冒烟通过: yomk-extension {actual}（三域 import 正常）")
 print(f"加载源: {origin}")
 """
 
@@ -1649,6 +1657,24 @@ def project_version() -> str:
     return match.group(1)
 
 
+def dist_name() -> str:
+    """[project] name → PEP 503 规范化分发名（pip uninstall 卸载名/展示名）。"""
+    text = (REPO_DIR / "pyproject.toml").read_text(encoding="utf-8")
+    match = PYPROJECT_NAME_RE.search(text)
+    if match is None:
+        fail("无法从 pyproject.toml 解析 [project] name——项目名唯一来源缺失")
+    return re.sub(r"[-_.]+", "-", match.group(1)).lower()
+
+
+def wheel_file_name(dist: str) -> str:
+    """分发名 → wheel 文件名/dist-info 目录名的包段转义（PEP 427: 分隔段转 _）。
+
+    PEP 503 名 yomk-extension 的产物实为 yomk_extension-0.0.1-...whl 与
+    yomk_extension-0.0.1.dist-info，glob 必须用转义形态，否则查找/清理失配。
+    """
+    return re.sub(r"[-_.]+", "_", dist)
+
+
 def build_wheel() -> Path:
     print("-- 开始构建扩展 whl...")
     shutil.rmtree(REPO_DIR / "build_whl", ignore_errors=True)
@@ -1661,12 +1687,12 @@ def build_wheel() -> Path:
         )
     except subprocess.CalledProcessError:
         fail("扩展 whl 构建失败")
-    candidates = sorted(DIST_DIR.glob(
-        "yomkserverpyextension-*-py3-none-any.whl"))
+    name = wheel_file_name(dist_name())
+    candidates = sorted(DIST_DIR.glob(f"{name}-*-py3-none-any.whl"))
     if not candidates:
         actual = " ".join(p.name for p in sorted(DIST_DIR.glob("*")))
         fail(
-            f"未找到预期产物 yomkserverpyextension-*-py3-none-any.whl（实际产物: {actual}）")
+            f"未找到预期产物 {name}-*-py3-none-any.whl（实际产物: {actual}）")
     return candidates[-1]
 
 
@@ -1721,7 +1747,13 @@ def run_smoke(version: str, target: str) -> None:
             check=True,
         )
     else:
-        subprocess.run([sys.executable, "-c", SMOKE_ENV, version], check=True)
+        env = os.environ.copy()
+        # 冒烟目标是框架所在 site-packages；环境里杂散的 PYTHONPATH
+        # （如部署面 %LOCALAPPDATA%\yomk）会遮蔽它，必须剔除。
+        env.pop("PYTHONPATH", None)
+        subprocess.run(
+            [sys.executable, "-c", SMOKE_ENV, version], env=env, check=True
+        )
 
 
 def main() -> int:
@@ -1747,7 +1779,7 @@ def main() -> int:
     # 4. 安装与完成提示
     print()
     print("===========================================")
-    print(" YomkServerPyExtension whl 构建成功!")
+    print(" yomk-extension whl 构建成功!")
     print("-------------------------------------------")
     print(f" 产物: {whl_path}")
     if target:
@@ -1760,7 +1792,7 @@ def main() -> int:
             if path.is_dir():
                 print(f"-- 清理旧安装面: {path}（先清扩展旧叶子，落盘合并只覆盖同名文件）")
                 shutil.rmtree(path)
-        for dist_info in sorted(Path(target).glob("yomkserverpyextension-*.dist-info")):
+        for dist_info in sorted(Path(target).glob(f"{wheel_file_name(dist_name())}-*.dist-info")):
             print(f"-- 清理旧安装元数据: {dist_info}")
             shutil.rmtree(dist_info)
         print(f"-- 开始安装到指定目录（直装布局）: {target}")
@@ -1768,9 +1800,11 @@ def main() -> int:
         print("-- 安装冒烟（PYTHONPATH 隔离 + 加载源断言）...")
         run_smoke(version, target)
         print("===========================================")
-        print(f" YomkServerPyExtension {version} 已安装到 {target}")
-        print(f" 验证(Linux/macOS): PYTHONPATH={target} {Path(sys.executable).stem} test/test_extension.py")
-        print(f" 验证(Windows PowerShell): $env:PYTHONPATH='{target}'; {Path(sys.executable).stem} test/test_extension.py")
+        print(f" yomk-extension {version} 已安装到 {target}")
+        print(
+            f" 验证(Linux/macOS): PYTHONPATH={target} {Path(sys.executable).stem} test/test_extension.py")
+        print(
+            f" 验证(Windows PowerShell): $env:PYTHONPATH='{target}'; {Path(sys.executable).stem} test/test_extension.py")
         print("===========================================")
     else:
         print("-- 开始安装到当前环境（框架所在 site-packages）...")
@@ -1778,7 +1812,7 @@ def main() -> int:
         run_smoke(version, "")
         print("===========================================")
         print(
-            f" YomkServerPyExtension 已安装到当前环境，"
+            f" yomk-extension 已安装到当前环境，"
             f"可运行 {Path(sys.executable).stem} test/test_extension.py 验证"
         )
         print("===========================================")
