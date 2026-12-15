@@ -40,6 +40,19 @@ source build_ubuntu.sh     # 交互式，前置路径与安装路径默认均取
 > 构建产物统一落在模板目录下的单棵构建树 `build/`，测试程序编译到其中 `build/test`，可在该目录直接运行 `TestExtension` 验证；`test/` 下不生成 build 目录。
 > 若未配置 `YOMK_PREFIX_PATH` 环境变量，脚本会提示警告，此时手动输入路径即可。
 
+### Windows
+
+```bat
+build_windows.bat                  :: 机器默认工具链
+build_windows.bat --toolset 14.44  :: 指定 MSVC 工具集版本（vcvarsall -vcvars_ver 导入），须与 YomkServer 安装时一致
+build\test\TestExtension.exe       :: 编译完成后运行测试程序验证
+```
+
+`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 一一对应：依赖检查（cmake；ninja 缺失时交互询问是否 `winget install Ninja-build.Ninja` 自动安装）与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）→ 交互输入 YomkServer 安装路径与扩展安装路径（均默认取 `YOMK_PREFIX_PATH`，扩展库与框架安装到一起）→ cmake 配置（Ninja 生成器，MSVC 先经 `vcvarsall.bat` 导入编译环境，并将控制台输出码页固定为 UTF-8——conpty 终端 CP936 下 cl 子进程输出 GBK 字节流会令 cmake 内部出错）→ 编译安装 → 确认扩展 DLL 目录在用户 PATH（Windows 无 ldconfig，DLL 运行时查找依赖 PATH；随框架布局落 `bin\`，框架安装时已注册则跳过）→ 可选编译测试程序到 `build\test`。
+
+> 非 MSVC 工具链产物与 MSVC 产物 ABI 不通用，须与 YomkServer 安装时使用的工具链一致。
+> 运行 `TestExtension.exe` 需 `extension.dll`（随框架布局落扩展安装目录 `bin\`，脚本已确认其注册用户 PATH）与 `YomkServer.dll`（框架 bin 目录，随框架安装注册）均在 PATH 中；当前终端可按脚本结束横幅手动叠加。
+
 ## 工程结构
 
 ```
@@ -55,11 +68,14 @@ extension/
 │   └── ExtensionService.cpp # 服务实现
 ├── test/
 │   ├── CMakeLists.txt       # 测试构建配置（测试程序编译到 build/test，不随扩展安装）
+│   ├── ConsoleUtf8.h        # 控制台 UTF-8 输出适配（main 首行 setup()；Windows 直连控制台时切码页，重定向不受影响）
 │   └── TestExtension.cpp
 ├── cmake/
 │   └── ProjectConfig.cmake.in
 ├── CMakeLists.txt           # CMake 构建配置
 ├── build_ubuntu.sh          # 一键编译脚本（交互式）
+├── build_windows.bat        # Windows 一键编译入口（ASCII 垫片，包装 build_windows.ps1）
+├── build_windows.ps1        # Windows 一键编译引擎（逻辑与 build_ubuntu.sh 一一对应）
 └── README.md
 ```
 

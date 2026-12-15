@@ -258,12 +258,14 @@ int main()
         const int kReqThreads = 8;
         std::atomic<int> okCount{0};
         std::atomic<bool> stop{false};
+        std::atomic<int> entered{0};
         std::vector<std::thread> workers;
         for (int t = 0; t < kReqThreads; ++t)
         {
             workers.emplace_back(
                 [&]
                 {
+                    ++entered;
                     while (!stop.load())
                     {
                         auto r = server->request("/EchoSrv/echo", yomk::msgs::String::shared("loop"));
@@ -275,6 +277,11 @@ int main()
                     }
                 });
         }
+        // 等待全部请求线程进入循环后再开安装风暴: 200 轮 × 2 次覆盖安装全程仅约 1ms
+        // （日志实测 400 条 WARN 同毫秒），主线程可能跑赢线程首次调度，worker 零参与
+        // 会使 4.3 误报（4.2 与 4.3 同时为零即其指纹；5/6/7 节均有 pacing 不需此 barrier）
+        while (entered.load() < kReqThreads)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
 
         for (int round = 0; round < 200; ++round)
         {

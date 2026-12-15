@@ -2,6 +2,8 @@
 #include <yomk/extension/ExtensionService.h>
 #include <yomk/server/YomkServerApi.h>
 
+#include "ConsoleUtf8.h"
+
 #include <atomic>
 #include <chrono>
 #include <iostream>
@@ -29,6 +31,7 @@ static void check(bool ok, const std::string& name, const std::string& detail)
 
 int main(int argc, char* argv[])
 {
+    ConsoleUtf8::setup();  // Windows 控制台按 UTF-8 解码中文输出（重定向输出不受影响）
     yomk::server().init();
 
     // 注册 ExtensionService（扩展服务需先注册才能使用；实例所有权移交 server）

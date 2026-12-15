@@ -8,6 +8,11 @@
 
 #include <filesystem>
 
+#if defined(_WIN32)
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 #include "interfaces/ConfigServiceUrl.h"
 #include "services/ConfigService.h"
 #include "typedefine/TypeDefine.h"
@@ -16,8 +21,19 @@ int MyBoot::before()
 {
     yomk::log().tag("MyBoot::before").info("starting...");
 
-    // 通过 /proc/self/exe 获取可执行文件绝对路径
+    // 推导可执行文件绝对路径（跨平台）：Windows 取 GetModuleFileNameW；
+    // Linux 无该 API，经 /proc/self/exe 符号链接读取
+#if defined(_WIN32)
+    wchar_t exeBuf[MAX_PATH] = {};
+    if (GetModuleFileNameW(nullptr, exeBuf, MAX_PATH) == 0)
+    {
+        yomk::log().tag("MyBoot::before").error("GetModuleFileNameW failed: ", static_cast<int>(GetLastError()));
+        return -1;
+    }
+    std::filesystem::path exePath(exeBuf);
+#else
     std::filesystem::path exePath = std::filesystem::read_symlink("/proc/self/exe");
+#endif
     std::filesystem::path configPath = exePath.parent_path().parent_path() / "config" / "config.txt";
     yomk::ctx().key(CTX_CONFIG_PATH).value(yomk::msgs::String::shared(configPath.string())).create();
     yomk::log().tag("MyBoot::before").info("config path: ", configPath.string());

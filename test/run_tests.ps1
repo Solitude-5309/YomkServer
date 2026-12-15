@@ -34,6 +34,10 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
+# 控制台输出码页固定为 UTF-8:测试 exe 输出 UTF-8 字节流,conpty 终端 CP936 下终端渲染
+# 与 PS 解码均会乱码（2026-12-15 rules.ninja 失踪案同源问题）。幂等无害，UTF-8 终端不受影响
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
 if ($help) {
     Write-Output "用法: run_tests.bat [--full] [--bin DIR] [--timeout N] [--sanitizer off]"
     Write-Output "  --full       完整规模（默认快速模式: EventLoop 压测规模缩为 10000）"

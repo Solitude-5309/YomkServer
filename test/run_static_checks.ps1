@@ -16,19 +16,24 @@
 #   3. Any tool warning -> [FAIL] summary + non-zero exit; all clean -> [PASS]
 #   4. Logs: test\test_logs\<timestamp>\cppcheck.log + clang-tidy.log + summary.log
 # Dependencies: cppcheck, clang-tidy (error with install hints when missing) and the repo
-# root compile_commands.json (exported at cmake configure time)
+# root compile_commands.json (exported natively by the Ninja generator during CMake
+# configure and copied to the source root by the export_compile_commands build target)
 # Platform mechanism notes:
 #   - The .sh's libstdc++ -isystem injection self-heal is Linux-only (clang probing GCC
 #     headers); on Windows clang-tidy consumes the MSVC args in compile_commands.json
 #     directly, no injection needed
-#   - Windows-side compile_commands.json is only exported by the Ninja generator (VS
-#     multi-config generators do not support it); when missing, a Ninja build hint is
-#     given (run inside a VS developer command prompt)
+#   - All Windows toolchains build through the Ninja generator (single-config, natively
+#     exports compile_commands.json), same as Linux — no VS multi-config workaround needed
 #   - Install hints switch from apt to winget/choco
 # Param names are lowercase to mirror the CLI flags (--cppcheck/--tidy);
 # PowerShell binding is case-insensitive, so -Tidy and -tidy both work.
 param([switch]$cppcheck, [switch]$tidy, [switch]$help)
 $ErrorActionPreference = "Stop"
+
+# 控制台输出码页固定为 UTF-8:cppcheck/clang-tidy 子进程经管道直接 & 调用,PS 5.1 按
+# [Console]::OutputEncoding 解码其输出——conpty 终端 CP936 时工具输出的 UTF-8 中文字节
+# （源码注释回显、诊断消息）会乱码（2026-12-15 rules.ninja 失踪案同源问题）。幂等无害
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 if ($help) {
     Write-Output "用法: run_static_checks.bat [--cppcheck] [--tidy]"
@@ -55,12 +60,12 @@ if ($tidy) {
         Write-Output "错误: 未找到 clang-tidy，请先安装: winget install LLVM.LLVM 或 choco install llvm"
         exit 1
     }
-    # 与 Linux 侧 run_static_checks.sh 一致:文件缺失即报错 + 一句 cmake 命令提示,
-    # 不做自愈/额外工具——构建由用户正常 CMake 配置+构建完成（配置阶段导出该文件）
-    if (-not (Test-Path (Join-Path $RepoDir "compile_commands.json"))) {
-        Write-Output "错误: $RepoDir\compile_commands.json 不存在，请先完成一次 CMake 配置+构建（配置阶段导出）:"
-        Write-Output "  Windows 侧仅 Ninja 生成器导出该文件（VS 多配置生成器不支持），请在 VS 开发者命令行执行:"
-        Write-Output "  cmake -S $RepoDir -B $RepoDir\build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build $RepoDir\build-ninja --parallel"
+    # 与 Linux 侧 run_static_checks.sh 一致:文件缺失即报错 + 一句构建命令提示,
+    # 不做自愈/额外工具——构建由用户正常 CMake 配置+构建完成（Ninja 单配置生成器
+    # 配置阶段原生导出，构建期经 export_compile_commands 目标复制到仓库根）
+    $ccPath = Join-Path $RepoDir "compile_commands.json"
+    if (-not (Test-Path $ccPath)) {
+        Write-Output "错误: $RepoDir\compile_commands.json 不存在，请先运行 .\build_windows.bat 完成一次构建后重试。"
         exit 1
     }
 }

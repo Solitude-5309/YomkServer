@@ -23,6 +23,10 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
+# 控制台输出码页固定为 UTF-8:示例 exe 输出 UTF-8 字节流,conpty 终端 CP936 下终端渲染
+# 与 PS 解码均会乱码（2026-12-15 rules.ninja 失踪案同源问题）。幂等无害，UTF-8 终端不受影响
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
 if ($help) {
     Write-Output "用法: run_example.bat [--bin DIR] [--timeout N] [名字...]"
     Write-Output "  --bin DIR    指定示例可执行目录（默认 build\bin）"
@@ -60,7 +64,7 @@ if (-not (Test-Path $bin)) {
     Write-Output "请先构建（三选一）:"
     Write-Output "  1) 重跑 .\build_windows.bat（示例默认随构建产出）"
     Write-Output "  2) 在 VS 开发者命令行手动执行:"
-    Write-Output "     cmake -S $RepoDir -B $RepoDir\build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build $RepoDir\build --parallel"
+    Write-Output "     cmake -S $RepoDir -B $RepoDir\build && cmake --build $RepoDir\build --config Release --parallel"
     # 已构建的工具集目录（build-windows --toolset 产物）作为 --bin 候选列出
     $toolsetBins = @(Get-ChildItem (Join-Path $RepoDir "build-msvc-*") -Directory -ErrorAction SilentlyContinue |
                      ForEach-Object { Join-Path $_.FullName "bin" } | Where-Object { Test-Path $_ })
@@ -77,7 +81,7 @@ if ($Missing.Count -gt 0) {
     Write-Output "请先构建（三选一）:"
     Write-Output "  1) 重跑 .\build_windows.bat（示例默认随构建产出）"
     Write-Output "  2) 在 VS 开发者命令行手动执行:"
-    Write-Output "     cmake -S $RepoDir -B $RepoDir\build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build $RepoDir\build --parallel"
+    Write-Output "     cmake -S $RepoDir -B $RepoDir\build && cmake --build $RepoDir\build --config Release --parallel"
     # 已构建的工具集目录（build-windows --toolset 产物）作为 --bin 候选列出
     $toolsetBins = @(Get-ChildItem (Join-Path $RepoDir "build-msvc-*") -Directory -ErrorAction SilentlyContinue |
                      ForEach-Object { Join-Path $_.FullName "bin" } | Where-Object { Test-Path $_ })

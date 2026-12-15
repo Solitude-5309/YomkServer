@@ -1,0 +1,13 @@
+@echo off
+REM Environment setup script (Windows counterpart of setup.bash; variables are expanded
+REM by CMake configure_file; do not write at-sign words in comments - configure_file
+REM blanks undefined ones). Usage:
+REM   cmd:        call install\setup.bat
+REM   PowerShell: cmd /c "call install\setup.bat && TemplateProject"
+REM Prefixed variable name: when called from a running shell the caller's same-named
+REM variables are not clobbered
+set "YOMK_SETUP_DIR=%~dp0"
+set "PATH=%YOMK_SETUP_DIR%bin;@YomkServer_BIN_DIR@;%PATH%"
+echo environment loaded.
+echo   bin: %YOMK_SETUP_DIR%bin
+echo   lib: @YomkServer_BIN_DIR@

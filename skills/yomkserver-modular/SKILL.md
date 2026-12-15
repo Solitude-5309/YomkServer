@@ -115,11 +115,11 @@ ProjectName/
 
 ### 关键约定
 
-1. `MyBoot.before()`：通过 `/proc/self/exe` 推导配置路径，存入 ContextOpts（`yomk::ctx().key(CTX_CONFIG_PATH).value(...).create()`）
+1. `MyBoot.before()`：推导可执行文件绝对路径（跨平台：Windows `GetModuleFileNameW` / Linux `/proc/self/exe`）得到配置路径，存入 ContextOpts（`yomk::ctx().key(CTX_CONFIG_PATH).value(...).create()`）
 2. `MyBoot.start()`：服务创建器映射表 + `m_startSrvNames` 按需启动（`yomk::server().srv_name(srvName).srv_ptr(...).add()`）
 3. `MyBoot.after()`：引用 URL 常量（`yomk::url::kCfgLoad` 等，不裸写字符串字面量）调用 `/ConfigService/load` 加载配置、`/get` `/version` 往返、`/YomkServerInfo` 内省消费；末尾各用几行演示异步请求、EventLoop（建循环投一条事件）、FunctionPool（安装一个函数调一次）三项框架要素
-4. 安装固定到源码下 `install/`（`bin/ + config/ + setup.bash`）
-5. `build_ubuntu.sh` 用 `source` 执行，交互式询问前置路径（默认 `YOMK_PREFIX_PATH`），自动编译+安装+加载环境
+4. 安装固定到源码下 `install/`（`bin/ + config/ + setup.bash + setup.bat`）
+5. Linux `build_ubuntu.sh` 用 `source` 执行、Windows `build_windows.bat` 直接执行，均交互式询问前置路径（默认 `YOMK_PREFIX_PATH`），自动编译+安装+加载环境
 6. `setup.bash.in` 不含工程名；`build_ubuntu.sh` 仅成功横幅含 `TemplateProject` 占位（随占位符清单替换）；`CMakeLists.txt`、`main.cpp`、`README.md` 使用用户指定工程名
 7. **版本号传递**：`project()` 的 `VERSION` 通过 `target_compile_definitions(${PROJECT_NAME} PRIVATE APP_VERSION="${PROJECT_VERSION}")` 编译期注入，由 `ConfigService` 的 `/version` 接口返回（不放 config.txt），`MyBoot.after()` 请求该接口并输出版本号
 

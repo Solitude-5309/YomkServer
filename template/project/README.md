@@ -17,7 +17,12 @@ YomkServer 是基于 C++17 的模块化高性能服务开发框架，核心设�
 ./build_ubuntu.sh
 ```
 
-安装后会自动配置环境变量 `YOMK_PREFIX_PATH` 指向安装路径，并将安装路径暴露到系统（任意终端可找到 `libYomkServer.so`）。
+```bat
+:: Windows 下对应入口（默认安装到 %LOCALAPPDATA%\yomk）
+build_windows.bat
+```
+
+安装后会自动配置环境变量 `YOMK_PREFIX_PATH` 指向安装路径，并将安装路径暴露到系统（任意终端可找到 `libYomkServer.so` / `YomkServer.dll`）。
 
 ## 工程结构
 
@@ -37,10 +42,15 @@ TemplateProject/
 │   └── ConfigService.h/.cpp
 ├── typedefine/
 │   └── TypeDefine.h        // 公共常量/宏/类型定义
+├── ConsoleUtf8.h           // 控制台 UTF-8 输出适配（main 首行 setup()；Windows 直连控制台时切码页，重定向不受影响）
 ├── test/                   // 单元测试文件
 ├── scripts/                // 项目辅助脚本
-├── build_ubuntu.sh         // 一键编译脚本（交互式）
-├── setup.bash.in           // 环境脚本模板
+├── build_ubuntu.sh         // 一键编译脚本（交互式，Linux）
+├── build_windows.bat       // Windows 一键编译入口（ASCII 垫片，包装 build_windows.ps1）
+├── build_windows.ps1       // Windows 一键编译引擎（逻辑与 build_ubuntu.sh 一一对应）
+├── setup.bash.in           // 环境脚本模板（Linux）
+├── setup.bat.in            // 环境脚本模板（Windows cmd，call 加载）
+├── setup.ps1.in            // 环境脚本模板（Windows PowerShell，点源加载）
 ├── CMakeLists.txt
 └── README.md
 ```
@@ -65,6 +75,23 @@ TemplateProject
 `build_ubuntu.sh` 自动完成：询问前置路径 → 创建 build 目录 → cmake 配置 → 编译安装 → 加载运行环境。
 
 安装到工程源码目录下的 `install/`，`setup.bash` 会自动配置 `PATH` 和 `LD_LIBRARY_PATH`。
+
+## Windows 编译与运行
+
+```bat
+build_windows.bat                  :: 机器默认工具链
+build_windows.bat --toolset 14.44  :: 指定 MSVC 工具集版本（vcvarsall -vcvars_ver 导入），须与 YomkServer 安装时一致
+install\setup.bat                  :: 编译安装完成后加载环境
+TemplateProject
+```
+
+> 若未配置 `YOMK_PREFIX_PATH` 环境变量，脚本会提示警告，此时手动输入 YomkServer 安装路径即可。
+> PowerShell 用户加载环境用 `. install\setup.ps1`（点源加载），cmd 用户用 `call install\setup.bat`。
+
+`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 一一对应：依赖检查（cmake；ninja 缺失时交互询问是否 `winget install Ninja-build.Ninja` 自动安装）与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）→ 交互输入 YomkServer 安装路径（默认取 `YOMK_PREFIX_PATH`）→ cmake 配置（Ninja 生成器，MSVC 先经 `vcvarsall.bat` 导入编译环境；`CMAKE_PREFIX_PATH` 指向前置路径）→ 编译安装。安装到工程源码目录下的 `install\`，`setup.bat` 会将 `bin` 与 YomkServer DLL 目录追加到 `PATH`。指定 `--toolset` 后构建目录隔离为 `build-msvc-<ver>`，多版本产物互不覆盖。
+
+> 非 MSVC 工具链产物与 MSVC 产物 ABI 不通用，须与 YomkServer 安装时使用的工具链一致。
+> 若 YomkServer 经其 `build_windows.bat` 安装，其 DLL 目录已注册到用户 `PATH`，也可不经 `setup.bat` 直接运行 `install\bin\TemplateProject.exe`。
 
 ## 演示的框架要素
 

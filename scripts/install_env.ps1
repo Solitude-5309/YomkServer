@@ -69,8 +69,10 @@ Write-Output "   - 动态库:     $installPrefix\bin\YomkServer.dll"
 Write-Output "   - 示例程序:   $installPrefix\bin\{$($ExampleTargets -join ',')}.exe"
 if ($env:YOMK_ENV_SKIP_SYSTEM -ne "1") {
     Write-Output "   - 生效范围:   新开任意终端免配置直接可用"
-    Write-Output "   - 当前终端立即生效需手动执行:"
-    Write-Output "       set YOMK_PREFIX_PATH=$installPrefix"
-    Write-Output "       set PATH=$installPrefix\bin;%PATH%"
+    Write-Output "   - 当前终端立即生效需手动执行（按所用 shell 二选一；新开终端已由 setx 自动生效）:"
+    Write-Output "       cmd:        set YOMK_PREFIX_PATH=$installPrefix"
+    Write-Output "                   set PATH=$installPrefix\bin;%PATH%"
+    Write-Output "       PowerShell: `$env:YOMK_PREFIX_PATH = `"$installPrefix`""
+    Write-Output "                   `$env:PATH = `"$installPrefix\bin;`" + `$env:PATH"
 }
 exit 0

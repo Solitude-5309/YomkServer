@@ -1,0 +1,14 @@
+# Environment setup script (PowerShell counterpart of setup.bat; variables are expanded
+# by CMake configure_file; do not write at-sign words in comments - configure_file blanks
+# undefined ones).
+# Usage (PowerShell, dot-source so the PATH change affects the CURRENT session):
+#   . install\setup.ps1
+#   TemplateProject        (or .\install\bin\TemplateProject.exe)
+# Note: running this script WITHOUT the dot (.\install\setup.ps1) spawns a child process
+# and its PATH change dies with it - the dot is mandatory, same as `call` semantics for
+# setup.bat in cmd.
+$YomkSetupDir = $PSScriptRoot
+$env:PATH = "$YomkSetupDir\bin;@YomkServer_BIN_DIR@;$env:PATH"
+Write-Output "environment loaded."
+Write-Output "  bin: $YomkSetupDir\bin"
+Write-Output "  lib: @YomkServer_BIN_DIR@"
