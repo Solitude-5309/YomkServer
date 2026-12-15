@@ -61,7 +61,7 @@ if [ ${RUN_TIDY} -eq 1 ]; then
     fi
     if [ ! -f "${REPO_DIR}/compile_commands.json" ]; then
         echo "错误: ${REPO_DIR}/compile_commands.json 不存在，请先完成一次 CMake 配置（配置阶段自动导出）:"
-        echo "  cmake -S ${REPO_DIR} -B ${REPO_DIR}/build"
+        echo "  cmake -S ${REPO_DIR} -B ${REPO_DIR}/build -G Ninja"
         exit 1
     fi
 fi

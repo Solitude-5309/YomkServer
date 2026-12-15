@@ -208,7 +208,7 @@ yomk::ctx().key("config").value(yomk::msgs::String::shared("v")).create();  // �
 
 ```bash
 mkdir build && cd build
-cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/yomk
+cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/yomk
 cmake --build . -j
 sudo cmake --install .
 cd ..
@@ -217,7 +217,7 @@ cd ..
 
 说明：
 
-- `-DCMAKE_BUILD_TYPE=Release` 必须显式传入：Linux Makefiles 单配置生成器不识别 `--config Release`，缺失时将以无优化参数编译，产物与方式 1 不同
+- `-DCMAKE_BUILD_TYPE=Release` 必须显式传入：Linux Ninja 单配置生成器不识别 `--config Release`，缺失时将以无优化参数编译，产物与方式 1 不同
 - 构建目录使用 `build`（如上命令所示）：示例程序的 GNU build-id 与构建目录路径相关，两种方式使用同一 `<仓库>/build` 时产物字节级一致；核心库 `libYomkServer.so` 不受构建目录影响
 - 请勿设置 `$CXX` 环境变量：方式 1 固定选用 g++（手动构建在未设置时同样自动预选 g++），设置了 `$CXX` 的产物与方式 1 存在 ABI 分叉风险；可比对安装产物 `share/YomkServer/abi_report.txt` 确认编译环境一致
 - `abi_report.txt` 的"生成时间"行每次构建必然不同，属预期差异；其余内容两种方式完全一致
@@ -320,7 +320,7 @@ scripts\build_zip.bat -o D:\pkgs   :: 指定产物输出目录（与 build_deb.s
 
 ```bash
 mkdir build && cd build
-cmake .. -DYOMK_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+cmake .. -G Ninja -DYOMK_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build . -j
 ```
 
@@ -396,7 +396,7 @@ cppcheck + clang-tidy 双工具零告警门禁（任一告警即非零退出）�
 
 - **日志落盘**：`test/test_logs/<时间戳>/` 下每次运行一份 `cppcheck.log` + `clang-tidy.log` + `summary.log` 汇总
 
-依赖：cppcheck、clang-tidy，以及仓库根 `compile_commands.json`（CMake 配置阶段自动导出，缺失时脚本会给出构建提示）。检查集与 `test/yomk_server/CMakeLists.txt` 的 `YOMK_TEST_STATIC_ANALYZE` CMake 目标口径一致，可配合 `cmake .. -DYOMK_TEST_STATIC_ANALYZE=ON` 在构建侧运行同名 target。
+依赖：cppcheck、clang-tidy，以及仓库根 `compile_commands.json`（CMake 配置阶段自动导出，缺失时脚本会给出构建提示）。检查集与 `test/yomk_server/CMakeLists.txt` 的 `YOMK_TEST_STATIC_ANALYZE` CMake 目标口径一致，可配合 `cmake .. -G Ninja -DYOMK_TEST_STATIC_ANALYZE=ON` 在构建侧运行同名 target。
 
 ---
 

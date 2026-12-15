@@ -10,7 +10,7 @@
 #                 （22.04 官方源含 clang-11~15；更高版本走 apt.llvm.org）
 #                 省略参数时使用 PATH 默认 g++（无 g++ 回退 clang++）与 build/ 目录
 # 功能:
-#   1. 检查编译依赖(cmake/g++/make)，缺失时可选自动安装
+#   1. 检查编译依赖(cmake/g++/ninja)，缺失时可选自动安装（构建统一 Ninja 生成器，对齐 build_windows.ps1）
 #   2. 交互输入安装路径(默认 /opt/yomk)，交互询问是否编译内部测试（默认不编译，输入 Y 才编译；测试仅编译，不安装），编译并安装（库 + Examples 示例）
 #   3. 安装后调用 scripts/install_env.sh 完成系统级配置（与 README 手动 CMake 安装共用同一脚本，
 #      保证两种安装方式最终结果完全一致）:
@@ -75,13 +75,13 @@ check_dependencies() {
     declare -A cmd_pkg_map=(
         [cmake]="cmake"
         [g++]="g++"
-        [make]="make"
+        [ninja]="ninja-build"
     )
 
     # 依赖检查通过后的描述文案（默认检查三件套；指定版本时编译器已单独校验）
-    local passed_desc="cmake, g++, make"
+    local passed_desc="cmake, g++, ninja"
     if [ -n "${GCC_VER}" ]; then
-        passed_desc="cmake, make（编译器 g++-${GCC_VER} 已单独校验）"
+        passed_desc="cmake, ninja（编译器 g++-${GCC_VER} 已单独校验）"
         # 指定版本时校验 g++-<ver>：缺失不自动安装（apt 源可能无此版本，如 GCC 13 走 PPA），
         # 直接报错并列出本机已装版本与对应安装途径
         if ! command -v "g++-${GCC_VER}" >/dev/null 2>&1; then
@@ -98,13 +98,13 @@ check_dependencies() {
             echo "     - GCC 8: 22.04 无官方包，建议经 Docker 容器（ubuntu:20.04 自带 g++-8）验证"
             exit 1
         fi
-        for cmd in cmake make; do
+        for cmd in cmake ninja; do
             if ! command -v "${cmd}" >/dev/null 2>&1; then
                 missing_pkgs+=("${cmd_pkg_map[${cmd}]}")
             fi
         done
     elif [ -n "${CLANG_VER}" ]; then
-        passed_desc="cmake, make（编译器 clang++-${CLANG_VER} 已单独校验）"
+        passed_desc="cmake, ninja（编译器 clang++-${CLANG_VER} 已单独校验）"
         # 指定版本时校验 clang++-<ver>：缺失不自动安装（版本可能超出官方源支持范围），
         # 直接报错并列出本机已装版本与对应安装途径
         if ! command -v "clang++-${CLANG_VER}" >/dev/null 2>&1; then
@@ -116,13 +116,13 @@ check_dependencies() {
             echo "       && chmod +x llvm.sh && sudo ./llvm.sh <ver>"
             exit 1
         fi
-        for cmd in cmake make; do
+        for cmd in cmake ninja; do
             if ! command -v "${cmd}" >/dev/null 2>&1; then
                 missing_pkgs+=("${cmd_pkg_map[${cmd}]}")
             fi
         done
     else
-        for cmd in cmake g++ make; do
+        for cmd in cmake g++ ninja; do
             if ! command -v "${cmd}" >/dev/null 2>&1; then
                 missing_pkgs+=("${cmd_pkg_map[${cmd}]}")
             fi
@@ -158,7 +158,7 @@ check_dependencies() {
             sudo apt-get update || fail "apt-get update 失败"
             sudo apt-get install -y "${missing_pkgs[@]}" || fail "依赖安装失败"
             # 安装后再次校验
-            for cmd in cmake g++ make; do
+            for cmd in cmake g++ ninja; do
                 command -v "${cmd}" >/dev/null 2>&1 || fail "依赖 ${cmd_pkg_map[${cmd}]} 安装后仍不可用"
             done
             echo "-- 依赖安装完成"
@@ -206,7 +206,7 @@ detect_environment() {
     fi
     echo "   - 编译器:   ${CXX_COMPILER_BIN} ($("${CXX_COMPILER_BIN}" --version | head -1))"
     echo "   - CMake:    $(cmake --version | head -1)"
-    echo "   - Make:     $(make --version | head -1)"
+    echo "   - Ninja:    $(ninja --version)"
     echo "-- 完整环境指纹将在 cmake 配置阶段输出，并生成 abi_report.txt 随库安装"
 }
 detect_environment
@@ -245,8 +245,16 @@ echo "-- 编译内部测试: ${BUILD_TESTS}"
 # -------------el 2.5 交互确定是否编译内部测试 ----------------
 
 # -------------sl 3. 配置、编译、安装 ----------------
+# 生成器切换防护（非破坏式）：旧构建目录缓存为其他生成器（如 Unix Makefiles）时，
+# 提示手动删除后重跑，不自动清空——build/ 内可能有用户自留的产物（对齐 build_windows.ps1 同名防护）
+if [ -f "${BUILD_DIR}/CMakeCache.txt" ]; then
+    CACHE_GEN="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=\(.*\)$/\1/p' "${BUILD_DIR}/CMakeCache.txt" | head -1)"
+    if [ -n "${CACHE_GEN}" ] && [ "${CACHE_GEN}" != "Ninja" ]; then
+        fail "${BUILD_DIR} 缓存的生成器（${CACHE_GEN}）与本轮所需（Ninja）不一致。请手动删除 ${BUILD_DIR} 目录后重新运行本脚本"
+    fi
+fi
 echo "-- 开始配置..."
-cmake -S "${SCRIPT_DIR}" -B "${BUILD_DIR}" \
+cmake -S "${SCRIPT_DIR}" -B "${BUILD_DIR}" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}" \
     -DCMAKE_CXX_COMPILER="${CXX_COMPILER_BIN}" \

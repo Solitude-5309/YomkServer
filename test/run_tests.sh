@@ -155,10 +155,10 @@ TESTS=(
 # 构建提示按 sanitizer 模式生成（sanitizer 使用独立插桩构建目录，输出目录隔离避免覆盖根 bin/）
 build_hint() {
     if [ "${SANITIZER}" = "off" ]; then
-        echo "cmake -S ${REPO_DIR} -B ${REPO_DIR}/build -DYOMK_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release && cmake --build ${REPO_DIR}/build -j"
+        echo "cmake -S ${REPO_DIR} -B ${REPO_DIR}/build -G Ninja -DYOMK_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release && cmake --build ${REPO_DIR}/build -j"
     else
         local outdir="${REPO_DIR}/build-${SANITIZER}/bin"
-        echo "cmake -S ${REPO_DIR} -B ${REPO_DIR}/build-${SANITIZER} -DYOMK_BUILD_TESTS=ON -DYOMK_TEST_SANITIZER=${SANITIZER} -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${outdir} -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${outdir} -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=${outdir} && cmake --build ${REPO_DIR}/build-${SANITIZER} -j"
+        echo "cmake -S ${REPO_DIR} -B ${REPO_DIR}/build-${SANITIZER} -G Ninja -DYOMK_BUILD_TESTS=ON -DYOMK_TEST_SANITIZER=${SANITIZER} -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${outdir} -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${outdir} -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=${outdir} && cmake --build ${REPO_DIR}/build-${SANITIZER} -j"
     fi
 }
 
@@ -200,7 +200,16 @@ ensure_sanitizer_build() {
     local outdir="${bdir}/bin"
     echo "-- [sanitizer=${SANITIZER}] 测试可执行缺失，自动构建 ${bdir}（插桩全新全量编译需数分钟，进度逐行输出）..."
     local start=${SECONDS}
-    cmake -S "${REPO_DIR}" -B "${bdir}" -DYOMK_BUILD_TESTS=ON -DYOMK_TEST_SANITIZER="${SANITIZER}" \
+    # 生成器切换防护（非破坏式）：旧插桩构建目录缓存为其他生成器（如 Unix Makefiles）时提示手动删除后重跑（对齐 build_ubuntu.sh）
+    if [ -f "${bdir}/CMakeCache.txt" ]; then
+        local cache_gen
+        cache_gen="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=\(.*\)$/\1/p' "${bdir}/CMakeCache.txt" | head -1)"
+        if [ -n "${cache_gen}" ] && [ "${cache_gen}" != "Ninja" ]; then
+            echo "错误: ${bdir} 缓存的生成器（${cache_gen}）与本轮所需（Ninja）不一致。请手动删除 ${bdir} 目录后重新运行本脚本"
+            exit 1
+        fi
+    fi
+    cmake -S "${REPO_DIR}" -B "${bdir}" -G Ninja -DYOMK_BUILD_TESTS=ON -DYOMK_TEST_SANITIZER="${SANITIZER}" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="${outdir}" \
         -DCMAKE_LIBRARY_OUTPUT_DIRECTORY="${outdir}" \

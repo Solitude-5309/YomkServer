@@ -648,6 +648,7 @@ install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/setup.ps1
 # 用法: source build_ubuntu.sh（也兼容直接执行 ./build_ubuntu.sh，两种方式失败均正确退出）
 # 交互询问 YomkServer 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH，可修改
 # 安装路径固定为工程源码目录下的 install/（CMakeLists.txt 已强制）
+# 构建统一使用 Ninja 生成器（对齐 build_windows.ps1）
 
 # 兼容直接执行：脚本内部以 return 表达失败（source 语义），直接执行时 return 在顶层非法
 # 且不会终止脚本（失败后继续打印成功横幅）——转交 source 方式运行并透传退出码
@@ -684,12 +685,23 @@ if [ -z "${YOMK_SERVER_PATH}" ]; then
 fi
 echo "-- YomkServer 安装路径: ${YOMK_SERVER_PATH}"
 
+# 生成器切换防护（非破坏式）：旧 build/ 缓存为其他生成器（如 Unix Makefiles）时，
+# 提示手动删除后重跑，不自动清空（对齐 build_windows.ps1 同名防护）
+if [ -f "${BUILD_DIR}/CMakeCache.txt" ]; then
+    _CACHE_GEN="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=\(.*\)$/\1/p' "${BUILD_DIR}/CMakeCache.txt" | head -1)"
+    if [ -n "${_CACHE_GEN}" ] && [ "${_CACHE_GEN}" != "Ninja" ]; then
+        echo "错误: ${BUILD_DIR} 缓存的生成器（${_CACHE_GEN}）与本轮所需（Ninja）不一致。"
+        echo "请手动删除 ${BUILD_DIR} 目录后重新运行本脚本。"
+        return 1
+    fi
+fi
+
 # 创建并进入 build 目录
 mkdir -p "${BUILD_DIR}"
 cd "${BUILD_DIR}" || return 1
 
-# 配置
-cmake "${SCRIPT_DIR}" -DCMAKE_PREFIX_PATH="${YOMK_SERVER_PATH}"
+# 配置（统一 Ninja 生成器，对齐 build_windows.ps1）
+cmake "${SCRIPT_DIR}" -G Ninja -DCMAKE_PREFIX_PATH="${YOMK_SERVER_PATH}"
 if [ $? -ne 0 ]; then
     echo "cmake 配置失败"
     cd "${_ORIG_DIR}"
@@ -1105,7 +1117,7 @@ ProjectName
 | `scripts/` | 项目辅助脚本 |
 ````
 
-**运行输出**（实测：模板工程按代理验收轨道 `cmake -S <工程> -B <工程>/build -DCMAKE_PREFIX_PATH="$YOMK_PREFIX_PATH" && cmake --build <工程>/build` 构建后运行，YomkServer 3.9.1；节选）：
+**运行输出**（实测：模板工程按代理验收轨道 `cmake -S <工程> -B <工程>/build -G Ninja -DCMAKE_PREFIX_PATH="$YOMK_PREFIX_PATH" && cmake --build <工程>/build` 构建后运行，YomkServer 3.9.1；节选）：
 
 ```text
 [2026-12-02 15:33:57.780] [INFO ] [MyBoot::before] [17] starting...
@@ -2238,6 +2250,7 @@ set(@PROJECT_NAME@_VERSION "@PROJECT_VERSION@")
 # 扩展库与 YomkServer 安装到一起（头文件由 YomkServer::YomkServer 的 INTERFACE include 统一提供）
 # 构建产物只落扩展根下一棵构建树 build/（测试程序在其内 build/test），test/ 下不生成 build 目录
 # 安装后将扩展 lib 注册到系统动态库搜索路径（复用 yomk.conf）并刷新 ldconfig 缓存，新开任意终端即可找到扩展 so
+# 构建统一使用 Ninja 生成器（对齐 build_windows.ps1）
 
 # 兼容直接执行：脚本内部以 return 表达失败（source 语义），直接执行时 return 在顶层非法
 # 且不会终止脚本（失败后继续打印成功横幅）——转交 source 方式运行并透传退出码
@@ -2262,6 +2275,21 @@ _normalize_path() {
         p="$(pwd)/${p}"
     fi
     echo "${p}"
+}
+
+# 生成器切换防护（非破坏式）：目标构建树缓存为其他生成器（如 Unix Makefiles）时，
+# 提示手动删除后重跑，不自动清空（对齐 build_windows.ps1 同名防护）
+_check_ninja_cache() {
+    local dir="$1"
+    [ -f "${dir}/CMakeCache.txt" ] || return 0
+    local gen
+    gen="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=\(.*\)$/\1/p' "${dir}/CMakeCache.txt" | head -1)"
+    if [ -n "${gen}" ] && [ "${gen}" != "Ninja" ]; then
+        echo "错误: ${dir} 缓存的生成器（${gen}）与本轮所需（Ninja）不一致。"
+        echo "请手动删除 ${dir} 目录后重新运行本脚本。"
+        return 1
+    fi
+    return 0
 }
 
 if [ -z "${YOMK_PREFIX_PATH}" ]; then
@@ -2303,13 +2331,17 @@ else
 fi
 
 # 编译安装主库
+_check_ninja_cache "${BUILD_DIR}"
+if [ $? -ne 0 ]; then
+    return 1
+fi
 mkdir -p "${BUILD_DIR}"
 # 清除历史运行可能遗留的暂存安装目录（如 build/install/）——其中陈旧的包配置/头文件
 # 会经 find_package 缓存（extension_DIR）或目录搜索遮蔽真实安装路径，导致用旧 API 编译
 rm -rf "${BUILD_DIR}/install"
 cd "${BUILD_DIR}" || return 1
 
-cmake "${SCRIPT_DIR}" -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}" -DCMAKE_PREFIX_PATH="${YOMK_SERVER_PATH}"
+cmake "${SCRIPT_DIR}" -G Ninja -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}" -DCMAKE_PREFIX_PATH="${YOMK_SERVER_PATH}"
 if [ $? -ne 0 ]; then
     echo "cmake 配置失败"
     cd "${_ORIG_DIR}"
@@ -2344,12 +2376,17 @@ fi
 
 # 编译测试程序
 if [ "${BUILD_TEST}" = "ON" ]; then
+    # 测试构建树（build/test）同样统一 Ninja 生成器，切换防护与主库一致
+    _check_ninja_cache "${TEST_BUILD_DIR}"
+    if [ $? -ne 0 ]; then
+        return 1
+    fi
     mkdir -p "${TEST_BUILD_DIR}"
     cd "${TEST_BUILD_DIR}" || return 1
 
     # -U 清除上次运行缓存下来的包定位（extension_DIR/YomkServer_DIR），
     # 强制按本次 CMAKE_PREFIX_PATH 重新查找，避免 find_package 钉死在陈旧安装目录
-    cmake "${TEST_DIR}" -DCMAKE_PREFIX_PATH="${INSTALL_DIR};${YOMK_SERVER_PATH}" \
+    cmake "${TEST_DIR}" -G Ninja -DCMAKE_PREFIX_PATH="${INSTALL_DIR};${YOMK_SERVER_PATH}" \
         -Uextension_DIR -UYomkServer_DIR
     if [ $? -ne 0 ]; then
         echo "测试程序 cmake 配置失败"

@@ -102,7 +102,7 @@ trap 'echo ""; echo "被用户中断"; exit 130' INT TERM
 precheck_bin() {
     if [ ! -d "${BIN_DIR}" ]; then
         echo "错误: 示例可执行目录不存在: ${BIN_DIR}"
-        echo "请先构建: cmake -S ${REPO_DIR} -B ${REPO_DIR}/build -DCMAKE_BUILD_TYPE=Release && cmake --build ${REPO_DIR}/build -j"
+        echo "请先构建: cmake -S ${REPO_DIR} -B ${REPO_DIR}/build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build ${REPO_DIR}/build -j"
         return 1
     fi
     local missing=()
@@ -113,7 +113,7 @@ precheck_bin() {
     if [ ${#missing[@]} -gt 0 ]; then
         echo "错误: ${BIN_DIR} 缺少以下示例可执行（共 ${#missing[@]} 个）:"
         for e in "${missing[@]}"; do echo "   - ${e}"; done
-        echo "请先构建: cmake -S ${REPO_DIR} -B ${REPO_DIR}/build -DCMAKE_BUILD_TYPE=Release && cmake --build ${REPO_DIR}/build -j"
+        echo "请先构建: cmake -S ${REPO_DIR} -B ${REPO_DIR}/build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build ${REPO_DIR}/build -j"
         return 1
     fi
 }

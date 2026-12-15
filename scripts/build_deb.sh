@@ -71,8 +71,13 @@ fi
 # -------------el 0. 参数解析 ----------------
 
 # -------------sl 1. 依赖检查与编译器选择 ----------------
-for cmd in cmake make dpkg-deb; do
-    command -v "${cmd}" >/dev/null 2>&1 || fail "未安装 ${cmd},请先安装"
+for cmd in cmake ninja dpkg-deb; do
+    if ! command -v "${cmd}" >/dev/null 2>&1; then
+        if [ "${cmd}" = "ninja" ]; then
+            fail "未安装 ninja,请先安装: sudo apt install ninja-build"
+        fi
+        fail "未安装 ${cmd},请先安装"
+    fi
 done
 
 # 编译器选择:--gcc <ver> 指定 g++-<ver>;--clang <ver> 指定 clang++-<ver>;省略时 PATH 默认 g++ 优先、clang++ 回退(与 build_ubuntu.sh 一致)
@@ -104,7 +109,7 @@ else
     CXX_VER="${CXX_VER%%.*}"
     [[ "${CXX_VER}" =~ ^[0-9]+$ ]] || fail "无法探测编译器主版本号(${CXX_BIN})"
 fi
-echo "-- 依赖检查通过: ${CXX_BIN}($("${CXX_BIN}" --version | head -1)), cmake, make, dpkg-deb"
+echo "-- 依赖检查通过: ${CXX_BIN}($("${CXX_BIN}" --version | head -1)), cmake, ninja, dpkg-deb"
 # -------------el 1. 依赖检查与编译器选择 ----------------
 
 # -------------sl 2. 版本解析(单一事实来源:根 CMakeLists.txt) ----------------
@@ -144,8 +149,15 @@ echo "-- deb 输出: ${DEB_FILE}"
 # -------------sl 3. 配置与编译(参数与 build_ubuntu.sh --gcc <ver> 逐字一致) ----------------
 # 不注入任何源码安装不会有的额外参数(如 CMAKE_INSTALL_RPATH),保证 deb 产物
 # 与源码 gcc<ver> 安装产物字节级一致;示例程序找 lib 与源码安装同路径(ldconfig)
-echo "-- 配置: ${CXX_BIN}, Release, 安装前缀 ${STAGE_DIR}"
-cmake -S "${REPO_ROOT}" -B "${BUILD_DIR}" \
+# 生成器切换防护（非破坏式）：旧构建目录缓存为其他生成器时提示手动删除后重跑（对齐 build_ubuntu.sh）
+if [ -f "${BUILD_DIR}/CMakeCache.txt" ]; then
+    CACHE_GEN="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=\(.*\)$/\1/p' "${BUILD_DIR}/CMakeCache.txt" | head -1)"
+    if [ -n "${CACHE_GEN}" ] && [ "${CACHE_GEN}" != "Ninja" ]; then
+        fail "${BUILD_DIR} 缓存的生成器（${CACHE_GEN}）与本轮所需（Ninja）不一致,请手动删除 ${BUILD_DIR} 目录后重新运行本脚本"
+    fi
+fi
+echo "-- 配置: ${CXX_BIN}, Release, Ninja, 安装前缀 ${STAGE_DIR}"
+cmake -S "${REPO_ROOT}" -B "${BUILD_DIR}" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="${STAGE_DIR}" \
     -DCMAKE_CXX_COMPILER="${CXX_BIN}" \
