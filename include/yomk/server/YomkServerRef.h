@@ -11,28 +11,20 @@
 // server 注入与置空统一经 setServer,仅依赖 YomkServer.h,不引入 diag 依赖
 //
 // 单例生命周期设计注记(供框架维护者参考):
-// 1. 永生单例存储:mtx() 与 holder() 的锁/持有器经堆分配故意泄漏,不注册析构,
-//    进程退出前始终有效.背景:常规静态成员在退出期析构后,在途池任务再取快照会对
-//    已销毁的锁加锁(挂起,实证:worker 栈卡于 serverSnapshot 内 pthread_mutex_lock);
-//    静态跨线程销毁窗口无法靠定义顺序根治.函数局部 static 保证首次使用即构造,
-//    未 init 时调用也安全(C++11 magic statics 线程安全).
-// 2. 退出清理:yomk::server().init() 内经 atexit 注册 holder().destroy()(晚于库内
-//    普通静态析构执行),幂等(显式 shutdown 后再调仅空转).destroy() 先在锁内置空
-//    快照并取出服务器,锁外再释放:置空后在途池任务(如异步 monitor 回调发起的迟到
-//    快照读)取空返回,避免释放路径(触发池排空 -> join)与任务并发拷贝同一 shared_ptr
-//    (段错误);若持锁释放,则排空期间在途任务取快照抢同一把锁,与释放方互锁挂起.
-//    锁与持有器本体永不析构,在途任务的迟到快照读永远拿到可用锁与空快照,
-//    根除静态析构窗口内对已销毁锁加锁的挂起与对控制块的并发拷贝段错误.
-// 3. 退出闸门:thread_local cached 是普通 TLS 对象,其析构早于 atexit 回调执行
-//    (退出链 LIFO),destroy() 期间快照若走缓存即命中已析构 TLS 的残留悬垂指针,
-//    在已释放控制块上加减引用计数,deinit 返回时二次 dispose 触发 double free.
-//    故 destroy() 首步置位 destroyed() 闸门,serverSnapshot() 首行短路直接返回空,
-//    全程不触碰已析构缓存;destroyed() 亦堆分配永生——若为普通函数局部 static,
-//    其构造晚于 atexit 注册,退出链 LIFO 下会在被读取之前先析构,同构陷阱.
-//    显式 shutdown() 路径不受影响:走 setServer(nullptr),不置闸门,进程未退出.
-//    另:destroy() 显式调 local->shutdown() 同步排空而非依赖 reset 触发析构——
-//    在途快照持有者会推迟 delete(shared_ptr 语义),极端下进程消亡时 deinit sweep
-//    被整体跳过;显式排空保证 deinit 必然在 atexit 处理器内完成.
+// 1. 永生单例:mtx()/holder()/destroyed() 堆分配故意泄漏,不注册析构,进程退出前
+//    始终有效——退出期在途池任务的迟到快照永远拿到可用锁与空快照,根除对已销毁
+//    锁加锁的挂起(实证:worker 栈卡于 serverSnapshot 内 pthread_mutex_lock)与对
+//    控制块的并发拷贝段错误;函数局部 static 首用即构造,未 init 调用安全(magic statics).
+// 2. 退出清理:init() 经 atexit 注册 destroy(),晚于库内普通静态析构,幂等(显式
+//    shutdown 后再调仅空转).锁内置空快照并取出 server,锁外再释放:在途任务取空
+//    返回,既不与排空路径(join)抢同一把锁互锁挂起,也不并发拷贝同一 shared_ptr;
+//    显式调 shutdown() 同步排空而非依赖 reset 触发析构——在途快照持有者会推迟
+//    delete,极端下进程消亡时 deinit sweep 被整体跳过.
+// 3. 退出闸门:thread_local cached 析构早于 atexit 回调(退出链 LIFO),闸门未开时
+//    快照命中缓存即在已析构 TLS 上二次 dispose(double free).故 destroy() 首步
+//    置位 destroyed(),serverSnapshot() 首行短路返回空;destroyed() 亦堆分配永生
+//    (普通函数局部 static 构造晚于 atexit 注册,读取前已析构,同构陷阱).
+//    显式 shutdown() 走 setServer(nullptr),不置闸门(进程未退出).
 struct YomkServerRef
 {
     // 全局版本号:server 注入与置空统一经 setServer,写后 fetch_add(1, release)

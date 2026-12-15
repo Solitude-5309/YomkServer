@@ -42,11 +42,9 @@ bool YomkSimpleThreadPool::post(std::function<void()> task)
 
 void YomkSimpleThreadPool::stop()
 {
-    // 丢失唤醒防护(对齐 EventLoop::stop 同款先例):置位必须与 workerLoop 的持锁谓词检查互斥.
-    // 若在锁外 exchange + notify_all,置位+通知可从 worker 的"持锁谓词检查(否) → 挂起"旁穿过
-    // ——通知落在等待开始前不被 pending,worker 睡死,join 永等.持锁置位后:未挂起的 worker
-    // 下次谓词检查必见 true,
-    // 已挂起的被持锁 notify 必达唤醒,两个时序方向均安全.
+    // 丢失唤醒防护(机理同 EventLoop::stop 注释):置位与 notify 持锁,与 workerLoop
+    // 的谓词检查互斥——锁外 exchange + notify_all 可从"谓词检查(否) → 挂起"间隙穿过,
+    // worker 睡死,join 永等
     {
         std::lock_guard<std::mutex> lock(m_mtx);
         // 幂等:重复调用(如 shutdown 与析构兜底)直接返回,不会二次 join;

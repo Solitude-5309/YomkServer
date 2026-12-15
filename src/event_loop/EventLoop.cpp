@@ -109,11 +109,9 @@ int EventLoop::enqueue(EventPtr event, std::uint64_t* outEventId)
         {
             *outEventId = event->eventId;
         }
-        // 丢失唤醒防护(对齐 stop() 与 YomkSimpleThreadPool::stop 同款先例):notify 若在锁外,
-        // worker 可能持锁评估完谓词(读到队空)但尚未入睡,本线程入队+通知从旁边穿过——
-        // 通知落在等待开始前不被 pending,worker 睡到下一事件/stop 才醒(事件延迟交付;
-        // 末事件睡死且不再投递时 postWait 等待者随事件一起滞留).入队持锁 + 通知持锁后,
-        // 通知与谓词检查互斥串行,两个时序方向均安全
+        // 丢失唤醒防护(机理同 stop() 注释):入队与 notify 持锁,与谓词检查互斥——
+        // 锁外入队+通知可从"谓词检查(否) → 挂起"间隙穿过,worker 睡到下一事件才醒
+        // (事件延迟交付;末事件不再投递时 postWait 等待者随之滞留)
         m_condition.notify_one();
     }
     return 0;
