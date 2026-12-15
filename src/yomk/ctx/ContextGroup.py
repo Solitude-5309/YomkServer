@@ -25,10 +25,9 @@ class ContextEntry:
 
 
 class ContextGroup:
-    # ContextOpts 底层实例组：完整承载单组功能（键存储、checker/monitor 门控开关、
-    # 自持单线程异步监控池），不继承 YomkService；YomkContext 按组名路由到本实例。
-    # 诊断契约：用户误用自愈路径一律 WARN 并携带具体值，同步 monitor 回调异常记
-    # ERROR，unpack 失败不在此层记诊断（由服务层负责）。
+    # ctx 域底层实例组：承载单组功能（键存储、checker/monitor 开关、自持单线程
+    # 异步监控池），不继承 YomkService，由 YomkContext 按组名路由。
+    # 诊断契约：自愈路径 WARN，monitor 回调异常 ERROR，unpack 失败由服务层负责。
     def __init__(self, name):
         self._name = name
         self._checker_enabled = False

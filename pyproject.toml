@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "YomkServerPy"
-version = "2.6.17"
+version = "2.7.0"
 description = "YomkServerPy：进程内多服务协同框架（共享上下文/事件循环/函数池/分级日志/服务内省），纯 Python 实现、无编译期产物"
 readme = "README.md"
 requires-python = ">=3.10"

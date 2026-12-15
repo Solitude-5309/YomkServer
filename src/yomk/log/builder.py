@@ -164,7 +164,7 @@ class ConsoleMgrBuilder:
 
     Note:
         Empty name switches the global master gate, a name targets one logger;
-        level defaults to Info and proxy(None) restores the default sink.
+        level defaults to Info and proxy(None) restores the default output.
         Console and file master gates are independent.
         name 为空 = 全局主闸，具名 = 逐器门控；level 缺省 Info；proxy(None) 恢复默认输出；
         控制台与文件主闸相互独立。

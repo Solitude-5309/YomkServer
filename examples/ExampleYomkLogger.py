@@ -35,7 +35,7 @@ ExampleYomkLogger —— YomkLogger 日志系统示例：机械臂产线背景�
        安全黑匣子：代理把 WARN/ERROR 转写文件后消费、DEBUG 噪声消化、INFO
        放行——结果行 msg 区分消费与放行；传 None 卸载恢复默认。随后安装
        文件代理拦 DEBUG 不落盘、None 卸载恢复写入——两套代理相互独立。
-场景 4 show_arm_shift_log    [log().to_file().info/warn/error/debug（六级 sink 发射，演示常用四级）+ /YomkLogger/enable·disable_file_log_by_level + file_global_state]
+场景 4 show_arm_shift_log    [log().to_file().info/warn/error/debug（六级文件发射，演示常用四级）+ /YomkLogger/enable·disable_file_log_by_level + file_global_state]
        班次存档：双 tag 四级写入内存缓冲，显式 WRITE 刷盘；控制台 DEBUG 全关
        期间文件 DEBUG 照常落盘，文件具名关断期间 INFO 静默吞条（主闸仍 on，
        缺席归因逐器门控层）——文件开关与控制台开关两套相互独立。
@@ -390,7 +390,7 @@ def show_arm_shift_log(log_dir):
     log_scene(
         4,
         "班次存档",
-        "log().to_file().info/warn/error/debug（六级 sink 形态）+ /YomkLogger/on·disable_file_log_by_level",
+        "log().to_file().info/warn/error/debug（六级文件发射形态）+ /YomkLogger/on·disable_file_log_by_level",
         "全级别班次存档：to_file 发射写入内存缓冲，file().flush() 显式刷盘到 dir/name.log；"
         "文件开关与控制台开关两套相互独立——控制台 DEBUG 全关期间文件 DEBUG 照常"
         "落盘，文件具名关断期间条目静默吞条（msg 仍 success），落盘与否回读实证。")

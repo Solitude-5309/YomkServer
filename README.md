@@ -169,7 +169,7 @@ ctx().key("config").destroy()
 ctx().key("config").checker_fn(lambda ctx: CheckStatus.eAccept).apply()
 ctx().group("main").checker().enable()   # .disable() 关闭
 
-# 3. 变更后监听（Monitor）：async_(True) 时按提交序异步送达
+# 3. 变更后监听（Monitor）：queued(True) 时按提交序异步送达
 ctx().key("config").monitor_fn(lambda ctx: print(ctx.value.value)).apply()
 ctx().group("main").monitor().enable()   # .disable() 关闭
 
@@ -277,9 +277,9 @@ log_mgr().file().proxy(lambda log: log.level != LogOpts.eDebug).apply()  # 文�
 # 4. 位置前缀三开关（进程级，控制台与文件同时生效；默认仅行号 [N]，apply() 恒 Succeeded）
 log_mgr().location().show_file(True).show_func(True).apply()
 
-# 5. 文件日志：创建日志器 → to_sink 写内存缓冲 → 显式落盘为 dir/name.log
+# 5. 文件日志：创建日志器 → to_file 写内存缓冲 → 显式落盘为 dir/name.log
 log_mgr().dir("./logs").file("app").create()
-log().to_sink("app").tag("biz").info("order=", 1)    # tag 可叠加；未知名 Failed 不惰性创建
+log().to_file("app").tag("biz").info("order=", 1)    # tag 可叠加 ；未知名 Failed 不惰性创建
 log_mgr().file("app").flush()
 
 # 6. 删除日志器：同时清理 console/file 两表；未落盘缓冲自动落盘，磁盘 .log 保留
@@ -478,7 +478,7 @@ L13 起旧伞门面已删除，按域显式导入替代：
 | `server()` / `YomkService` / `YomkServer` / `ServerBuilder` / `AsyncRequestBuilder` | `from yomk.server import server, YomkService, YomkServer, ServerBuilder, AsyncRequestBuilder`；`YomkBoot` 独立 boot 域：`from yomk.boot import YomkBoot` |
 | `ctx()` / `YomkContext` / `ContextGroup` | `from yomk.ctx import ctx`；内部类经子模块路径：`from yomk.ctx.YomkContext import YomkContext`、`from yomk.ctx.ContextGroup import ContextGroup`（包根不再导出内部类，直接 `from yomk.ctx import YomkContext` 会静默绑定同名子模块而非类） |
 | `fn_pool()` / `YomkFunctionPool` | `from yomk.fn_pool import fn_pool`；`from yomk.fn_pool.YomkFunctionPool import YomkFunctionPool`（包根不导出） |
-| `event_loop()` / `YomkEventLoop` / `EventLoop` / `Event` | `from yomk.event_loop import event_loop, Event`；`from yomk.event_loop.YomkEventLoop import YomkEventLoop`、`from yomk.event_loop.EventLoop import EventLoop`（包根不导出内部类） |
+| `event_loop()` / `YomkEventLoop` / `EventLoop` / `Event` | `from yomk.event_loop import event_loop, EventOpts`（事件投递载荷，旧 `Event` 消息并入 `EventOpts`）；`from yomk.event_loop.YomkEventLoop import YomkEventLoop`、`from yomk.event_loop.EventLoop import EventLoop`（包根不导出内部类，`Event` 已转为循环内部执行单元） |
 | `log()` / `log_mgr()` / `ConsoleLogger` / `FileLogger` | `from yomk.log import log, log_mgr`；`from yomk.log.ConsoleLogger import ConsoleLogger`、`from yomk.log.FileLogger import FileLogger`（包根不导出） |
 | `YomkServerInfo` | `from yomk.srv_info.YomkServerInfo import YomkServerInfo`（包根不导出） |
 | `ResStatus` / `Response` | `from yomk.msgs.server import ResStatus, Response`（旧 `YomkResponse` 更名 `Response`） |

@@ -66,7 +66,7 @@ class YomkLogger(YomkService):
         self._show_console_error_log = True
         self._show_console_fatal_log = True
         # 文件日志全局主闸（第一层）：与控制台主闸相互独立，输出取主闸×逐器两层 AND；
-        # 逐器门控随 FileLogger sink 自持（第二层）
+        # 逐器门控由 FileLogger 自持（第二层）
         self._show_file_trace_log = True
         self._show_file_debug_log = True
         self._show_file_info_log = True
@@ -581,7 +581,7 @@ class YomkLogger(YomkService):
                     return Response(ResStatus.Failed,
                                     "console logger '" + r.msg.logger_name +
                                     "' not found")
-            # 状态段：条目报逐器门控层真值；proxyOn 在表锁外独立取（proxy 叶子锁独立作用域）
+            # 条目报逐器门控真值；proxy_on 另锁独立取
             with self._console_log_proxy_mutex:
                 proxy_on = self._console_log_proxy
             return Response(
@@ -597,8 +597,7 @@ class YomkLogger(YomkService):
                     return Response(ResStatus.Failed,
                                     "file logger '" + r.msg.logger_name +
                                     "' not found")
-            # 状态段：条目报文件逐器门控层真值；proxyOn 在表锁外独立取
-            # （proxy 叶子锁独立作用域）
+            # 条目报逐器门控真值；proxy_on 另锁独立取
             with self._file_log_proxy_mutex:
                 proxy_on = self._file_log_proxy
             return Response(
