@@ -34,7 +34,7 @@
 #     toolchain as this install
 #   - cmake / C++ toolchains cannot be auto-installed like the Ubuntu script's apt;
 #     ninja is the one dependency auto-installable on user consent (winget Ninja-build.Ninja)
-param([string]$toolset = "")
+param([string]$toolset = "", [string]$installPrefix = "")
 $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -168,8 +168,14 @@ Write-Output ("   - " + (& cmake --version | Select-Object -First 1))
 Write-Output "-- 完整环境指纹将在 cmake 配置阶段输出并生成 abi_report.txt 随库安装"
 
 # ============ sl 2.5 interactive install path ============
-$InstallPrefix = Read-Prompt "请输入安装路径 [默认: $DefaultInstallPrefix]"
-if (-not $InstallPrefix) { $InstallPrefix = $DefaultInstallPrefix }
+# --installprefix 参数指定时跳过交互（打包脚本 build_zip.ps1 安装进暂存目录用）
+if ($installPrefix) {
+    $InstallPrefix = $installPrefix
+    Write-Output "-- 安装路径(参数指定): $InstallPrefix"
+} else {
+    $InstallPrefix = Read-Prompt "请输入安装路径 [默认: $DefaultInstallPrefix]"
+    if (-not $InstallPrefix) { $InstallPrefix = $DefaultInstallPrefix }
+}
 $InstallPrefix = $InstallPrefix.TrimEnd('\')
 Write-Output "-- 安装路径: $InstallPrefix"
 

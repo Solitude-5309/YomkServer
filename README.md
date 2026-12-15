@@ -279,6 +279,20 @@ cmake --build . --target install
 
 > 手动构建同样统一走 Ninja 生成器（需已安装 ninja）；MSVC 工具链须先在 VS 开发者命令行（或经 `vcvarsall.bat x64`）中完成环境导入再执行 cmake。
 
+#### 方式 3：便携 zip 分发（对应 Linux 方式 3 的 deb 打包）
+
+```bat
+scripts\build_zip.bat              :: 源码构建 + 打包便携 zip（默认输出仓库 tmp\）
+scripts\build_zip.bat --toolset 14.51 :: 指定 MSVC 工具集版本打包
+scripts\build_zip.bat -o D:\pkgs   :: 指定产物输出目录（与 build_deb.sh -o 同口径）
+```
+
+产物 `yomkserver_<版本>_<架构>_<工具集>_win.zip` 为**自包含分发包**：目标机无需任何编译工具链，解压后双击 `install.bat` 完成安装（`YOMK_PREFIX_PATH` setx 持久化 + 安装 bin 目录追加用户 PATH + 安装校验），双击 `setup.bat`（或 PowerShell 点源 `. .\setup.ps1`）仅做当前会话试用。
+
+- **VC++ 运行时自动补**：包内 `redist\vc_redist.x64.exe` 捆绑官方安装包（微软可再分发许可允许随包分发），`install` 检测到目标机缺失运行时（msvcp140 等）时静默安装（一次 UAC 确认）——对应 deb 侧 apt 自动补依赖，目标机零手工且离线可装
+- **ABI 注意**：zip 由构建所用 MSVC 工具集绑定（包名与 `yomk\share\YomkServer\abi_report.txt` 注明指纹），下游工程须使用相同工具链；各编译器变体分别打包分发
+- 卸载：删除解压目录 + 移除用户环境变量中由 `install` 写入的条目（见包内 `README.md`）
+
 ### 跨平台编译测试矩阵
 
 框架在以下编译器组合上完成「完整构建 + 全量测试 29/29」验证：
