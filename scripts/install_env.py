@@ -142,10 +142,11 @@ def resolve_prefix(raw: str | None) -> str:
 
 
 def find_site_dir(prefix: Path) -> Path | None:
-    """探测前缀内 site-packages（对齐旧版 ls -d glob 探测; Windows 走 Lib/site-packages）。"""
-    if os.name == "nt":
-        site = prefix / "Lib" / "site-packages"
-        return site if site.is_dir() else None
+    """探测前缀内 site-packages（对齐旧版 ls -d glob 探测; 双平台统一
+    lib/pythonX.Y/site-packages 多版本区分布局，Windows 侧 lib 小写为项目风格）。
+
+    多版本并存时取字典序首个（与 POSIX 既有语义一致）。
+    """
     matches = sorted(prefix.glob("lib/python[0-9]*.[0-9]*/site-packages"))
     return matches[0] if matches else None
 

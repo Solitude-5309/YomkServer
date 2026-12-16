@@ -2,8 +2,8 @@
 """YomkServerPy 测试运行器共享层（run_tests.py / run_examples.py / run_static_checks.py）。
 
 职责（收敛三 .sh 时代的重复段，单实现跨平台——Windows 直接 python test\\run_tests.py）:
-- 测试对象定位: --prefix 多布局（直装 <DIR>/yomk、前缀 lib/pythonX.Y/site-packages 或
-  Windows venv Lib\site-packages）与环境模式（find_spec 探测），PYTHONPATH 注入后运行器进程内 import yomk.server
+- 测试对象定位: --prefix 多布局（直装 <DIR>/yomk、前缀 lib/pythonX.Y/site-packages——
+  双平台统一多版本区分布局）与环境模式（find_spec 探测），PYTHONPATH 注入后运行器进程内 import yomk.server
 - 日志落盘约定: test/test_logs/<时间戳><tag>/summary.log
 - 临时根管理: 启动整目录重建、退出（含失败/中断/超时，atexit 兜底）整目录删除，
   per-item mkdtemp 独立工作目录；YOMK_TEST_TMP_ROOT 注入契约不变
@@ -64,11 +64,7 @@ def resolve_target(prefix: str) -> tuple[Path, str, str]:
             site_dir = p  # 直装布局（pip --target，目录下即 yomk/）
         else:
             found = sorted(p.glob("lib/python*[0-9].[0-9]*/site-packages"))
-            site_dir = found[0] if found else None  # 前缀布局（如 venv，Linux/macOS）
-            if site_dir is None:
-                win_site = p / "Lib" / "site-packages"
-                if win_site.is_dir():
-                    site_dir = win_site  # Windows venv 前缀布局（无 lib/pythonX.Y 中间层）
+            site_dir = found[0] if found else None  # 前缀布局（双平台统一 lib/pythonX.Y/site-packages 多版本区分）
         if site_dir is None:
             fail(
                 f"未在 {p} 找到安装面（直装布局 yomk/ 或前缀布局 "

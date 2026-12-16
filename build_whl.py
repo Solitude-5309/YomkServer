@@ -10,12 +10,13 @@
   - 产物: dist/yomkserverpy-<ver>-py3-none-any.whl（wheel 文件名按 PEP 503 规范化为小写），
     pip install 即装即用；自定义安装直接 pip 安装该产物，本脚本安装行为仅限 yomk 体系
   - --install 安装目标 = $YOMK_PREFIX_PATH 前缀 + site 子目录自动拼接
-    （POSIX lib/pythonX.Y/site-packages，版本取构建解释器；Windows Lib/site-packages），
+    （POSIX/Windows 双平台统一 lib/pythonX.Y/site-packages，版本取构建解释器——
+    多 Python 版本打包安装并存时按版本区分安装面），
     与 test 运行器 resolve_target 探测口径对齐。前缀决策两态:
     未设置 → 交互询问安装路径（回车取平台缺省: POSIX /opt/yomk;
     Windows %LOCALAPPDATA%\\yomk），选中值持久写入 YOMK_PREFIX_PATH
     （Windows setx 用户级 / POSIX 由下方 /etc 双写覆盖），新开终端永久生效;
-    已设置 → 直接安装不询问（只读不回写）
+    已设置 → [Y/n] 询问确认（只读不回写），Y 安装 / n 取消退出
   - --install 固定增量安装（pip --no-deps）: 仅装 yomk 自身，依赖闭包不入前缀面
     （零第三方库遮蔽；运行环境需自备 pyproject 声明的依赖——缺依赖的环境可用
     pip 自定义安装产物补全闭包，或直接 pip install 进现有环境）
@@ -251,10 +252,12 @@ def verify_wheel(whl_path: Path, version: str) -> None:
 def prefix_site_dir(target: Path) -> Path:
     """前缀布局 site 子目录拼接（与 test/_runner_common.py resolve_target 探测口径对齐）。
 
-    POSIX: lib/pythonX.Y/site-packages（X.Y 取构建解释器版本）；Windows: Lib/site-packages。
+    双平台统一 lib/pythonX.Y/site-packages（X.Y 取构建解释器版本）——
+    多 Python 版本打包安装并存时按版本区分安装面，互不遮蔽。
+    Windows 侧 lib 小写为项目风格; pip 装 whl 进 venv/环境落大写 Lib
+    属环境自身布局，不归本脚本管辖（NTFS 大小写不敏感，字面差异不影响
+    探测互认）。
     """
-    if os.name == "nt":
-        return target / "Lib" / "site-packages"
     return (target / "lib" / f"python{sys.version_info.major}."
             f"{sys.version_info.minor}" / "site-packages")
 
@@ -293,14 +296,29 @@ def ask_install_path(install_env) -> str:
     - 未设置: 交互询问安装路径（回车取平台缺省，支持修改）→ 选中值持久写入
       YOMK_PREFIX_PATH（Windows setx 用户级 / POSIX 由 /etc 双写覆盖），
       新开终端永久生效
-    - 已设置: 安装路径固定为其值，直接安装不询问（不重写环境变量;
-      更换路径须手动修改 YOMK_PREFIX_PATH 后重跑）
+    - 已设置: 安装路径固定为其值，[Y/n] 询问确认（不支持修改、不重写
+      环境变量）; Y 安装，n 取消退出（exit 1）并提示——更换路径须手动修改
+      YOMK_PREFIX_PATH 后重跑
     读取顺序: Windows 用户级注册表（setx 持久层）优先，回落当前进程环境。
     未设置且非交互环境不打扰: 直接取平台缺省（仍持久化）。
-    输入流 EOF（Ctrl+Z/Ctrl+D 或控制台提前关闭）等同回车（取缺省）。
+    输入流 EOF（Ctrl+Z/Ctrl+D 或控制台提前关闭）等同回车（询问态取缺省，
+    确认态等同 Y）。
     """
     existing = install_env.read_prefix_env()
     if existing is not None:
+        if sys.stdin.isatty():
+            print(f"-- 检测到已记录的安装路径: YOMK_PREFIX_PATH={existing}")
+            try:
+                answer = input(
+                    "确认安装到该路径?（已记录路径不支持修改）[Y/n]，默认: Y "
+                ).strip().lower()
+            except EOFError:
+                answer = ""
+            if answer.startswith("n"):
+                print("已取消。本脚本不修改已存在的 YOMK_PREFIX_PATH：")
+                print("如需更换安装路径，请手动修改用户环境变量 "
+                      "YOMK_PREFIX_PATH 后重新运行。")
+                sys.exit(1)
         return existing
     default = install_env.default_prefix()
     if sys.stdin.isatty():

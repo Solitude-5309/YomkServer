@@ -11,11 +11,12 @@
   - 自定义安装直接 pip 安装产物（装到框架所在环境/任意环境，PEP 420 命名空间自动合并）；
     本脚本安装行为仅限 yomk 体系（$YOMK_PREFIX_PATH）
   - --install 安装目标 = $YOMK_PREFIX_PATH 前缀 + site 子目录自动拼接
-    （POSIX lib/pythonX.Y/site-packages，版本取构建解释器；Windows Lib/site-packages）；
+    （POSIX/Windows 双平台统一 lib/pythonX.Y/site-packages，版本取构建解释器——
+    多 Python 版本打包安装并存时按版本区分安装面）；
     前缀决策两态: 未设置 → 交互询问安装路径（回车取平台缺省: POSIX /opt/yomk;
     Windows %LOCALAPPDATA%\\yomk），选中值持久写入 YOMK_PREFIX_PATH（Windows setx
     用户级 / POSIX 由框架安装面 /etc 双写覆盖），新开终端永久生效;
-    已设置 → 直接安装不询问（只读不回写）；
+    已设置 → 直接安装不询问（只读不回写; 框架侧为 [Y/n] 确认，模板侧零交互）；
     安装方式为 whl 落盘合并（pip --target 会整目录
     跳过已存在 yomk/ 面，无法与框架合并；仅装扩展自身文件，无需装依赖——依赖
     回落运行环境，打包前检查已保证就位）；目标须已含框架（框架守卫统一前置:
@@ -107,9 +108,11 @@ def parse_args():
 
 
 def prefix_site_dir(target: Path) -> Path:
-    """前缀目录 → site 子目录自动拼接（对齐框架 build_whl.py 与 test 探测口径）。"""
-    if os.name == "nt":
-        return target / "Lib" / "site-packages"
+    """前缀目录 → site 子目录自动拼接（对齐框架 build_whl.py 与 test 探测口径）。
+
+    双平台统一 lib/pythonX.Y/site-packages（X.Y 取构建解释器版本）——
+    多 Python 版本打包安装并存时按版本区分安装面; Windows 侧 lib 小写为项目风格。
+    """
     return (target / "lib" / f"python{sys.version_info.major}."
             f"{sys.version_info.minor}" / "site-packages")
 
@@ -178,7 +181,8 @@ def ask_install_path() -> str:
       YOMK_PREFIX_PATH（Windows setx 用户级 / POSIX 由框架 /etc 双写覆盖），
       新开终端永久生效
     - 已设置: 安装路径固定为其值，直接安装不询问（不重写环境变量;
-      更换路径须手动修改 YOMK_PREFIX_PATH 后重跑）
+      更换路径须手动修改 YOMK_PREFIX_PATH 后重跑）——与框架 build_whl.py
+      的差异点: 框架侧已设置走 [Y/n] 确认，模板侧并入安装零交互
     读取顺序: Windows 用户级注册表（setx 持久层）优先，回落当前进程环境。
     未设置且非交互环境不打扰: 直接取平台缺省（仍持久化）。
     输入流 EOF（Ctrl+Z/Ctrl+D 或控制台提前关闭）等同回车（取缺省）。
