@@ -31,6 +31,47 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_PREFIX = "/opt/yomk"
 
+
+def default_prefix() -> str:
+    """平台缺省安装前缀: POSIX /opt/yomk; Windows %LOCALAPPDATA%\\yomk。
+
+    Windows 无 /opt 写入惯例（用户目录免提权），取 %LOCALAPPDATA%\\yomk 对位
+    （LOCALAPPDATA 缺失时回落 ~/AppData/Local）。
+    """
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or str(
+            Path.home() / "AppData" / "Local")
+        return str(Path(base) / "yomk")
+    return DEFAULT_PREFIX
+
+
+def persist_prefix_env(prefix_str: str) -> bool:
+    """持久化 YOMK_PREFIX_PATH 到用户级环境变量（新开终端永久生效）。
+
+    Windows: setx 写用户环境变量（无 /etc 概念，以此补位）；POSIX 由 /etc
+    profile 双写（ensure_profile_d）覆盖持久化，此处直接返回 True 不重复落笔。
+    仅前缀首次决策（YOMK_PREFIX_PATH 原未设置）时回写——已设置路径不支持改写，
+    不经此处。当前进程的生效由调用方同步 os.environ，setx 只影响后续新进程。
+    失败降级警告不阻断安装（给出手动 setx 命令）。
+    """
+    if os.name != "nt":
+        return True
+    try:
+        proc = subprocess.run(
+            ["setx", "YOMK_PREFIX_PATH", prefix_str],
+            check=False, capture_output=True, text=True)
+    except OSError:
+        proc = None
+    if proc is None or proc.returncode != 0:
+        detail = ((proc.stderr or "") + (proc.stdout or "")).strip().splitlines()
+        tail = detail[-1] if detail else "setx 不可用"
+        print(f"-- 警告: YOMK_PREFIX_PATH 持久化失败（{tail}），不影响本次安装;")
+        print(f'   手动持久化: setx YOMK_PREFIX_PATH "{prefix_str}"')
+        return False
+    print(f"-- 已持久化: YOMK_PREFIX_PATH={prefix_str}"
+          "（用户级环境变量，新开终端永久生效）")
+    return True
+
 # /etc 持久化双写目标与标记（引用固定文件名，不随前缀变）
 PROFILE_MARK = "# >>> YomkServerPy environment >>>"
 
@@ -68,11 +109,11 @@ def fail(msg: str) -> None:
 
 
 def resolve_prefix(raw: str | None) -> str:
-    """解析安装前缀（对齐旧版 0 段）: argv > $YOMK_PREFIX_PATH > 缺省。
+    """解析安装前缀（对齐旧版 0 段）: argv > $YOMK_PREFIX_PATH > 平台缺省。
 
     ~ 展开、相对路径基于 cwd 绝对化、去尾 /（根目录除外）。
     """
-    prefix = raw or os.environ.get("YOMK_PREFIX_PATH") or DEFAULT_PREFIX
+    prefix = raw or os.environ.get("YOMK_PREFIX_PATH") or default_prefix()
     prefix = os.path.expanduser(prefix)
     if not os.path.isabs(prefix):
         prefix = str(Path.cwd() / prefix)
@@ -298,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "prefix", nargs="?", default=None,
-        help="安装前缀（缺省依次取 $YOMK_PREFIX_PATH、/opt/yomk）",
+        help="安装前缀（缺省依次取 $YOMK_PREFIX_PATH、平台缺省: POSIX /opt/yomk; Windows %LOCALAPPDATA%\\yomk）",
     )
     args = parser.parse_args(argv)
 

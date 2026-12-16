@@ -11,7 +11,11 @@
     pip install 即装即用；自定义安装直接 pip 安装该产物，本脚本安装行为仅限 yomk 体系
   - --install 安装目标 = $YOMK_PREFIX_PATH 前缀 + site 子目录自动拼接
     （POSIX lib/pythonX.Y/site-packages，版本取构建解释器；Windows Lib/site-packages），
-    与 test 运行器 resolve_target 探测口径对齐；未设置时创建为缺省 /opt/yomk
+    与 test 运行器 resolve_target 探测口径对齐。前缀决策两态:
+    未设置 → 交互询问安装路径（回车取平台缺省: POSIX /opt/yomk;
+    Windows %LOCALAPPDATA%\\yomk），选中值持久写入 YOMK_PREFIX_PATH
+    （Windows setx 用户级 / POSIX 由下方 /etc 双写覆盖），新开终端永久生效;
+    已设置 → 交互确认沿用现值（只读不可改，不回写）
   - --install 固定增量安装（pip --no-deps）: 仅装 yomk 自身，依赖闭包不入前缀面
     （零第三方库遮蔽；运行环境需自备 pyproject 声明的依赖——缺依赖的环境可用
     pip 自定义安装产物补全闭包，或直接 pip install 进现有环境）
@@ -21,7 +25,8 @@
     /etc/profile.d/yomkpy.sh（YOMK_PREFIX_PATH + PYTHONPATH 注入 site 子目录）+
     /etc/bash.bashrc 标记块引用（桌面终端等非登录 shell 生效）——
     安装后开启任意新终端 import yomk 即可用
-    （环境配置共享自 scripts/install_env.py，亦可独立运行配置既有安装面）
+    （环境配置共享自 scripts/install_env.py，亦可独立运行配置既有安装面）;
+    Windows 无 /etc 概念，前缀持久化由 setx 补位（见上），PYTHONPATH 不持久化
 功能:
   1. 依赖检查（python -m build 缺失时交互询问自动安装；运行时依赖 = pyproject
      dependencies 动态解析，缺失时交互询问自动安装——传递闭包由 pip 自动带出；
@@ -29,8 +34,9 @@
   2. 版本解析（pyproject.toml [project] version，与 setup.py 同源逻辑）
   3. python -m build --wheel 构建
   4. 产物校验（whl 存在且含版本号；抽查 wheel 内 7 个 _version.py 与无模板混入）
-  5. --install 时增量安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接，pip --no-deps
-     仅装 yomk 自身，前缀面零第三方库遮蔽）+ 七域 import 冒烟断言；缺省仅构建不安装
+  5. --install 时增量安装到 $YOMK_PREFIX_PATH（未设置时交互询问安装路径，
+     回车取平台缺省；site 子目录自动拼接，pip --no-deps 仅装 yomk 自身，
+     前缀面零第三方库遮蔽）+ 七域 import 冒烟断言；缺省仅构建不安装
 跨平台: 原 bash 时代结束，Windows 直接 python build_whl.py
 """
 import argparse
@@ -282,6 +288,39 @@ def run_smoke(version: str, site_dir: str) -> None:
     )
 
 
+def ask_install_path(install_env) -> str:
+    """--install 目标前缀决策（两态）:
+    - 未设置: 交互询问安装路径（回车取平台缺省，支持修改）→ 选中值持久写入
+      YOMK_PREFIX_PATH（Windows setx 用户级 / POSIX 由 /etc 双写覆盖），
+      新开终端永久生效
+    - 已设置: 交互确认沿用现值（只读不可改，因此不回写）
+    非交互环境不打扰: 未设置取平台缺省（仍持久化），已设置沿用现值。
+    输入流 EOF（Ctrl+Z/Ctrl+D 或控制台提前关闭）等同回车。
+    """
+    existing = os.environ.get("YOMK_PREFIX_PATH")
+    if existing is not None:
+        if sys.stdin.isatty():
+            print(f"-- 检测到 YOMK_PREFIX_PATH={existing}")
+            try:
+                input("   回车确认安装路径继续（不可修改）: ")
+            except EOFError:
+                pass
+        return existing
+    default = install_env.default_prefix()
+    if sys.stdin.isatty():
+        try:
+            answer = input(f"请输入安装路径 [默认: {default}]: ").strip()
+        except EOFError:
+            answer = ""
+        value = answer.strip('"').strip("'") or default
+    else:
+        value = default
+    os.environ["YOMK_PREFIX_PATH"] = value
+    print(f"-- YOMK_PREFIX_PATH = {value}")
+    install_env.persist_prefix_env(value)
+    return value
+
+
 def main() -> int:
     setup_stdio()
     args = parse_args()
@@ -309,12 +348,8 @@ def main() -> int:
         print("===========================================")
         return 0
     install_env = load_install_env()
-    # --install: 目标 = $YOMK_PREFIX_PATH 前缀（未设置时创建为缺省 /opt/yomk）
-    if "YOMK_PREFIX_PATH" not in os.environ:
-        os.environ["YOMK_PREFIX_PATH"] = "/opt/yomk"
-        print("-- 未设置 YOMK_PREFIX_PATH，已创建为缺省 /opt/yomk")
-    prefix = os.environ["YOMK_PREFIX_PATH"]
-    prefix = str(Path(os.path.expanduser(prefix)).resolve())
+    # --install: 目标 = $YOMK_PREFIX_PATH 前缀（未设置时交互询问，回车取平台缺省）
+    prefix = str(Path(os.path.expanduser(ask_install_path(install_env))).resolve())
     site_dir = prefix_site_dir(Path(prefix))
     stale = site_dir / "yomk"
     # 提权需求统一探测: 安装侧与 /etc 双写侧共用一次 sudo 密码申请

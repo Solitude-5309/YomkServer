@@ -333,9 +333,9 @@ YomkServerPy 为纯 Python 包，唯一分发形态 = pip 安装 whl（`py3-none
 
 ```bash
 python3 build_whl.py            # 仅构建 whl（产物 dist/，不安装）
-python3 build_whl.py --install  # 构建 + 安装到 $YOMK_PREFIX_PATH（自动拼 lib/pythonX.Y/site-packages，装前清理旧 yomk/；未设置时创建为缺省 /opt/yomk）+ 幂等双写 /etc 持久化（任意新终端 import yomk 即可用）+ 七域 import 冒烟断言
+python3 build_whl.py --install  # 构建 + 安装到 $YOMK_PREFIX_PATH（自动拼 lib/pythonX.Y/site-packages，装前清理旧 yomk/）+ 幂等双写 /etc 持久化（任意新终端 import yomk 即可用）+ 七域 import 冒烟断言。前缀决策两态: 未设置 → 交互询问安装路径（回车取平台缺省: POSIX /opt/yomk; Windows %LOCALAPPDATA%\yomk），选中值持久写入 YOMK_PREFIX_PATH（Windows setx 用户级 / POSIX 由 /etc 双写覆盖），新开终端永久生效; 已设置 → 交互确认沿用现值（只读不可改，不回写）
 python3 build_whl.py --install --no-deps  # 增量安装: 仅装 yomk 自身不装依赖闭包（前缀面零第三方库遮蔽；依赖回落运行时环境自备 readerwriterlock，新环境缺依赖则 import 失败）
-python3 scripts/install_env.py [前缀]  # 独立运行: 校验既有安装面（关键文件 + 七域 import 冒烟）+ 幂等重配 /etc 双写（前缀缺省依次取 $YOMK_PREFIX_PATH、/opt/yomk；环境配置逻辑与 --install 共享同一实现）
+python3 scripts/install_env.py [前缀]  # 独立运行: 校验既有安装面（关键文件 + 七域 import 冒烟）+ 幂等重配 /etc 双写（前缀缺省依次取 $YOMK_PREFIX_PATH、平台缺省: POSIX /opt/yomk; Windows %LOCALAPPDATA%\yomk；环境配置逻辑与 --install 共享同一实现）
 ```
 
 自定义安装（任意环境/venv）直接 pip 安装产物——增量合并进现有环境时依赖由 pip 仲裁（已装且满足则复用，无遮蔽冲突），见下方分步命令。

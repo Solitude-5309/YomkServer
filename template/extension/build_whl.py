@@ -12,7 +12,11 @@
     本脚本安装行为仅限 yomk 体系（$YOMK_PREFIX_PATH）
   - --install 安装目标 = $YOMK_PREFIX_PATH 前缀 + site 子目录自动拼接
     （POSIX lib/pythonX.Y/site-packages，版本取构建解释器；Windows Lib/site-packages）；
-    未设置时创建为缺省 /opt/yomk；安装方式为 whl 落盘合并（pip --target 会整目录
+    前缀决策两态: 未设置 → 交互询问安装路径（回车取平台缺省: POSIX /opt/yomk;
+    Windows %LOCALAPPDATA%\\yomk），选中值持久写入 YOMK_PREFIX_PATH（Windows setx
+    用户级 / POSIX 由框架安装面 /etc 双写覆盖），新开终端永久生效;
+    已设置 → 交互确认沿用现值（只读不可改，不回写）；
+    安装方式为 whl 落盘合并（pip --target 会整目录
     跳过已存在 yomk/ 面，无法与框架合并；仅装扩展自身文件，无需装依赖——依赖
     回落运行环境，打包前检查已保证就位）；目标须已含框架（先装框架再装扩展；
     框架装在当前解释器环境而非前缀面时，fail 提示引导 pip 自定义安装同环境）
@@ -106,6 +110,76 @@ def prefix_site_dir(target: Path) -> Path:
         return target / "Lib" / "site-packages"
     return (target / "lib" / f"python{sys.version_info.major}."
             f"{sys.version_info.minor}" / "site-packages")
+
+
+def default_prefix() -> str:
+    """平台缺省安装前缀: POSIX /opt/yomk; Windows %LOCALAPPDATA%\\yomk。
+
+    Windows 无 /opt 写入惯例（用户目录免提权），取 %LOCALAPPDATA%\\yomk 对位
+    （LOCALAPPDATA 缺失时回落 ~/AppData/Local）。
+    """
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or str(
+            Path.home() / "AppData" / "Local")
+        return str(Path(base) / "yomk")
+    return "/opt/yomk"
+
+
+def persist_prefix_env(prefix_str: str) -> bool:
+    """持久化 YOMK_PREFIX_PATH 到用户级环境变量（新开终端永久生效）。
+
+    Windows: setx 写用户环境变量；POSIX 由框架安装面的 /etc profile 双写
+    覆盖持久化，此处直接返回 True 不重复落笔。仅前缀首次决策（原未设置）
+    时回写——已设置路径不支持改写，不经此处。失败降级警告不阻断安装。
+    """
+    if os.name != "nt":
+        return True
+    try:
+        proc = subprocess.run(
+            ["setx", "YOMK_PREFIX_PATH", prefix_str],
+            check=False, capture_output=True, text=True)
+    except OSError:
+        proc = None
+    if proc is None or proc.returncode != 0:
+        print("-- 警告: YOMK_PREFIX_PATH 持久化失败（不影响本次安装）;")
+        print(f'   手动持久化: setx YOMK_PREFIX_PATH "{prefix_str}"')
+        return False
+    print(f"-- 已持久化: YOMK_PREFIX_PATH={prefix_str}"
+          "（用户级环境变量，新开终端永久生效）")
+    return True
+
+
+def ask_install_path() -> str:
+    """--install 目标前缀决策（两态）:
+    - 未设置: 交互询问安装路径（回车取平台缺省，支持修改）→ 选中值持久写入
+      YOMK_PREFIX_PATH（Windows setx 用户级 / POSIX 由框架 /etc 双写覆盖），
+      新开终端永久生效
+    - 已设置: 交互确认沿用现值（只读不可改，因此不回写）
+    非交互环境不打扰: 未设置取平台缺省（仍持久化），已设置沿用现值。
+    输入流 EOF（Ctrl+Z/Ctrl+D 或控制台提前关闭）等同回车。
+    """
+    existing = os.environ.get("YOMK_PREFIX_PATH")
+    if existing is not None:
+        if sys.stdin.isatty():
+            print(f"-- 检测到 YOMK_PREFIX_PATH={existing}")
+            try:
+                input("   回车确认安装路径继续（不可修改）: ")
+            except EOFError:
+                pass
+        return existing
+    default = default_prefix()
+    if sys.stdin.isatty():
+        try:
+            answer = input(f"请输入安装路径 [默认: {default}]: ").strip()
+        except EOFError:
+            answer = ""
+        value = answer.strip('"').strip("'") or default
+    else:
+        value = default
+    os.environ["YOMK_PREFIX_PATH"] = value
+    print(f"-- YOMK_PREFIX_PATH = {value}")
+    persist_prefix_env(value)
+    return value
 
 
 def dir_writable(target: Path) -> bool:
@@ -414,12 +488,8 @@ def main() -> int:
             f" 自定义安装: {Path(sys.executable).stem} -m pip install {whl_path}（装到框架所在环境）")
         print("===========================================")
         return 0
-    # --install: 目标 = $YOMK_PREFIX_PATH 前缀（未设置时创建为缺省 /opt/yomk）
-    if "YOMK_PREFIX_PATH" not in os.environ:
-        os.environ["YOMK_PREFIX_PATH"] = "/opt/yomk"
-        print("-- 未设置 YOMK_PREFIX_PATH，已创建为缺省 /opt/yomk")
-    prefix = os.environ["YOMK_PREFIX_PATH"]
-    prefix = str(Path(os.path.expanduser(prefix)).resolve())
+    # --install: 目标 = $YOMK_PREFIX_PATH 前缀（未设置时交互询问，回车取平台缺省）
+    prefix = str(Path(os.path.expanduser(ask_install_path())).resolve())
     site_dir = prefix_site_dir(Path(prefix))
     # 框架就位探测（扩展与框架同面合并安装，目标 site 目录须已含框架）
     ensure_framework(str(site_dir), whl_path)
