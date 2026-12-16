@@ -172,8 +172,8 @@ $YomkServerPath = $env:YOMK_PREFIX_PATH
 Write-Output "-- YomkServer 安装路径: $YomkServerPath"
 
 # ============ sl 2.7 extension install path ============
-# 扩展库与 YomkServer 安装到一起（镜像 .sh 的第二个询问默认值），零询问直接取
-# YOMK_PREFIX_PATH；分离安装属高级场景，改用 CMake 参数或手动调整本值
+# 扩展库与 YomkServer 安装到一起（与 .sh 一致零询问），直接取 YOMK_PREFIX_PATH；
+# 分离安装属高级场景，改用 CMake 参数或手动调整本值
 $InstallDir = $env:YOMK_PREFIX_PATH
 Write-Output "-- 扩展安装路径: $InstallDir"
 

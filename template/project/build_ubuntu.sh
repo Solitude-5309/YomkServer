@@ -1,7 +1,7 @@
 #!/bin/bash
-# 一键编译脚本（交互式）
+# 一键编译脚本（免交互）
 # 用法: source build_ubuntu.sh（也兼容直接执行 ./build_ubuntu.sh，两种方式失败均正确退出）
-# 交互询问 YomkServer 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH，可修改
+# YomkServer 安装路径（前置路径）直接取环境变量 YOMK_PREFIX_PATH：检测到即用、检测不到报错退出
 # 安装路径固定为工程源码目录下的 install/（CMakeLists.txt 已强制）
 # 构建统一使用 Ninja 生成器（对齐 build_windows.ps1）
 
@@ -19,25 +19,14 @@ BUILD_DIR="${SCRIPT_DIR}/build"
 INSTALL_DIR="${SCRIPT_DIR}/install"
 _ORIG_DIR="$(pwd)"
 
-# 交互询问 YomkServer 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH
+# 直接读取 YOMK_PREFIX_PATH（框架安装时持久化的安装路径记录，由安装器写入恒为绝对路径）：
+# 检测到即用、检测不到说明框架未安装，报错退出，不再交互输入（对齐 build_windows.ps1 同名防护）
 if [ -z "${YOMK_PREFIX_PATH}" ]; then
-    echo "警告: 未检测到环境变量 YOMK_PREFIX_PATH，可能未通过 build_ubuntu.sh 安装 YomkServer，请手动输入安装路径"
-fi
-read -r -p "请输入 YomkServer 安装路径 [默认: ${YOMK_PREFIX_PATH:-无}]: " _INPUT_PREFIX
-YOMK_SERVER_PATH="${_INPUT_PREFIX:-${YOMK_PREFIX_PATH}}"
-unset _INPUT_PREFIX
-
-# 展开路径开头的 ~
-YOMK_SERVER_PATH="${YOMK_SERVER_PATH/#\~/$HOME}"
-# 非绝对路径自动补全为基于当前目录的绝对路径
-if [[ -n "${YOMK_SERVER_PATH}" && "${YOMK_SERVER_PATH}" != /* ]]; then
-    YOMK_SERVER_PATH="$(pwd)/${YOMK_SERVER_PATH}"
-fi
-
-if [ -z "${YOMK_SERVER_PATH}" ]; then
-    echo "错误: 未指定 YomkServer 安装路径"
+    echo "错误: 未检测到环境变量 YOMK_PREFIX_PATH。请先运行 YomkServer 的 build_ubuntu.sh 完成安装，"
+    echo "并新开终端后重试（新写入的环境变量配置对已开终端不生效）。"
     return 1
 fi
+YOMK_SERVER_PATH="${YOMK_PREFIX_PATH}"
 echo "-- YomkServer 安装路径: ${YOMK_SERVER_PATH}"
 
 # 生成器切换防护（非破坏式）：旧 build/ 缓存为其他生成器（如 Unix Makefiles）时，

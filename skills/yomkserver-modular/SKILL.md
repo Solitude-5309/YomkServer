@@ -43,7 +43,7 @@ description: 基于 YomkServer 框架（一切皆服务，一切皆请求）的�
 从零到跑通的最短路径（人类用户线性走完即完成首次集成；AI 生成代理按任务一/二/三的执行指令工作）：
 
 1. **生成工程**：按任务一生成 `MyProject/` 完整骨架（或复制框架仓库 `template/project/`，排除 `build/`、`install/` 构建产物）
-2. **编译**：`source MyProject/build_ubuntu.sh`——交互式确认前置路径（默认取 `YOMK_PREFIX_PATH`），编译+安装到工程 `install/`
+2. **编译**：`source MyProject/build_ubuntu.sh`——免交互，前置路径直接取环境变量 `YOMK_PREFIX_PATH`（未检测到报错退出），编译+安装到工程 `install/`
 3. **运行**：`./install/bin/MyProject`（或 `source install/setup.bash` 后直接 `MyProject`）——内置服务与 `/ConfigService` 启动日志输出即跑通（真实输出样例见 [examples.md](examples.md) 示例0「运行输出」）
 4. **改一行业务**：按任务二给服务加一个端点（载荷/URL 常量/服务方法/init 安装/CMake 源文件五处），重新编译运行，新端点出现在启动日志
 5. **核验理解**：对照 [examples.md](examples.md) 各示例「运行输出」块核对链式调用的实际行为
@@ -84,7 +84,7 @@ description: 基于 YomkServer 框架（一切皆服务，一切皆请求）的�
 
 3. **告知用户**：
    - 工程已生成在当前位置的 `ProjectName/` 目录下
-   - 如何编译：`source ProjectName/build_ubuntu.sh`（交互式询问前置路径，默认取环境变量 `YOMK_PREFIX_PATH`，可修改；该变量由 YomkServer 的 `build_ubuntu.sh` 安装时自动配置）
+   - 如何编译：`source ProjectName/build_ubuntu.sh`（免交互，前置路径直接取环境变量 `YOMK_PREFIX_PATH`，未检测到报错退出；该变量由 YomkServer 的 `build_ubuntu.sh` 安装时自动配置）
    - 如何启动：运行 `./install/bin/ProjectName`；或先 `source install/setup.bash`（PATH 已注入 install/bin）后直接运行 `ProjectName`
 
 ### 目录结构
@@ -107,7 +107,7 @@ ProjectName/
 │   └── TypeDefine.h      // 公共常量/宏/类型
 ├── test/                 // 单元测试文件
 ├── scripts/              // 项目辅助脚本
-├── build_ubuntu.sh       // 一键编译（交互式，source执行）
+├── build_ubuntu.sh       // 一键编译（免交互，source执行）
 ├── setup.bash.in         // 环境脚本模板
 ├── CMakeLists.txt
 └── README.md
@@ -119,7 +119,7 @@ ProjectName/
 2. `MyBoot.start()`：服务创建器映射表 + `m_startSrvNames` 按需启动（`yomk::server().srv_name(srvName).srv_ptr(...).add()`）
 3. `MyBoot.after()`：引用 URL 常量（`yomk::url::kCfgLoad` 等，不裸写字符串字面量）调用 `/ConfigService/load` 加载配置、`/get` `/version` 往返、`/YomkServerInfo` 内省消费；末尾各用几行演示异步请求、EventLoop（建循环投一条事件）、FunctionPool（安装一个函数调一次）三项框架要素
 4. 安装固定到源码下 `install/`（`bin/ + config/ + setup.bash + setup.bat`）
-5. Linux `build_ubuntu.sh` 用 `source` 执行、Windows `build_windows.bat` 直接执行，均交互式询问前置路径（默认 `YOMK_PREFIX_PATH`），自动编译+安装+加载环境
+5. Linux `build_ubuntu.sh` 用 `source` 执行、Windows `build_windows.bat` 直接执行，前置路径均直接取环境变量 `YOMK_PREFIX_PATH`（不交互询问，未检测到报错退出），自动编译+安装+加载环境
 6. `setup.bash.in` 不含工程名；`build_ubuntu.sh` 仅成功横幅含 `TemplateProject` 占位（随占位符清单替换）；`CMakeLists.txt`、`main.cpp`、`README.md` 使用用户指定工程名
 7. **版本号传递**：`project()` 的 `VERSION` 通过 `target_compile_definitions(${PROJECT_NAME} PRIVATE APP_VERSION="${PROJECT_VERSION}")` 编译期注入，由 `ConfigService` 的 `/version` 接口返回（不放 config.txt），`MyBoot.after()` 请求该接口并输出版本号
 
@@ -323,7 +323,7 @@ ExtensionName/
 │   └── TestXxx.cpp         // 测试程序
 ├── cmake/
 │   └── ProjectConfig.cmake.in  // CMake 导出配置模板
-├── build_ubuntu.sh         // 一键编译（交互式，支持编译测试）
+├── build_ubuntu.sh         // 一键编译（安装路径免交互，支持编译测试）
 ├── CMakeLists.txt
 └── README.md
 ```
@@ -335,7 +335,7 @@ ExtensionName/
    - **Config 模板防污染**：`ProjectConfig.cmake.in` 必须在 `find_dependency()` **之前**用 `@PACKAGE_INCLUDE_INSTALL_DIR@`/`@PACKAGE_LIB_INSTALL_DIR@` 把路径固化到私有变量；路径检查用内联 `foreach` 而非 `set_and_check` 宏。否则依赖包配置会覆盖全局 `PACKAGE_PREFIX_DIR` 与同名宏，导致 `find_package` 报路径不存在或静默指向错误前缀（模板见 examples.md 示例7）
    - **第三方依赖传递**：扩展以 PUBLIC 链接的额外第三方库分两类——自带 CMake 包的，Config 模板必须在 `find_dependency(YomkServer)` 后追加 `find_dependency(<第三方包>)`，否则下游链接扩展 target 会因找不到库而失败；不带包、仅以裸库名 `-l` 链接的，导出配置不记录它，由下游/测试工程用 `link_directories(${extension_LIB_DIR})` 补库搜索路径（变量名 = `<包名>_LIB_DIR`，包名 = `project()` 名 = 扩展名蛇形小写）
 3. 安装后其他工程可通过 `find_package(extension)` 引用（包名 = `project()` 名 = 扩展名蛇形小写）。
-   - **编译验证只走 `source build_ubuntu.sh`**（交互式询问前置路径与安装路径，默认均取 `$YOMK_PREFIX_PATH`，把扩展安装进 YomkServer 的安装目录）；README 编译章节只保留这条交互式命令，不得提供非交互式的单路径安装命令（理由见下条 include 路径说明：双路径安装产生找不到头的第二安装态）
+   - **编译验证只走 `source build_ubuntu.sh`**（安装路径免交互：前置路径与安装路径均直接取 `$YOMK_PREFIX_PATH`，把扩展安装进 YomkServer 的安装目录）；README 编译章节只保留这条命令，不得提供安装到其他路径的替代命令（理由见下条 include 路径说明：双路径安装产生找不到头的第二安装态）
    - **include 路径说明**：导出 target 不含 include 路径是设计如此，头文件路径由 `YomkServer::YomkServer` 的 INTERFACE include 统一提供；若把扩展安装到扩展自己的 install/，测试程序会因 `#include <yomk/xxx/XxxService.h>`（小写扩展名目录）找不到头文件而编译失败
 4. `build_ubuntu.sh` 支持可选编译测试程序（`test/` 有独立 CMakeLists）
 5. **扩展库注册系统动态库缓存**：`build_ubuntu.sh` 安装完成后必须将 `${INSTALL_DIR}/lib` 幂等注册到 `/etc/ld.so.conf.d/yomk.conf` 并 `sudo ldconfig` 刷新缓存——写 `/etc` 与刷新缓存恒需 sudo，新增 so 不会自动进入 ld.so.cache，不注册则新终端找不到扩展 so（会话级 `export LD_LIBRARY_PATH` 新终端即失效，不可代替）；脚本细节（复用 yomk.conf、`grep -qxF` 判重）见 [examples.md](examples.md) 示例7 `build_ubuntu.sh`
@@ -432,7 +432,7 @@ YOMK_DEFINE_MSG(数据类, 消息名称, 成员名);  // 在命名空间外定�
 | 运行报 `msg is not ...` | unpack 期望类型与实际消息类型不符 | 核对 `installFunc` 第三参与消息注册（kTypeName 全限定名规则见「编程规范」） |
 | 服务删除后回调崩溃 | 成员函数注册到外部子系统未用 `weakFunc` | 按「服务删除与弱绑定回调」改弱绑定 |
 | 复制模板后构建报缓存路径失效 | `build/` 内 CMakeCache 钉死原位置路径 | 复制时排除 `build/`/`install/`（生成规则）；已复制的删 `build/` 重配 |
-| `build_ubuntu.sh` 在 CI/沙箱中立即退出 | 脚本交互式询问（`read` 遇 EOF 即退出） | 交互终端运行（完整验收属人类用户轨道）；代理环境用 configure+build 双轨判据（见「验证与质量」） |
+| `build_ubuntu.sh` 在 CI/沙箱中立即退出 | 未检测到 `YOMK_PREFIX_PATH` 即报错退出（安装路径已免交互，环境变量为强制前置） | 先完成 YomkServer 安装并新开终端再运行（完整验收属人类用户轨道）；代理环境用 configure+build 双轨判据（见「验证与质量」） |
 
 ## 详细参考
 

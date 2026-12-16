@@ -644,9 +644,9 @@ install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/setup.ps1
 ### build_ubuntu.sh
 ```bash
 #!/bin/bash
-# 一键编译脚本（交互式）
+# 一键编译脚本（免交互）
 # 用法: source build_ubuntu.sh（也兼容直接执行 ./build_ubuntu.sh，两种方式失败均正确退出）
-# 交互询问 YomkServer 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH，可修改
+# YomkServer 安装路径（前置路径）直接取环境变量 YOMK_PREFIX_PATH：检测到即用、检测不到报错退出
 # 安装路径固定为工程源码目录下的 install/（CMakeLists.txt 已强制）
 # 构建统一使用 Ninja 生成器（对齐 build_windows.ps1）
 
@@ -664,25 +664,14 @@ BUILD_DIR="${SCRIPT_DIR}/build"
 INSTALL_DIR="${SCRIPT_DIR}/install"
 _ORIG_DIR="$(pwd)"
 
-# 交互询问 YomkServer 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH
+# 直接读取 YOMK_PREFIX_PATH（框架安装时持久化的安装路径记录，由安装器写入恒为绝对路径）：
+# 检测到即用、检测不到说明框架未安装，报错退出，不再交互输入（对齐 build_windows.ps1 同名防护）
 if [ -z "${YOMK_PREFIX_PATH}" ]; then
-    echo "警告: 未检测到环境变量 YOMK_PREFIX_PATH，可能未通过 build_ubuntu.sh 安装 YomkServer，请手动输入安装路径"
-fi
-read -r -p "请输入 YomkServer 安装路径 [默认: ${YOMK_PREFIX_PATH:-无}]: " _INPUT_PREFIX
-YOMK_SERVER_PATH="${_INPUT_PREFIX:-${YOMK_PREFIX_PATH}}"
-unset _INPUT_PREFIX
-
-# 展开路径开头的 ~
-YOMK_SERVER_PATH="${YOMK_SERVER_PATH/#\~/$HOME}"
-# 非绝对路径自动补全为基于当前目录的绝对路径
-if [[ -n "${YOMK_SERVER_PATH}" && "${YOMK_SERVER_PATH}" != /* ]]; then
-    YOMK_SERVER_PATH="$(pwd)/${YOMK_SERVER_PATH}"
-fi
-
-if [ -z "${YOMK_SERVER_PATH}" ]; then
-    echo "错误: 未指定 YomkServer 安装路径"
+    echo "错误: 未检测到环境变量 YOMK_PREFIX_PATH。请先运行 YomkServer 的 build_ubuntu.sh 完成安装，"
+    echo "并新开终端后重试（新写入的环境变量配置对已开终端不生效）。"
     return 1
 fi
+YOMK_SERVER_PATH="${YOMK_PREFIX_PATH}"
 echo "-- YomkServer 安装路径: ${YOMK_SERVER_PATH}"
 
 # 生成器切换防护（非破坏式）：旧 build/ 缓存为其他生成器（如 Unix Makefiles）时，
@@ -2236,9 +2225,9 @@ set(@PROJECT_NAME@_VERSION "@PROJECT_VERSION@")
 ### build_ubuntu.sh
 ```bash
 #!/bin/bash
-# 一键编译脚本（交互式）
+# 一键编译脚本（安装路径免交互，仅询问是否编译测试程序）
 # 用法: source build_ubuntu.sh（也兼容直接执行 ./build_ubuntu.sh，两种方式失败均正确退出）
-# 依次交互询问 YomkServer 安装路径（前置路径）与扩展安装路径，默认均取环境变量 YOMK_PREFIX_PATH，可修改
+# YomkServer 安装路径（前置路径）与扩展安装路径均直接取环境变量 YOMK_PREFIX_PATH：检测到即用、检测不到报错退出
 # 扩展库与 YomkServer 安装到一起（头文件由 YomkServer::YomkServer 的 INTERFACE include 统一提供）
 # 构建产物只落扩展根下一棵构建树 build/（测试程序在其内 build/test），test/ 下不生成 build 目录
 # 安装后将扩展 lib 注册到系统动态库搜索路径（复用 yomk.conf）并刷新 ldconfig 缓存，新开任意终端即可找到扩展 so
@@ -2259,16 +2248,6 @@ TEST_DIR="${SCRIPT_DIR}/test"
 TEST_BUILD_DIR="${BUILD_DIR}/test"
 _ORIG_DIR="$(pwd)"
 
-# 路径规范化：展开 ~ 、相对路径补全
-_normalize_path() {
-    local p="$1"
-    p="${p/#\~/$HOME}"
-    if [[ -n "${p}" && "${p}" != /* ]]; then
-        p="$(pwd)/${p}"
-    fi
-    echo "${p}"
-}
-
 # 生成器切换防护（非破坏式）：目标构建树缓存为其他生成器（如 Unix Makefiles）时，
 # 提示手动删除后重跑，不自动清空（对齐 build_windows.ps1 同名防护）
 _check_ninja_cache() {
@@ -2284,27 +2263,18 @@ _check_ninja_cache() {
     return 0
 }
 
+# 直接读取 YOMK_PREFIX_PATH（框架安装时持久化的安装路径记录，由安装器写入恒为绝对路径）：
+# 检测到即用、检测不到说明框架未安装，报错退出，不再交互输入（对齐 build_windows.ps1 同名防护）
 if [ -z "${YOMK_PREFIX_PATH}" ]; then
-    echo "警告: 未检测到环境变量 YOMK_PREFIX_PATH，可能未通过 build_ubuntu.sh 安装 YomkServer，请手动输入安装路径"
-fi
-
-# 交互询问 YomkServer 安装路径（前置路径），默认取环境变量 YOMK_PREFIX_PATH
-read -r -p "请输入 YomkServer 安装路径 [默认: ${YOMK_PREFIX_PATH:-无}]: " _INPUT_PREFIX
-YOMK_SERVER_PATH="$(_normalize_path "${_INPUT_PREFIX:-${YOMK_PREFIX_PATH}}")"
-if [ -z "${YOMK_SERVER_PATH}" ]; then
-    echo "错误: 未指定 YomkServer 安装路径"
+    echo "错误: 未检测到环境变量 YOMK_PREFIX_PATH。请先运行 YomkServer 的 build_ubuntu.sh 完成安装，"
+    echo "并新开终端后重试（新写入的环境变量配置对已开终端不生效）。"
     return 1
 fi
+YOMK_SERVER_PATH="${YOMK_PREFIX_PATH}"
+# 扩展库与 YomkServer 安装到一起，零询问直接取同一路径（对齐 build_windows.ps1 的 2.7 节）；
+# 分离安装属高级场景，改用 CMake 参数或手动调整本值
+INSTALL_DIR="${YOMK_PREFIX_PATH}"
 echo "-- YomkServer 安装路径: ${YOMK_SERVER_PATH}"
-
-# 交互询问扩展安装路径，默认装入 YomkServer 安装目录（与 YomkServer 安装到一起）
-read -r -p "请输入扩展安装路径 [默认: ${YOMK_PREFIX_PATH:-无}]: " _INPUT_INSTALL
-INSTALL_DIR="$(_normalize_path "${_INPUT_INSTALL:-${YOMK_PREFIX_PATH}}")"
-unset _INPUT_PREFIX _INPUT_INSTALL
-if [ -z "${INSTALL_DIR}" ]; then
-    echo "错误: 未指定扩展安装路径"
-    return 1
-fi
 echo "-- 扩展安装路径: ${INSTALL_DIR}"
 
 # 安装目录不可写时（如 /opt/yomk）使用 sudo 执行安装
@@ -2600,8 +2570,8 @@ $YomkServerPath = $env:YOMK_PREFIX_PATH
 Write-Output "-- YomkServer 安装路径: $YomkServerPath"
 
 # ============ sl 2.7 extension install path ============
-# 扩展库与 YomkServer 安装到一起（镜像 .sh 的第二个询问默认值），零询问直接取
-# YOMK_PREFIX_PATH；分离安装属高级场景，改用 CMake 参数或手动调整本值
+# 扩展库与 YomkServer 安装到一起（与 .sh 一致零询问），直接取 YOMK_PREFIX_PATH；
+# 分离安装属高级场景，改用 CMake 参数或手动调整本值
 $InstallDir = $env:YOMK_PREFIX_PATH
 Write-Output "-- 扩展安装路径: $InstallDir"
 
@@ -2872,7 +2842,7 @@ install(FILES
 source build_ubuntu.sh
 ```
 
-> 交互式编译：依次询问 YomkServer 安装路径（前置路径）与扩展安装路径，默认均取 `$YOMK_PREFIX_PATH`，可修改。扩展库与 YomkServer 安装到一起（头文件由 `YomkServer::YomkServer` 的 INTERFACE include 统一提供）。构建产物只落扩展根下一棵构建树 `build/`，测试程序编译到其中 `build/test/` 供验证，不随扩展安装。
+> 编译安装路径免交互：YomkServer 安装路径（前置路径）与扩展安装路径均直接取 `$YOMK_PREFIX_PATH`（未检测到报错退出），仅询问是否编译测试程序。扩展库与 YomkServer 安装到一起（头文件由 `YomkServer::YomkServer` 的 INTERFACE include 统一提供）。构建产物只落扩展根下一棵构建树 `build/`，测试程序编译到其中 `build/test/` 供验证，不随扩展安装。
 
 ## 工程结构
 
@@ -2893,7 +2863,7 @@ ExtensionName/
 ├── cmake/
 │   └── ProjectConfig.cmake.in
 ├── CMakeLists.txt
-├── build_ubuntu.sh         # 一键编译脚本（交互式）
+├── build_ubuntu.sh         # 一键编译脚本（安装路径免交互）
 └── README.md
 ```
 
