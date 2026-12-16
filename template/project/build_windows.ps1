@@ -14,8 +14,9 @@
 #      Ninja generator (MSBuild / VS generator and MinGW Makefiles fully retired; MSVC
 #      imports the compile environment via vcvarsall.bat first — Ninja does no VS
 #      environment probing on its own)
-#   2. Interactive YomkServer install path (default from env YOMK_PREFIX_PATH, mirroring
-#      the .sh script's read -p fallback)
+#   2. YomkServer install path read from env YOMK_PREFIX_PATH (mandatory: error out
+#      when unset, no interactive prompt - the env var is the single source of truth,
+#      aligned with the framework script's "recorded path is not modifiable" rule)
 #   3. cmake configure (CMAKE_PREFIX_PATH points at YomkServer) -> build -> install;
 #      the install prefix is forced by CMakeLists.txt to the project source dir's
 #      install/ (no prompt, unlike the framework root script)
@@ -155,24 +156,16 @@ if ($Toolchain -eq "MSVC") {
 }
 Write-Output ("   - " + (& cmake --version | Select-Object -First 1))
 
-# ============ sl 2.5 interactive YomkServer install path ============
+# ============ sl 2.5 YomkServer install path ============
+# 直接读取 YOMK_PREFIX_PATH（框架安装时 setx 持久化的安装路径记录）：检测到即用、
+# 检测不到即报错退出，不再交互输入。路径唯一事实来源是环境变量，与框架侧
+# build_windows.ps1 的"已记录路径不可修改"语义对齐；env 值由安装器写入，恒为绝对路径
 if (-not $env:YOMK_PREFIX_PATH) {
-    Write-Output "警告: 未检测到环境变量 YOMK_PREFIX_PATH，可能未通过 build_windows.bat 安装 YomkServer，请手动输入安装路径"
-}
-$YomkServerPath = Read-Prompt "请输入 YomkServer 安装路径 [默认: ${env:YOMK_PREFIX_PATH}; 未配置则无默认]"
-if (-not $YomkServerPath) { $YomkServerPath = $env:YOMK_PREFIX_PATH }
-# 展开路径开头的 ~（镜像 .sh 的 ${path/#\~/$HOME}）
-if ($YomkServerPath -and $YomkServerPath.StartsWith("~")) {
-    $YomkServerPath = $HOME + $YomkServerPath.Substring(1)
-}
-# 非绝对路径自动补全为基于当前目录的绝对路径（镜像 .sh）
-if ($YomkServerPath -and -not [IO.Path]::IsPathRooted($YomkServerPath)) {
-    $YomkServerPath = Join-Path (Get-Location).Path $YomkServerPath
-}
-if (-not $YomkServerPath) {
-    Write-Output "错误: 未指定 YomkServer 安装路径"
+    Write-Output "错误: 未检测到环境变量 YOMK_PREFIX_PATH。请先运行 YomkServer 的 build_windows.bat 完成安装，"
+    Write-Output "并新开终端后重试（setx 写入的环境变量对已开终端不生效）。"
     exit 1
 }
+$YomkServerPath = $env:YOMK_PREFIX_PATH
 Write-Output "-- YomkServer 安装路径: $YomkServerPath"
 
 # ============ sl 3. configure, build, install ============

@@ -257,16 +257,19 @@ sudo dpkg -r yomkserver                                           # 卸载，pre
 
 ### Windows
 
-#### 方式 1：自动安装脚本
+#### 方式 1：自动构建打包脚本（合并原便携 zip 打包脚本）
 
 ```bat
-build_windows.bat                  :: 机器默认工具链
+build_windows.bat                  :: 构建 + 打包便携 zip 到仓库 disk\（不安装）
+build_windows.bat --install        :: 打包后把安装树装到 YOMK_PREFIX_PATH 并注册用户环境
 build_windows.bat --toolset 14.29  :: 指定 MSVC 工具集版本（vcvarsall -vcvars_ver 导入）
 ```
 
-`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 一一对应：依赖检查（cmake；ninja 缺失时交互询问是否 `winget install Ninja-build.Ninja` 自动安装，同意后装完刷新会话 PATH 继续构建）与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）、交互输入安装路径（默认 `%LOCALAPPDATA%\yomk`）与是否编译内部测试（默认不编译）、构建安装后调用 `scripts/install_env.ps1` 完成系统级配置（`YOMK_PREFIX_PATH` setx 持久化 + 安装 bin 目录追加到用户 PATH）。全部工具链统一走 Ninja 生成器（不依赖 MSBuild），MSVC 构建前先经 `vcvarsall.bat` 导入编译环境，指定 `--toolset` 以 `-vcvars_ver` 选中对应版本；构建目录隔离为 `build-msvc-<ver>`，多版本产物互不覆盖，配合 `test/run_tests.bat --bin` / `test/run_example.bat --bin` 逐版本验证。
+`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 基本对应（差异：安装不再直接写系统前缀，而是落 `disk\zip-stage` 暂存树后组包）：依赖检查（cmake；ninja 缺失时交互询问是否 `winget install Ninja-build.Ninja` 自动安装，同意后装完刷新会话 PATH 继续构建）与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）、交互询问是否编译内部测试（默认不编译，测试仅供开发验证不随包部署）→ 构建安装到暂存树 → 组包（解析 `abi_report.txt` 指纹、MSVC 构建固定捆绑 VC++ 运行时、生成 setup/install/uninstall 加载器）→ 压缩出 `disk\yomkserver_<版本>_<架构>_<工具集>_win.zip`。全部工具链统一走 Ninja 生成器（不依赖 MSBuild），MSVC 构建前先经 `vcvarsall.bat` 导入编译环境，指定 `--toolset` 以 `-vcvars_ver` 选中对应版本；构建目录隔离为 `build-msvc-<ver>`，多版本产物互不覆盖。
 
-注意：MSVC 与 MinGW/g++ 产物 ABI 不通用，下游工程须使用与本次安装相同的工具链。
+`--install` 时先交互确定安装路径：`YOMK_PREFIX_PATH` 未设置则默认 `%LOCALAPPDATA%\yomk` 且允许修改，最终路径写入 `YOMK_PREFIX_PATH` 永久生效；已设置则安装路径固定为该值、仅询问确认（不支持修改，n 取消），不重写环境变量（更换路径须手动修改该变量）。随后把暂存安装树复制到所选路径并调用 `scripts/install_env.ps1` 完成注册（安装校验 + 安装 bin 目录追加用户 PATH）。
+
+注意：MSVC 与 MinGW/g++ 产物 ABI 不通用，下游工程须使用与本次安装相同的工具链（zip 包同样与其构建工具集绑定，见包名与 `abi_report.txt` 指纹）。
 
 #### 方式 2：手动 CMake 构建
 
@@ -281,10 +284,11 @@ cmake --build . --target install
 
 #### 方式 3：便携 zip 分发（对应 Linux 方式 3 的 deb 打包）
 
+由方式 1 的 `build_windows.bat`（不带 `--install`）产出：
+
 ```bat
-scripts\build_zip.bat              :: 源码构建 + 打包便携 zip（默认输出仓库 tmp\）
-scripts\build_zip.bat --toolset 14.51 :: 指定 MSVC 工具集版本打包
-scripts\build_zip.bat -o D:\pkgs   :: 指定产物输出目录（与 build_deb.sh -o 同口径）
+build_windows.bat                  :: 构建 + 打包便携 zip，产物落仓库 disk\
+build_windows.bat --toolset 14.51  :: 指定 MSVC 工具集版本打包
 ```
 
 产物 `yomkserver_<版本>_<架构>_<工具集>_win.zip` 为**自包含分发包**：目标机无需任何编译工具链，解压后双击 `install.bat` 完成安装（`YOMK_PREFIX_PATH` setx 持久化 + 安装 bin 目录追加用户 PATH + 安装校验），双击 `setup.bat`（或 PowerShell 点源 `. .\setup.ps1`）仅做当前会话试用。

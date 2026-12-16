@@ -48,7 +48,7 @@ build_windows.bat --toolset 14.44  :: 指定 MSVC 工具集版本（vcvarsall -v
 build\test\TestExtension.exe       :: 编译完成后运行测试程序验证
 ```
 
-`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 一一对应：依赖检查（cmake；ninja 缺失时交互询问是否 `winget install Ninja-build.Ninja` 自动安装）与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）→ 交互输入 YomkServer 安装路径与扩展安装路径（均默认取 `YOMK_PREFIX_PATH`，扩展库与框架安装到一起）→ cmake 配置（Ninja 生成器，MSVC 先经 `vcvarsall.bat` 导入编译环境，并将控制台输出码页固定为 UTF-8——conpty 终端 CP936 下 cl 子进程输出 GBK 字节流会令 cmake 内部出错）→ 编译安装 → 确认扩展 DLL 目录在用户 PATH（Windows 无 ldconfig，DLL 运行时查找依赖 PATH；随框架布局落 `bin\`，框架安装时已注册则跳过）→ 可选编译测试程序到 `build\test`。
+`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 基本对应（差异：安装路径不询问，直接读取 `YOMK_PREFIX_PATH`，未检测到即报错；扩展库与框架安装到一起）：依赖检查（cmake；ninja 缺失时交互询问是否 `winget install Ninja-build.Ninja` 自动安装）与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）→ 定位 YomkServer 安装路径（取 `YOMK_PREFIX_PATH`）→ cmake 配置（Ninja 生成器，MSVC 先经 `vcvarsall.bat` 导入编译环境，并将控制台输出码页固定为 UTF-8——conpty 终端 CP936 下 cl 子进程输出 GBK 字节流会令 cmake 内部出错）→ 编译安装 → 确认扩展 DLL 目录在用户 PATH（Windows 无 ldconfig，DLL 运行时查找依赖 PATH；随框架布局落 `bin\`，框架安装时已注册则跳过）→ 可选编译测试程序到 `build\test`。
 
 > 非 MSVC 工具链产物与 MSVC 产物 ABI 不通用，须与 YomkServer 安装时使用的工具链一致。
 > 运行 `TestExtension.exe` 需 `extension.dll`（随框架布局落扩展安装目录 `bin\`，脚本已确认其注册用户 PATH）与 `YomkServer.dll`（框架 bin 目录，随框架安装注册）均在 PATH 中；当前终端可按脚本结束横幅手动叠加。

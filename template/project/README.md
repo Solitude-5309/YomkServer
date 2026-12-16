@@ -85,10 +85,10 @@ install\setup.bat                  :: 编译安装完成后加载环境
 TemplateProject
 ```
 
-> 若未配置 `YOMK_PREFIX_PATH` 环境变量，脚本会提示警告，此时手动输入 YomkServer 安装路径即可。
+> `YOMK_PREFIX_PATH` 为前置条件：Windows 脚本未检测到它时直接报错退出（不再交互输入），请先完成 YomkServer 安装并新开终端（setx 写入对已开终端不生效）后重试。
 > PowerShell 用户加载环境用 `. install\setup.ps1`（点源加载），cmd 用户用 `call install\setup.bat`。
 
-`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 一一对应：依赖检查（cmake；ninja 缺失时交互询问是否 `winget install Ninja-build.Ninja` 自动安装）与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）→ 交互输入 YomkServer 安装路径（默认取 `YOMK_PREFIX_PATH`）→ cmake 配置（Ninja 生成器，MSVC 先经 `vcvarsall.bat` 导入编译环境；`CMAKE_PREFIX_PATH` 指向前置路径）→ 编译安装。安装到工程源码目录下的 `install\`，`setup.bat` 会将 `bin` 与 YomkServer DLL 目录追加到 `PATH`。指定 `--toolset` 后构建目录隔离为 `build-msvc-<ver>`，多版本产物互不覆盖。
+`build_windows.bat` 是包装 `build_windows.ps1` 的 ASCII 垫片（免执行策略限制），逻辑与 Linux `build_ubuntu.sh` 基本对应（差异：YomkServer 安装路径不询问，直接读取 `YOMK_PREFIX_PATH`，未检测到即报错）：依赖检查（cmake；ninja 缺失时交互询问是否 `winget install Ninja-build.Ninja` 自动安装）与工具链探测（MSVC / MinGW g++ / clang++，多个时交互选择）→ 定位 YomkServer 安装路径（取 `YOMK_PREFIX_PATH`）→ cmake 配置（Ninja 生成器，MSVC 先经 `vcvarsall.bat` 导入编译环境；`CMAKE_PREFIX_PATH` 指向前置路径）→ 编译安装。安装到工程源码目录下的 `install\`，`setup.bat` 会将 `bin` 与 YomkServer DLL 目录追加到 `PATH`。指定 `--toolset` 后构建目录隔离为 `build-msvc-<ver>`，多版本产物互不覆盖。
 
 > 非 MSVC 工具链产物与 MSVC 产物 ABI 不通用，须与 YomkServer 安装时使用的工具链一致。
 > 若 YomkServer 经其 `build_windows.bat` 安装，其 DLL 目录已注册到用户 `PATH`，也可不经 `setup.bat` 直接运行 `install\bin\TemplateProject.exe`。

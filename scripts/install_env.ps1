@@ -7,7 +7,9 @@
 # Shared by build_windows.bat auto-install and README manual CMake installs so both
 # converge to the same result:
 #   1. Validate install: YomkServer.dll and all example programs exist
-#   2. setx-persist user-level env var YOMK_PREFIX_PATH and expose bin dir (new terminals)
+#   2. Record install path in user-level env var YOMK_PREFIX_PATH (setx; skipped when
+#      the existing user-level value already equals the install path - the env var is
+#      the persistent record of the install path, not a per-run echo of it)
 #   3. Append install bin dir to user PATH - counterpart of Linux-side
 #      /etc/ld.so.conf.d + ldconfig: Windows resolves YomkServer.dll via PATH at
 #      runtime; examples live next to the DLL in bin so they run directly too
@@ -41,11 +43,19 @@ if ($env:YOMK_ENV_SKIP_SYSTEM -eq "1") {
     # setx writes a user-level env var (effective in new terminals); never use setx for
     # PATH - it truncates at 1024 chars and mixes machine PATH in; the registry write
     # below is the safe equivalent
-    & setx YOMK_PREFIX_PATH $installPrefix | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Output "警告: setx 写入 YOMK_PREFIX_PATH 失败，请手动设置"
+    # 写入策略: 用户级已有值且与本次安装路径一致 -> 不重写（YOMK_PREFIX_PATH 是安装
+    # 路径的持久记录，一致即幂等，对应构建脚本"已记录路径仅确认不修改"的分支）；
+    # 不一致或未设置 -> setx 写入（首次安装记录，或手动 CMake 安装更换了路径）
+    $existingPrefix = [Environment]::GetEnvironmentVariable("YOMK_PREFIX_PATH", "User")
+    if ($existingPrefix -eq $installPrefix) {
+        Write-Output "-- YOMK_PREFIX_PATH 已存在且一致，跳过写入: $installPrefix"
     } else {
-        Write-Output "-- 已写入用户环境变量: YOMK_PREFIX_PATH=$installPrefix"
+        & setx YOMK_PREFIX_PATH $installPrefix | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Output "警告: setx 写入 YOMK_PREFIX_PATH 失败，请手动设置"
+        } else {
+            Write-Output "-- 已写入用户环境变量: YOMK_PREFIX_PATH=$installPrefix"
+        }
     }
 
     # User PATH append (idempotent): registry write avoids setx's 1024-char truncation

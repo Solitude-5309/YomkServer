@@ -14,9 +14,9 @@
 #      Ninja generator (MSBuild / VS generator and MinGW Makefiles fully retired; MSVC
 #      imports the compile environment via vcvarsall.bat first — Ninja does no VS
 #      environment probing on its own)
-#   2. Interactive YomkServer install path (default from env YOMK_PREFIX_PATH) and
-#      extension install path (default = YomkServer prefix: the extension installs
-#      together with the framework, mirroring the .sh script's two prompts)
+#   2. YomkServer install path read from env YOMK_PREFIX_PATH (mandatory: error out
+#      when unset, no interactive prompt) and the extension installs to the same
+#      prefix (mirroring the .sh script's second-prompt default, also prompt-free)
 #   3. cmake configure (CMAKE_PREFIX_PATH points at YomkServer) -> build --target install;
 #      then registers the extension lib dir to the user PATH (Windows counterpart of the
 #      .sh's ld.so.conf append + ldconfig refresh; the framework's bin dir is already
@@ -48,15 +48,6 @@ function Read-Prompt {
         return $v.TrimEnd()
     }
     return (Read-Host $PromptText)
-}
-
-# 路径规范化（镜像 .sh 的 _normalize_path）：展开 ~ 开头、相对路径补全为绝对路径
-function Resolve-UserPath {
-    param([string]$Path)
-    if (-not $Path) { return "" }
-    if ($Path.StartsWith("~")) { $Path = $HOME + $Path.Substring(1) }
-    if (-not [IO.Path]::IsPathRooted($Path)) { $Path = Join-Path (Get-Location).Path $Path }
-    return $Path.TrimEnd('\')
 }
 
 # ============ sl 1. dependency check ============
@@ -168,28 +159,22 @@ if ($Toolchain -eq "MSVC") {
 }
 Write-Output ("   - " + (& cmake --version | Select-Object -First 1))
 
-# ============ sl 2.5 interactive YomkServer install path ============
+# ============ sl 2.5 YomkServer install path ============
+# 直接读取 YOMK_PREFIX_PATH（框架安装时 setx 持久化的安装路径记录）：检测到即用、
+# 检测不到即报错退出，不再交互输入。路径唯一事实来源是环境变量，与框架侧
+# build_windows.ps1 的"已记录路径不可修改"语义对齐；env 值由安装器写入，恒为绝对路径
 if (-not $env:YOMK_PREFIX_PATH) {
-    Write-Output "警告: 未检测到环境变量 YOMK_PREFIX_PATH，可能未通过 build_windows.bat 安装 YomkServer，请手动输入安装路径"
-}
-$YomkServerPath = Read-Prompt "请输入 YomkServer 安装路径 [默认: ${env:YOMK_PREFIX_PATH}; 未配置则无默认]"
-if (-not $YomkServerPath) { $YomkServerPath = $env:YOMK_PREFIX_PATH }
-$YomkServerPath = Resolve-UserPath $YomkServerPath
-if (-not $YomkServerPath) {
-    Write-Output "错误: 未指定 YomkServer 安装路径"
+    Write-Output "错误: 未检测到环境变量 YOMK_PREFIX_PATH。请先运行 YomkServer 的 build_windows.bat 完成安装，"
+    Write-Output "并新开终端后重试（setx 写入的环境变量对已开终端不生效）。"
     exit 1
 }
+$YomkServerPath = $env:YOMK_PREFIX_PATH
 Write-Output "-- YomkServer 安装路径: $YomkServerPath"
 
-# ============ sl 2.7 interactive extension install path ============
-# 扩展库与 YomkServer 安装到一起（镜像 .sh 的第二个询问，默认同取 YOMK_PREFIX_PATH）
-$InstallDir = Read-Prompt "请输入扩展安装路径 [默认: ${env:YOMK_PREFIX_PATH}; 未配置则无默认]"
-if (-not $InstallDir) { $InstallDir = $env:YOMK_PREFIX_PATH }
-$InstallDir = Resolve-UserPath $InstallDir
-if (-not $InstallDir) {
-    Write-Output "错误: 未指定扩展安装路径"
-    exit 1
-}
+# ============ sl 2.7 extension install path ============
+# 扩展库与 YomkServer 安装到一起（镜像 .sh 的第二个询问默认值），零询问直接取
+# YOMK_PREFIX_PATH；分离安装属高级场景，改用 CMake 参数或手动调整本值
+$InstallDir = $env:YOMK_PREFIX_PATH
 Write-Output "-- 扩展安装路径: $InstallDir"
 
 # ============ sl 2.9 interactive test-program choice ============
