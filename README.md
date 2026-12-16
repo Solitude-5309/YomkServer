@@ -35,7 +35,7 @@ YomkServerPy 是 YomkServer 的 Python 版本：纯 Python 实现、无编译期
 | `skills/yomkserverpy-modular/` | 模块化使用 skill：SKILL.md、reference.md、examples.md |
 | `test/` | 测试集合与一键测试脚本 `run_tests.py`（纯 Python 跨平台单实现） |
 | `docs/` | 使用文档分片（每域一篇，[索引](docs/README.md)）；内省描述惯例见 [YomkServer.md](docs/YomkServer.md#内省描述惯例第四参-description) |
-| `build_whl.py`、`pyproject.toml`、`setup.py` | whl 打包面：pip 生态唯一分发形态（一键构建安装，纯 Python 跨平台） |
+| `build_whl.py`、`pyproject.toml`、`setup.py` | whl 打包面：pip 生态唯一分发形态（一键构建/安装到 yomk 体系，纯 Python 跨平台） |
 
 ---
 
@@ -329,12 +329,16 @@ resp = srv_info().all()
 
 YomkServerPy 为纯 Python 包，唯一分发形态 = pip 安装 whl（`py3-none-any` 纯包，天然跨平台，无编译产物）。
 
-### 一键构建安装（推荐）
+### 一键构建 / yomk 体系安装
 
 ```bash
-python3 build_whl.py            # 构建 + pip 安装到当前环境 + 七域 import 冒烟断言
-python3 build_whl.py --target DIR  # 同上，安装到指定目录（直装布局，装前自动清理旧 yomk/）
+python3 build_whl.py            # 仅构建 whl（产物 dist/，不安装）
+python3 build_whl.py --install  # 构建 + 安装到 $YOMK_PREFIX_PATH（自动拼 lib/pythonX.Y/site-packages，装前清理旧 yomk/；未设置时创建为缺省 /opt/yomk）+ 幂等双写 /etc 持久化（任意新终端 import yomk 即可用）+ 七域 import 冒烟断言
+python3 build_whl.py --install --no-deps  # 增量安装: 仅装 yomk 自身不装依赖闭包（前缀面零第三方库遮蔽；依赖回落运行时环境自备 readerwriterlock，新环境缺依赖则 import 失败）
+python3 scripts/install_env.py [前缀]  # 独立运行: 校验既有安装面（关键文件 + 七域 import 冒烟）+ 幂等重配 /etc 双写（前缀缺省依次取 $YOMK_PREFIX_PATH、/opt/yomk；环境配置逻辑与 --install 共享同一实现）
 ```
+
+自定义安装（任意环境/venv）直接 pip 安装产物——增量合并进现有环境时依赖由 pip 仲裁（已装且满足则复用，无遮蔽冲突），见下方分步命令。
 
 ### 分步（手动执行等价命令）
 
@@ -351,6 +355,27 @@ python3 -c 'import yomk.server; import yomk.msgs.server; print("YomkServerPy", y
 - Windows 下同样适用：`py3-none-any` 纯包无平台差异，命令换成 `py -m pip install`（或 `python -m pip`）即可；测试门禁同为纯 Python 单实现（`python test\run_tests.py` 等），无 Windows 侧特殊收尾
 
 测试为运行时脚本，随用例补充后按[测试](#测试)章节使用，无需编译开关。
+
+### 卸载（yomk 体系安装面）
+
+`--install` 装入 `$YOMK_PREFIX_PATH` 前缀面的卸载三步（以缺省 /opt/yomk 为例）:
+
+```bash
+# 1. site 安装面（框架 + 扩展 + 依赖闭包一并清；yomk/ 为命名空间合并面，删整树即全清）
+sudo rm -rf /opt/yomk/lib/python3.10/site-packages/yomk \
+            /opt/yomk/lib/python3.10/site-packages/yomkserverpy-*.dist-info \
+            /opt/yomk/lib/python3.10/site-packages/yomk-extension-*.dist-info \
+            /opt/yomk/lib/python3.10/site-packages/readerwriterlock* \
+            /opt/yomk/lib/python3.10/site-packages/typing_extensions*
+# 2. /etc 环境配置（profile.d 整文件 + bash.bashrc 标记块范围删除）
+sudo rm -f /etc/profile.d/yomkpy.sh
+sudo sed -i '/# >>> YomkServerPy environment >>>/,/# <<< YomkServerPy environment <<</d' /etc/bash.bashrc
+# 3. 已开终端的当前会话变量（新终端天然干净——/etc 两处清掉后不再注入）
+unset PYTHONPATH YOMK_PREFIX_PATH
+```
+
+验证: 新开终端 `python3 -c "import yomk.server"` 应报 ModuleNotFoundError。
+自定义 pip 安装（当前环境/venv）直接 `python3 -m pip uninstall yomkserverpy` 卸载即可（扩展 `yomk-extension` 同法；只卸扩展保留框架时，扩展三棵叶子与扩展 dist-info 由 pip 按记录删除，框架文件不动）。
 
 ---
 

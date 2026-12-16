@@ -12,8 +12,8 @@ YomkServerPy 是基于 Python 的模块化服务开发框架，核心设计理�
 ### 安装 YomkServerPy
 
 ```bash
-# 在 YomkServerPy 源码目录下，一键构建安装（whl 构建进当前环境 site-packages）
-python3 build_whl.py
+# 在 YomkServerPy 源码目录下，一键构建并装入 yomk 体系（$YOMK_PREFIX_PATH）
+python3 build_whl.py --install
 # 或分步: python3 -m build --wheel --outdir dist . && python3 -m pip install dist/yomkserverpy-*.whl
 ```
 

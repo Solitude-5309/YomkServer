@@ -5,7 +5,7 @@
   python3 test/run_tests.py              快速模式（压测规模缩为 10000）——默认测试环境中的 YomkServerPy
   python3 test/run_tests.py --full       完整规模（测试内部默认，10 万级投递）
   python3 test/run_tests.py --prefix DIR 显式测试指定产物目录（任意安装形态的 site 目录，
-                                         如 pip --target / build_whl.py --target 的安装目录）
+                                         如 pip --target 的直装安装目录、--install 前缀目录）
   python3 test/run_tests.py --timeout N  单测试超时秒数（默认 300，--full 默认 900）
   python3 test/run_tests.py -h|--help    打印本说明
 跨平台: Windows 直接 python test\\run_tests.py（参数一致，docstring 示例以 Linux 命令名书写）

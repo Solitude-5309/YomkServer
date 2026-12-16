@@ -9,7 +9,7 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 
 - 本 skill 面向基于 YomkServerPy 开发的下游用户（人类开发者与 AI 助手），**可被下游工程携带使用**：`template/`、`examples/`、`docs/`、`test/run_*.py` 质量工具均属框架仓库（YomkServerPy 仓库），下游仓库中不存在属正常现象，不影响本 skill 的使用（生成工程/扩展时按 [examples.md](examples.md) 逐文件生成即可）。
 - **适用 YomkServerPy ≥ 2.6.2**（verified 2026-12-04，框架版本经 `yomk.server.__version__` 查询，唯一来源 pyproject.toml）；框架破坏性变更时本 skill 随框架版本同步升级。
-- **前置条件**：Ubuntu 22.04 / Windows 10+、Python ≥ 3.10、YomkServerPy 已安装（框架仓库根 `python3 build_whl.py` 一键构建安装，或 `pip install` whl）；扩展安装为 whl 形态（扩展仓库 `python3 build_whl.py`，pip 用户级安装，无需 sudo）。**命令名口径**：正文命令行按 Linux 形态书写，Windows 将 python3 换为 python 即可（脚本内部一律以 `sys.executable` 调起子进程并动态输出当前平台命令名，照抄输出即可运行）。
+- **前置条件**：Ubuntu 22.04 / Windows 10+、Python ≥ 3.10、YomkServerPy 已安装（框架仓库根 `python3 build_whl.py --install` 一键构建并装入 yomk 体系（$YOMK_PREFIX_PATH），或 `pip install` whl；安装面校验与 /etc 环境重配可独立跑 `python3 scripts/install_env.py [前缀]`，与 --install 共享同一实现）；扩展安装为 whl 形态（扩展仓库 `python3 build_whl.py --install`，装 yomk 体系无需重复装框架）。**命令名口径**：正文命令行按 Linux 形态书写，Windows 将 python3 换为 python 即可（脚本内部一律以 `sys.executable` 调起子进程并动态输出当前平台命令名，照抄输出即可运行）。
 - **实现形态**：纯 Python whl 单形态（无编译期产物、无 ABI 锁）；全链路脚本与测试均为纯 Python 单实现（build_whl.py / run_*.py / check_yomk_server.py），源码树零 POSIX 专属 API、控制台编码链完整，两平台直接运行（跨平台口径详见框架仓库 README「跨平台」节）。
 - frontmatter description 中的英文片段为 AI 检索触发词，正文知识均为中文。
 
@@ -273,7 +273,7 @@ ExtensionName/                        // 扩展仓库根（域名 extension → 
 4. **模板接口最小化**：模板服务默认只包含 `/echo` 与 `/version` 两个接口，`/echo` 演示扩展消息的强类型往返（`ExtEchoReq` 作请求包、`ExtEchoRsp` 承载在 `Response.data` 位，req/rsp 分型惯例形态），`/version` 回标准消息 `String` 包并供 extension 域 builder 版本查询终结使用，不生成任何示例业务接口（如加减乘除）；业务功能通过「继续扩展」添加
 5. **扩展 API 形态纪律**：`yomk/<域>/builder.py` 为可选件——builder 是模块自己的 API，**只封装本模块自有接口**（模板为无参 `version()` + 带参 `echo(req)`），不重复框架通用请求链路；可以不写 builder，但不提供时**须在运行时域 `__init__` 或 URL 常量池注释中写明统一请求调用形态并说明各 URL 常量的功能作用**，保证使用方无 builder 也有文档可循；调用方**推荐优先**使用框架封装好的统一请求接口 `server().url(EXTENSION_ECHO).msg(ExtEchoReq("hello ext")).request()`，builder 终结仅作模块自有便捷入口
 6. **数据源无关原则**：扩展只负责处理逻辑，不关心数据来源。所有外部数据（如文件内容、路径等）必须通过请求参数传入，扩展内部不硬编码任何数据源
-7. **安装走 build_whl.py**：`python3 build_whl.py` 构建 + 安装到当前环境（须已装框架，pip 合并安装仅落扩展自身文件、不删框架文件），`python3 build_whl.py --target DIR` 装入指定直装布局目录（DIR 须已含框架 yomk/，装前仅清理扩展三棵叶子）；流程 = 框架就位探测 → 命名空间守卫（扩展源树不得含 `yomk/__init__.py`/`yomk/msgs/__init__.py`/`yomk/url/__init__.py`）→ 构建 whl → 产物校验（三棵叶子树在 whl、三层 __init__.py 不在、版本一致）→ 安装（pip 环境模式 / --target whl 落盘合并）→ 三域 import 冒烟；卸载 `pip uninstall yomk-extension` 即可
+7. **安装走 build_whl.py**：`python3 build_whl.py` 仅构建 whl（自定义安装直接 pip 安装产物，PEP 420 命名空间自动合并、不删框架文件），`python3 build_whl.py --install` 安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接，须已含框架 yomk/，whl 落盘合并——pip --target 会整目录跳过已存在 yomk/ 面，装前仅清理扩展三棵叶子与 dist-info）；流程 = 依赖检查 → 命名空间守卫（扩展源树不得含 `yomk/__init__.py`/`yomk/msgs/__init__.py`/`yomk/url/__init__.py`）→ 构建 whl → 产物校验（三棵叶子树在 whl、三层 __init__.py 不在、版本一致）→ 框架就位探测（--install）→ whl 落盘合并安装 → 三域 import 冒烟；卸载 `pip uninstall yomk-extension` 即可
 8. **测试程序就地运行**：测试脚本不含路径自举，直接 `python3` 运行，依赖扩展已安装，不随扩展安装；通过 `server().srv(ExtensionService).create()` **显式注册**（框架不做隐式发现）并以统一请求接口验证功能，退出码 0 = 通过
 9. **README 使用示例完整可复制**：使用示例必须提供完整的 main.py（含按域 import、`server().init()`、`server().srv(...).create()` 显式注册扩展服务、`url(...).msg(...).request()` 与输出），用户复制后即可运行；不得只提供请求代码片段
 10. **不适用项（语言差异）**：无构建期包导出（原生 import 即引用）、无 ldconfig 注册（site-packages 已在环境可达路径内）、无 include/src 头文件分层（域 `__init__.py` re-export 即对外接口）
@@ -283,7 +283,7 @@ ExtensionName/                        // 扩展仓库根（域名 extension → 
 - **优先复制模板**：若框架仓库（YomkServerPy 仓库）存在 `template/extension/` 目录，优先复制并替换域名/类名占位符（模板实名：`src/yomk/extension/` + `src/yomk/msgs/extension/` + `src/yomk/url/extension/`、服务文件 `ExtensionService.py`、消息文件 `ExtensionMsg.py`、测试 `test/test_extension.py`；替换范围见下方「占位符与替换自检清单（扩展）」）——与模板零漂移且省时；**复制时排除 `__pycache__` 等构建产物**；模板目录不存在（下游工程未携带框架仓库）属正常，按 [examples.md](examples.md) 示例7 逐文件生成
 - 完整文件内容参见 [examples.md](examples.md) 示例7
 - 按「占位符与替换自检清单（扩展）」替换占位符：域目录名用扩展名蛇形小写，类名/文件名用扩展名 PascalCase
-- 所有文件必须完整生成，确保 `python3 build_whl.py` 可直接构建安装运行；**验收双轨**（同「验证与质量」）：生成代理环境以 --target 合并面方式为准——框架仓库根 `python3 build_whl.py --target <临时目录>` 装框架，扩展仓库 `python3 build_whl.py --target <同一目录>` 装扩展，`PYTHONPATH=<该目录> python3 test/test_extension.py` 通过（不装 site-packages、不动系统环境）；完整验收（`python3 build_whl.py` 装当前环境 + 新终端验证 `import yomk.<域>`）留给具备安装条件的人类用户
+- 所有文件必须完整生成，确保 `python3 build_whl.py --install` 可直接构建安装运行；**验收双轨**（同「验证与质量」）：生成代理环境以同前缀 --install 合并面为准——框架仓库根 `YOMK_PREFIX_PATH=<临时目录> python3 build_whl.py --install` 装框架，扩展仓库 `YOMK_PREFIX_PATH=<同一临时目录> python3 build_whl.py --install` 装扩展，`PYTHONPATH=<临时目录>/lib/pythonX.Y/site-packages python3 test/test_extension.py` 通过（代理环境非交互，框架侧 /etc 持久化自动降级跳过，不装 site-packages、不动系统环境）；完整验收（`python3 build_whl.py --install` 装 yomk 体系 + 新终端验证 `import yomk.<域>`）留给具备安装条件的人类用户
 
 ### 占位符与替换自检清单（扩展）
 
@@ -381,7 +381,7 @@ class MyService(YomkService):
 
 1. **运行验证（代理轨道）**：工程目录 `python3 check_yomk_server.py`（环境/依赖就绪）→ `python3 main.py`（stdin 可为 /dev/null——`input()` 遇 EOF 走优雅关闭自动退出），启动日志（install func / started successfully / config name 等）输出正常、无未捕获异常；扩展以 --target 合并面方式运行 `test/test_extension.py` 通过（方式见任务三「生成规则」）
 2. **测试约定**：工程 `test/` 内为独立可执行脚本，逐用例输出 `[PASS]/[FAIL]` 与 `Test Summary`，存在失败时退出码为 1；驱动侧 `print`，服务体内走日志通道
-3. **框架全量回归**（改动框架源码后，框架仓库内轨道）：框架仓库根 `python3 build_whl.py` 一键构建安装 → `./test/run_tests.py` 全量用例全绿 → `./test/run_examples.py` 六示例冒烟全过（29/29 + 6/6 为验收口径）
+3. **框架全量回归**（改动框架源码后，框架仓库内轨道）：框架仓库根 `python3 build_whl.py --install` 一键构建安装 → `./test/run_tests.py` 全量用例全绿 → `./test/run_examples.py` 六示例冒烟全过（29/29 + 6/6 为验收口径）
 4. **静态检查**（改动框架源码后）：框架仓库根 `python3 test/run_static_checks.py`——ruff（E4/E7/E9/F 规则集，零告警）+ mypy（零告警）双门禁，输出 `[PASS]` 与日志目录
 
 ## 详细参考

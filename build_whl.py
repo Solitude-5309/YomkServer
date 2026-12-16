@@ -2,20 +2,33 @@
 """YomkServerPy whl 打包脚本（纯 Python 面，pip 生态唯一分发形态）。
 
 用法:
-  python3 build_whl.py              构建 + 安装到当前环境 + import 冒烟
-  python3 build_whl.py --target DIR 构建 + 安装到指定目录（直装布局）+ import 冒烟
+  python3 build_whl.py              仅构建 whl（产物 dist/，不安装）
+  python3 build_whl.py --install    构建 + 安装到 $YOMK_PREFIX_PATH（yomk 体系前缀）+ import 冒烟
+  python3 build_whl.py --install --no-deps
+                                    增量安装: 仅装 yomk 自身（依赖回落运行时环境）
 说明:
   - 直接消费 src/yomk/ 源码树；setuptools 中间产物隔离在 build_whl/；
     版本号经 setup.py 从 pyproject.toml [project] version 解析（唯一来源）
   - 产物: dist/yomkserverpy-<ver>-py3-none-any.whl（wheel 文件名按 PEP 503 规范化为小写），
-    pip install 即装即用
+    pip install 即装即用；自定义安装直接 pip 安装该产物，本脚本安装行为仅限 yomk 体系
+  - --install 安装目标 = $YOMK_PREFIX_PATH 前缀 + site 子目录自动拼接
+    （POSIX lib/pythonX.Y/site-packages，版本取构建解释器；Windows Lib/site-packages），
+    与 test 运行器 resolve_target 探测口径对齐；未设置时创建为缺省 /opt/yomk
+  - 安装目标或 /etc 持久化位置不可写时交互申请 sudo 权限
+    （密码仅经 stdin 传递，不落盘、不回显；非交互环境降级跳过 /etc 写入）
+  - --install 幂等双写 /etc（对齐旧 python CMake 版 yomkpy 生成逻辑）:
+    /etc/profile.d/yomkpy.sh（YOMK_PREFIX_PATH + PYTHONPATH 注入 site 子目录）+
+    /etc/bash.bashrc 标记块引用（桌面终端等非登录 shell 生效）——
+    安装后开启任意新终端 import yomk 即可用
+    （环境配置共享自 scripts/install_env.py，亦可独立运行配置既有安装面）
 功能:
   1. 依赖检查（python -m build 缺失时交互询问自动安装；非交互环境报错给命令）
   2. 版本解析（pyproject.toml [project] version，与 setup.py 同源逻辑）
   3. python -m build --wheel 构建
   4. 产物校验（whl 存在且含版本号；抽查 wheel 内 7 个 _version.py 与无模板混入）
-  5. pip 安装到当前环境（可选 --target DIR 安装到指定目录，直装布局）
-     + 七域 import 冒烟断言
+  5. --install 时安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接）+ 七域 import 冒烟断言；
+     缺省仅构建不安装；--no-deps 增量安装仅装 yomk 自身（前缀面零第三方库遮蔽，
+     依赖回落运行时环境，需自备 readerwriterlock）
 跨平台: 原 bash 时代结束，Windows 直接 python build_whl.py
 """
 import argparse
@@ -30,29 +43,30 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parent
 DIST_DIR = REPO_DIR / "dist"
 
+# 环境配置共享实现（scripts/install_env.py: 独立 CLI，本脚本 --install 分支复用）
+
+
+def load_install_env():
+    """延迟加载 scripts/install_env.py 共享模块（仅构建形态不依赖其存在）。
+
+    顶层 from import 会被 IDE import 重排挪到 sys.path.insert 之前执行
+    （import 时 sys.path 尚未含 scripts/ → ModuleNotFoundError），故把加载
+    延迟到函数内完成（IDE 重排不触碰函数内语句）。
+    """
+    scripts_dir = str(REPO_DIR / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import install_env
+
+    return install_env
+
+
 # 与 setup.py 同源: pyproject.toml [project] version 解析（版本唯一来源）
 PYPROJECT_VERSION_RE = re.compile(
     r'^version = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
 DOMAINS = ("boot", "server", "ctx", "event_loop", "fn_pool", "log", "srv_info")
 
-# 七域 import 冒烟（环境模式: 直接断言版本）
-SMOKE_ENV = """\
-import sys
-import yomk.server, yomk.msgs.server
-import yomk.boot, yomk.ctx, yomk.event_loop, yomk.fn_pool, yomk.log, yomk.srv_info
-expect = sys.argv[1]
-origin = str(yomk.server.__file__)
-actual = yomk.server.__version__
-assert actual == expect, (
-    f"版本不符: 实际 {actual}，预期 {expect}"
-    f"\\n实际加载源: {origin}"
-    f"\\nsys.path = {sys.path}"
-)
-print(f"安装冒烟通过: YomkServerPy {actual}（七域 import 正常）")
-print(f"加载源: {origin}")
-"""
-
-# --target 直装布局冒烟: PYTHONPATH 隔离 + 加载源断言（防环境旧面干扰）
+# --install 安装冒烟: PYTHONPATH 隔离 + 加载源断言（防环境旧面干扰）
 SMOKE_TARGET = """\
 import sys
 import yomk.server, yomk.msgs.server
@@ -86,8 +100,12 @@ def parse_args():
         description=__doc__,
     )
     parser.add_argument(
-        "--target", "-t", metavar="DIR", default="",
-        help="安装到指定目录（直装布局，目录下即 yomk/；缺省安装到当前环境）",
+        "--install", action="store_true",
+        help="构建后安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接；缺省仅构建不安装）",
+    )
+    parser.add_argument(
+        "--no-deps", action="store_true",
+        help="增量安装: 仅装 yomk 自身不装依赖闭包（依赖回落运行时环境，需自备 readerwriterlock）",
     )
     return parser.parse_args()
 
@@ -95,7 +113,8 @@ def parse_args():
 def ensure_build_dep() -> None:
     """依赖检查: python -m build 缺失时交互询问自动安装（非交互环境报错给命令）。"""
     probe = subprocess.run(
-        [sys.executable, "-m", "build", "--version"], capture_output=True
+        [sys.executable, "-m", "build", "--version"], check=False,
+        capture_output=True
     )
     if probe.returncode == 0:
         print("-- 依赖检查通过: python3 -m build 可用")
@@ -112,7 +131,8 @@ def ensure_build_dep() -> None:
     except subprocess.CalledProcessError:
         fail("依赖 build 安装失败")
     recheck = subprocess.run(
-        [sys.executable, "-m", "build", "--version"], capture_output=True
+        [sys.executable, "-m", "build", "--version"], check=False,
+        capture_output=True
     )
     if recheck.returncode != 0:
         fail("依赖 build 安装后仍不可用")
@@ -161,32 +181,46 @@ def verify_wheel(whl_path: Path, version: str) -> None:
     print("wheel 内容校验通过: 7 域 _version.py 注入正确，无模板混入")
 
 
-def pip_install(whl_path: Path, target: str) -> None:
+def prefix_site_dir(target: Path) -> Path:
+    """前缀布局 site 子目录拼接（与 test/_runner_common.py resolve_target 探测口径对齐）。
+
+    POSIX: lib/pythonX.Y/site-packages（X.Y 取构建解释器版本）；Windows: Lib/site-packages。
+    """
+    if os.name == "nt":
+        return target / "Lib" / "site-packages"
+    return (target / "lib" / f"python{sys.version_info.major}."
+            f"{sys.version_info.minor}" / "site-packages")
+
+
+def pip_install(
+        whl_path: Path, target: str,
+        sudo_password: str = "", no_deps: bool = False) -> None:
     cmd = [sys.executable, "-m", "pip", "install"]
+    if no_deps:
+        cmd += ["--no-deps"]
     if target:
         cmd += ["--target", target]
     cmd.append(str(whl_path))
+    if sudo_password:
+        cmd = ["sudo", "-S", "-p", ""] + cmd
     try:
-        subprocess.run(cmd, check=True)
+        subprocess.run(
+            cmd, check=True,
+            input=(sudo_password + "\n") if sudo_password else None,
+            text=True,
+        )
     except subprocess.CalledProcessError:
         fail("pip 安装失败")
 
 
-def run_smoke(version: str, target: str) -> None:
-    if target:
-        env = os.environ.copy()
-        env["PYTHONPATH"] = target
-        subprocess.run(
-            [sys.executable, "-c", SMOKE_TARGET, version, target],
-            env=env,
-            check=True,
-        )
-    else:
-        env = os.environ.copy()
-        # 冒烟目标是 pip 装出的官方 site-packages；环境里杂散的 PYTHONPATH
-        # （如部署面 %LOCALAPPDATA%\yomk）会遮蔽它，必须剔除。
-        env.pop("PYTHONPATH", None)
-        subprocess.run([sys.executable, "-c", SMOKE_ENV, version], env=env, check=True)
+def run_smoke(version: str, site_dir: str) -> None:
+    env = os.environ.copy()
+    env["PYTHONPATH"] = site_dir
+    subprocess.run(
+        [sys.executable, "-c", SMOKE_TARGET, version, site_dir],
+        env=env,
+        check=True,
+    )
 
 
 def main() -> int:
@@ -202,37 +236,61 @@ def main() -> int:
     whl_path = build_wheel(version)
     # 4. 产物校验
     verify_wheel(whl_path, version)
-    # 5. 安装与完成提示
+    # 5. 完成提示（--install 时含安装、/etc 持久化与冒烟）
     print()
     print("===========================================")
     print(" YomkServerPy whl 构建成功!")
     print("-------------------------------------------")
     print(f" 产物: {whl_path}")
-    if args.target:
-        # --target 指定目录安装（直装布局，目录下即 yomk/）
-        target = os.path.expanduser(args.target)
-        target = str(Path(target).resolve())
-        stale = Path(target) / "yomk"
-        if stale.is_dir():
-            print(f"-- 清理旧安装面: {stale}（pip --target 不自动清理旧文件）")
+    if not args.install:
+        # 仅构建: 自定义安装由用户 pip 自行完成（本脚本安装行为仅限 yomk 体系）
+        print(
+            f" 自定义安装: {Path(sys.executable).stem} -m pip install {whl_path}")
+        print("===========================================")
+        return 0
+    install_env = load_install_env()
+    # --install: 目标 = $YOMK_PREFIX_PATH 前缀（未设置时创建为缺省 /opt/yomk）
+    if "YOMK_PREFIX_PATH" not in os.environ:
+        os.environ["YOMK_PREFIX_PATH"] = "/opt/yomk"
+        print("-- 未设置 YOMK_PREFIX_PATH，已创建为缺省 /opt/yomk")
+    prefix = os.environ["YOMK_PREFIX_PATH"]
+    prefix = str(Path(os.path.expanduser(prefix)).resolve())
+    site_dir = prefix_site_dir(Path(prefix))
+    stale = site_dir / "yomk"
+    # 提权需求统一探测: 安装侧与 /etc 双写侧共用一次 sudo 密码申请
+    # （提权面仅限安装与 /etc 写入，构建产物仍归当前用户）
+    need_install_elevate = not install_env.dir_writable(site_dir) or (
+        stale.is_dir() and not os.access(stale, os.W_OK))
+    need_etc_elevate = install_env.etc_needs_elevation(prefix)
+    sudo_password = ""
+    if need_install_elevate:
+        print(f"-- 安装目标: {site_dir}（需要 sudo 权限）")
+        sudo_password = install_env.sudo_acquire()
+    elif need_etc_elevate and sys.stdin.isatty():
+        sudo_password = install_env.sudo_acquire()
+    if stale.is_dir():
+        print(f"-- 清理旧安装面: {stale}（pip --target 不自动清理旧文件）")
+        if sudo_password:
+            if install_env.run_sudo(["rm", "-rf", str(stale)],
+                                    sudo_password).returncode != 0:
+                fail("清理旧安装面失败")
+        else:
             shutil.rmtree(stale)
-        print(f"-- 开始安装到指定目录（直装布局）: {target}")
-        pip_install(whl_path, target)
-        print("-- 安装冒烟（PYTHONPATH 隔离 + 加载源断言）...")
-        run_smoke(version, target)
-        print("===========================================")
-        print(f" YomkServerPy {version} 已安装到 {target}")
-        print(
-            f" 测试: {Path(sys.executable).stem} test/run_tests.py --prefix {target}")
-        print("===========================================")
-    else:
-        print("-- 开始安装到当前环境...")
-        pip_install(whl_path, "")
-        run_smoke(version, "")
-        print("===========================================")
-        print(
-            f" YomkServerPy 已安装到当前环境，可运行 {Path(sys.executable).stem} test/run_tests.py 验证")
-        print("===========================================")
+    print(f"-- 开始安装到指定前缀的 site 子目录: {site_dir}")
+    pip_install(whl_path, str(site_dir), sudo_password, args.no_deps)
+    # /etc 双写持久化（幂等; 安装成功后落笔，无提权且不可写时降级警告跳过）
+    profile_target = install_env.ensure_profile_d(prefix, sudo_password)
+    print("-- 安装冒烟（PYTHONPATH 隔离 + 加载源断言）...")
+    run_smoke(version, str(site_dir))
+    print("===========================================")
+    print(f" YomkServerPy {version} 已安装到 {site_dir}")
+    if args.no_deps:
+        print(" 增量安装（--no-deps）: 依赖未入前缀面，运行环境需自备 readerwriterlock")
+    print(
+        f" 测试: {Path(sys.executable).stem} test/run_tests.py --prefix {prefix}")
+    if profile_target is not None:
+        print(f" 当前终端立即生效请执行: source {profile_target}")
+    print("===========================================")
     return 0
 
 

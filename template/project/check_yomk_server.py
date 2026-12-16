@@ -28,7 +28,8 @@ def main() -> int:
     if spec is None or not spec.origin:
         print("错误: 无法导入 yomk.server（当前环境未安装 YomkServerPy）")
         cmd = Path(sys.executable).stem
-        print(f"提示: 在 YomkServerPy 源码仓库根执行 {cmd} build_whl.py 一键构建安装，")
+        print(
+            f"提示: 在 YomkServerPy 源码仓库根执行 {cmd} build_whl.py --install 一键构建安装（装 yomk 体系），")
         print(f"  或 {cmd} -m pip install <yomkserverpy whl 路径>")
         return 1
 

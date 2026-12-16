@@ -2,27 +2,33 @@
 """第三方扩展 whl 打包安装脚本（模板实名: yomk-extension / extension 域）。
 
 用法:
-  python3 build_whl.py              构建 + 安装到当前环境（框架所在 site-packages）+ import 冒烟
-  python3 build_whl.py --target DIR 构建 + 安装到指定目录（直装布局，DIR 须已含框架）+ import 冒烟
+  python3 build_whl.py              仅构建扩展 whl（产物 dist/，不安装）
+  python3 build_whl.py --install    构建 + 安装到 $YOMK_PREFIX_PATH（与框架同面合并）+ import 冒烟
 说明:
   - 扩展为 yomk 命名空间并入形态: whl 只含扩展自身三棵叶子树
     （yomk/extension/、yomk/msgs/extension/、yomk/url/extension/），pip 安装后
     与框架子包平级合并（不动框架文件）；卸载 pip uninstall yomk-extension 即可
+  - 自定义安装直接 pip 安装产物（装到框架所在环境/任意环境，PEP 420 命名空间自动合并）；
+    本脚本安装行为仅限 yomk 体系（$YOMK_PREFIX_PATH）
+  - --install 安装目标 = $YOMK_PREFIX_PATH 前缀 + site 子目录自动拼接
+    （POSIX lib/pythonX.Y/site-packages，版本取构建解释器；Windows Lib/site-packages）；
+    未设置时创建为缺省 /opt/yomk；安装方式为 whl 落盘合并（pip --target 会整目录
+    跳过已存在 yomk/ 面，无法与框架合并）；目标须已含框架（先装框架再装扩展）
+  - 安装目标不可写时交互申请 sudo 权限（密码仅经 stdin 传递，不落盘、不回显）
   - 版本唯一来源: 本目录 pyproject.toml [project] version（与
     src/yomk/extension/__init__.py 的 __version__ 常量一致，校验断言）
   - 命名空间守卫: 构建前检查扩展源树不得含 yomk/__init__.py、yomk/msgs/__init__.py、
     yomk/url/__init__.py（会遮蔽框架其它子包，PEP 420 合并被破坏）
 功能:
-  1. 框架就位探测（缺省模式要求当前环境 yomk.server 可达；--target 模式要求
-     DIR 下已有框架 yomk/——扩展与框架同面合并安装）
-  2. 依赖检查（python -m build 缺失时交互询问自动安装）+ 版本解析
-  3. 命名空间守卫 -> 构建 -> 产物校验（三棵叶子树在 whl、三层 __init__.py 不在、
+  1. 依赖检查（python -m build 缺失时交互询问自动安装）+ 版本解析
+  2. 命名空间守卫 -> 构建 -> 产物校验（三棵叶子树在 whl、三层 __init__.py 不在、
      扩展 __init__.py 版本与 pyproject 一致）
-  4. pip 安装（环境模式）/ whl 落盘合并（--target 直装，pip --target 无法合并
-     已存在 yomk/ 面），装前清理扩展旧叶子 + 三域 import 冒烟
+  3. --install 时安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接，装前清理扩展旧叶子）+
+     三域 import 冒烟断言；缺省仅构建不安装
 跨平台: 原 install.sh 时代结束，Windows 直接 python build_whl.py
 """
 import argparse
+import getpass
 import os
 import re
 import shutil
@@ -51,24 +57,7 @@ NAMESPACE_GUARDS = (
     SRC_DIR / "yomk" / "url" / "__init__.py",
 )
 
-# 三域 import 冒烟（环境模式: 框架 + 扩展版本双断言 + 加载源追踪）
-SMOKE_ENV = """\
-import sys
-import yomk.server, yomk.msgs.server
-import yomk.extension, yomk.msgs.extension, yomk.url.extension
-expect = sys.argv[1]
-origin = str(yomk.extension.__file__)
-actual = yomk.extension.__version__
-assert actual == expect, (
-    f"扩展版本不符: 实际 {actual}，预期 {expect}"
-    f"\\n扩展实际加载源: {origin}"
-    f"\\nsys.path = {sys.path}"
-)
-print(f"扩展安装冒烟通过: yomk-extension {actual}（三域 import 正常，框架 {yomk.server.__version__}）")
-print(f"扩展加载源: {origin}")
-"""
-
-# --target 直装布局冒烟: PYTHONPATH 隔离 + 加载源断言（三棵叶子树全部命中 DIR）
+# --install 安装冒烟: PYTHONPATH 隔离 + 加载源断言（三棵叶子树全部命中 site 子目录）
 SMOKE_TARGET = """\
 import sys
 import yomk.server, yomk.msgs.server
@@ -101,42 +90,74 @@ def parse_args():
         description=__doc__,
     )
     parser.add_argument(
-        "--target", "-t", metavar="DIR", default="",
-        help="安装到指定目录（直装布局，DIR 须已含框架 yomk/；缺省安装到当前环境）",
+        "--install", action="store_true",
+        help="构建后安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接，须已含框架；缺省仅构建）",
     )
     return parser.parse_args()
 
 
-def ensure_framework(target: str) -> None:
-    """框架就位探测: 缺省模式查当前环境，--target 模式查 DIR/yomk/server/__init__.py。"""
-    if target:
-        if not (Path(target) / "yomk" / "server" / "__init__.py").is_file():
-            fail(
-                f"--target 指向的目录未包含框架 yomk/（{target}/yomk/server/__init__.py 缺失），"
-                "请先用框架仓库 build_whl.py --target 安装框架到同一目录"
-            )
-        print(f"-- 框架就位（直装布局）: {target}/yomk")
-    else:
-        probe = subprocess.run(
-            [sys.executable, "-c", "import yomk.server"], capture_output=True
+def prefix_site_dir(target: Path) -> Path:
+    """前缀目录 → site 子目录自动拼接（对齐框架 build_whl.py 与 test 探测口径）。"""
+    if os.name == "nt":
+        return target / "Lib" / "site-packages"
+    return (target / "lib" / f"python{sys.version_info.major}."
+            f"{sys.version_info.minor}" / "site-packages")
+
+
+def dir_writable(target: Path) -> bool:
+    """目录可写性探测（不存在时尝试创建 + 实写探针，对齐框架 build_whl.py）。"""
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+    except PermissionError:
+        return False
+    probe = target / f".yomk_write_probe_{os.getpid()}"
+    try:
+        probe.write_text("")
+        probe.unlink()
+    except OSError:
+        return False
+    return True
+
+
+def sudo_acquire() -> str:
+    """交互申请 sudo 密码（密码仅经 stdin 传递，不落盘、不回显）。"""
+    if not sys.stdin.isatty():
+        fail("目标目录不可写且当前为非交互环境，无法申请 sudo 权限;\n   请改用可写目录，或在交互终端重跑")
+    for _ in range(3):
+        password = getpass.getpass("   目标目录不可写，需要安装权限，请输入 sudo 密码: ")
+        proc = subprocess.run(["sudo", "-S", "-p", "", "-v"], check=False,
+                              input=password + "\n", text=True,
+                              stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL)
+        if proc.returncode == 0:
+            print("-- sudo 权限验证通过")
+            return password
+        print("-- sudo 密码验证失败，请重试")
+    fail("sudo 密码连续 3 次验证失败")
+
+
+def run_sudo(cmd: list[str], password: str) -> subprocess.CompletedProcess:
+    """sudo -S 执行命令（密码经 stdin 传递，不进命令行）。"""
+    return subprocess.run(["sudo", "-S", "-p", ""] + cmd, check=False,
+                          input=password + "\n", text=True)
+
+
+def ensure_framework(site_dir: str) -> None:
+    """--install 框架就位探测: 安装目标 site 目录须已含框架（扩展与框架同面合并安装）。"""
+    if not (Path(site_dir) / "yomk" / "server" / "__init__.py").is_file():
+        fail(
+            f"安装目标未包含框架 yomk/（{site_dir}/yomk/server/__init__.py 缺失），"
+            "请先安装框架到同一前缀:\n"
+            "  在框架仓库根执行 python3 build_whl.py --install（装 $YOMK_PREFIX_PATH），\n"
+            "  或将框架 whl 安装到同一 site 目录"
         )
-        if probe.returncode != 0:
-            fail(
-                "当前环境未安装 YomkServerPy（扩展与框架同面合并安装，请先装框架）:\n"
-                "  在框架源码仓库根执行 python build_whl.py 一键构建安装，\n"
-                "  或 python -m pip install <yomkserverpy whl 路径>"
-            )
-        version_out = subprocess.run(
-            [sys.executable, "-c",
-                "import yomk.server; print(yomk.server.__version__)"],
-            capture_output=True, text=True, check=True,
-        )
-        print(f"-- 框架就位（当前环境）: YomkServerPy {version_out.stdout.strip()}")
+    print(f"-- 框架就位: {site_dir}/yomk")
 
 
 def ensure_build_dep() -> None:
     probe = subprocess.run(
-        [sys.executable, "-m", "build", "--version"], capture_output=True
+        [sys.executable, "-m", "build", "--version"], check=False,
+        capture_output=True
     )
     if probe.returncode == 0:
         print("-- 依赖检查通过: python3 -m build 可用")
@@ -153,7 +174,8 @@ def ensure_build_dep() -> None:
     except subprocess.CalledProcessError:
         fail("依赖 build 安装失败")
     recheck = subprocess.run(
-        [sys.executable, "-m", "build", "--version"], capture_output=True
+        [sys.executable, "-m", "build", "--version"], check=False,
+        capture_output=True
     )
     if recheck.returncode != 0:
         fail("依赖 build 安装后仍不可用")
@@ -237,108 +259,116 @@ def verify_wheel(whl_path: Path, version: str) -> None:
     print("wheel 内容校验通过: 三棵叶子树就位、无命名空间段 __init__.py 混入、版本一致")
 
 
-def pip_install(whl_path: Path, target: str) -> None:
-    cmd = [sys.executable, "-m", "pip", "install"]
-    if target:
-        cmd += ["--target", target]
-    cmd.append(str(whl_path))
-    try:
-        subprocess.run(cmd, check=True)
-    except subprocess.CalledProcessError:
-        fail("pip 安装失败")
-
-
-def install_target(whl_path: Path, target: str) -> None:
-    """--target 直装: whl 解压落盘合并进 DIR（同名文件覆盖、框架文件不动）。
+def install_target(whl_path: Path, target: str,
+                   sudo_password: str = "") -> None:
+    """whl 解压落盘合并进 target（同名文件覆盖、框架文件不动）。
 
     不用 pip --target: 该模式下 pip 以顶层目录为粒度跳过已存在目录——
     框架装入后 yomk/ 已占位，扩展文件会被整目录跳过（WARNING already exists），
-    无法与框架命名空间面合并。zipfile 落盘等效 install.sh 时代的合并复制，
-    dist-info 一并落盘留作安装记录。
+    无法与框架命名空间面合并。zipfile 落盘等效合并复制，
+    dist-info 一并落盘留作安装记录。目标不可写时经提权解压
+    （sudo python -m zipfile，密码经 stdin 传递），无提权直写
+    PermissionError 时 fail 提示重跑。
     """
-    with zipfile.ZipFile(whl_path) as archive:
-        archive.extractall(target)
+    cmd = [sys.executable, "-m", "zipfile", "-e", str(whl_path), target]
+    if sudo_password:
+        proc = run_sudo(cmd, sudo_password)
+        if proc.returncode != 0:
+            fail("扩展 whl 落盘合并失败（sudo python -m zipfile）")
+        return
+    try:
+        with zipfile.ZipFile(whl_path) as archive:
+            archive.extractall(target)
+    except PermissionError:
+        fail("安装目标不可写且未获 sudo 权限，请在交互终端重跑（自动申请提权）")
 
 
-def run_smoke(version: str, target: str) -> None:
-    if target:
-        env = os.environ.copy()
-        env["PYTHONPATH"] = target
-        subprocess.run(
-            [sys.executable, "-c", SMOKE_TARGET, version, target],
-            env=env,
-            check=True,
-        )
-    else:
-        env = os.environ.copy()
-        # 冒烟目标是框架所在 site-packages；环境里杂散的 PYTHONPATH
-        # （如部署面 %LOCALAPPDATA%\yomk）会遮蔽它，必须剔除。
-        env.pop("PYTHONPATH", None)
-        subprocess.run(
-            [sys.executable, "-c", SMOKE_ENV, version], env=env, check=True
-        )
+def run_smoke(version: str, site_dir: str) -> None:
+    env = os.environ.copy()
+    env["PYTHONPATH"] = site_dir
+    subprocess.run(
+        [sys.executable, "-c", SMOKE_TARGET, version, site_dir],
+        env=env,
+        check=True,
+    )
 
 
 def main() -> int:
     setup_stdio()
     args = parse_args()
 
-    # --target 路径规范化（~ 展开 + 相对路径补全，对齐框架 build_whl.py）
-    target = ""
-    if args.target:
-        target = os.path.expanduser(args.target)
-        target = str(Path(target).resolve())
-
-    # 1. 框架就位探测（扩展与框架同面合并安装）
-    ensure_framework(target)
-    # 2. 依赖检查 + 版本解析
+    # 1. 依赖检查 + 版本解析
     ensure_build_dep()
     version = project_version()
+    dist = dist_name()
     print(f"-- 版本来源: pyproject.toml version {version}")
-    # 3. 命名空间守卫 -> 构建 -> 产物校验
+    # 2. 命名空间守卫 -> 构建 -> 产物校验
     namespace_guard()
     whl_path = build_wheel()
     verify_wheel(whl_path, version)
-    # 4. 安装与完成提示
+    # 3. 完成提示（--install 时含安装与冒烟）
     print()
     print("===========================================")
     print(" yomk-extension whl 构建成功!")
     print("-------------------------------------------")
     print(f" 产物: {whl_path}")
-    if target:
-        stale = [
-            Path(target) / "yomk" / "extension",
-            Path(target) / "yomk" / "msgs" / "extension",
-            Path(target) / "yomk" / "url" / "extension",
-        ]
-        for path in stale:
-            if path.is_dir():
-                print(f"-- 清理旧安装面: {path}（先清扩展旧叶子，落盘合并只覆盖同名文件）")
+    if not args.install:
+        # 仅构建: 自定义安装由用户 pip 自行完成（PEP 420 命名空间 pip 安装自动合并）
+        print(
+            f" 自定义安装: {Path(sys.executable).stem} -m pip install {whl_path}（装到框架所在环境）")
+        print("===========================================")
+        return 0
+    # --install: 目标 = $YOMK_PREFIX_PATH 前缀（未设置时创建为缺省 /opt/yomk）
+    if "YOMK_PREFIX_PATH" not in os.environ:
+        os.environ["YOMK_PREFIX_PATH"] = "/opt/yomk"
+        print("-- 未设置 YOMK_PREFIX_PATH，已创建为缺省 /opt/yomk")
+    prefix = os.environ["YOMK_PREFIX_PATH"]
+    prefix = str(Path(os.path.expanduser(prefix)).resolve())
+    site_dir = prefix_site_dir(Path(prefix))
+    # 框架就位探测（扩展与框架同面合并安装，目标 site 目录须已含框架）
+    ensure_framework(str(site_dir))
+    # 提权前置探测: site 目录不可写或扩展旧叶子属主非当前用户时提权清理与安装
+    # （提权面仅限清理与落盘合并，构建产物仍归当前用户）
+    stale_trees = [site_dir / "yomk" / "extension",
+                   site_dir / "yomk" / "msgs" / "extension",
+                   site_dir / "yomk" / "url" / "extension"]
+    need_elevate = not dir_writable(site_dir) or any(
+        p.is_dir() and not os.access(p, os.W_OK) for p in stale_trees)
+    sudo_password = ""
+    if need_elevate:
+        print(f"-- 安装目标: {site_dir}（需要 sudo 权限）")
+        sudo_password = sudo_acquire()
+    # 装前清理扩展旧叶子与 dist-info（框架文件不动）
+    for path in stale_trees:
+        if path.is_dir():
+            print(f"-- 清理扩展旧叶子: {path}")
+            if sudo_password:
+                if run_sudo(["rm", "-rf", str(path)],
+                            sudo_password).returncode != 0:
+                    fail("清理扩展旧叶子失败")
+            else:
                 shutil.rmtree(path)
-        for dist_info in sorted(Path(target).glob(f"{wheel_file_name(dist_name())}-*.dist-info")):
-            print(f"-- 清理旧安装元数据: {dist_info}")
-            shutil.rmtree(dist_info)
-        print(f"-- 开始安装到指定目录（直装布局）: {target}")
-        install_target(whl_path, target)
-        print("-- 安装冒烟（PYTHONPATH 隔离 + 加载源断言）...")
-        run_smoke(version, target)
-        print("===========================================")
-        print(f" yomk-extension {version} 已安装到 {target}")
-        print(
-            f" 验证(Linux/macOS): PYTHONPATH={target} {Path(sys.executable).stem} test/test_extension.py")
-        print(
-            f" 验证(Windows PowerShell): $env:PYTHONPATH='{target}'; {Path(sys.executable).stem} test/test_extension.py")
-        print("===========================================")
-    else:
-        print("-- 开始安装到当前环境（框架所在 site-packages）...")
-        pip_install(whl_path, "")
-        run_smoke(version, "")
-        print("===========================================")
-        print(
-            f" yomk-extension 已安装到当前环境，"
-            f"可运行 {Path(sys.executable).stem} test/test_extension.py 验证"
-        )
-        print("===========================================")
+    for meta in sorted(site_dir.glob(
+            f"{wheel_file_name(dist)}-*.dist-info")):
+        print(f"-- 清理旧安装元数据: {meta}")
+        if sudo_password:
+            if run_sudo(["rm", "-rf", str(meta)],
+                        sudo_password).returncode != 0:
+                fail("清理旧安装元数据失败")
+        else:
+            shutil.rmtree(meta)
+    # whl 落盘合并安装（pip --target 会整目录跳过已存在 yomk/ 面，无法与框架合并）
+    print(f"-- 开始安装到 $YOMK_PREFIX_PATH 的 site 子目录: {site_dir}")
+    install_target(whl_path, str(site_dir), sudo_password)
+    print("-- 安装冒烟（PYTHONPATH 隔离 + 加载源断言）...")
+    run_smoke(version, str(site_dir))
+    print("===========================================")
+    print(f" yomk-extension {version} 已安装到 {site_dir}")
+    print(
+        f" 验证(Linux/macOS): PYTHONPATH={site_dir} {Path(sys.executable).stem} test/test_extension.py")
+    print(
+        f" 验证(Windows PowerShell): $env:PYTHONPATH='{site_dir}'; {Path(sys.executable).stem} test/test_extension.py")
+    print("===========================================")
     return 0
 
 
