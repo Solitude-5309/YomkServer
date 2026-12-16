@@ -15,7 +15,7 @@
     未设置 → 交互询问安装路径（回车取平台缺省: POSIX /opt/yomk;
     Windows %LOCALAPPDATA%\\yomk），选中值持久写入 YOMK_PREFIX_PATH
     （Windows setx 用户级 / POSIX 由下方 /etc 双写覆盖），新开终端永久生效;
-    已设置 → 交互确认沿用现值（只读不可改，不回写）
+    已设置 → 直接安装不询问（只读不回写）
   - --install 固定增量安装（pip --no-deps）: 仅装 yomk 自身，依赖闭包不入前缀面
     （零第三方库遮蔽；运行环境需自备 pyproject 声明的依赖——缺依赖的环境可用
     pip 自定义安装产物补全闭包，或直接 pip install 进现有环境）
@@ -293,18 +293,14 @@ def ask_install_path(install_env) -> str:
     - 未设置: 交互询问安装路径（回车取平台缺省，支持修改）→ 选中值持久写入
       YOMK_PREFIX_PATH（Windows setx 用户级 / POSIX 由 /etc 双写覆盖），
       新开终端永久生效
-    - 已设置: 交互确认沿用现值（只读不可改，因此不回写）
-    非交互环境不打扰: 未设置取平台缺省（仍持久化），已设置沿用现值。
-    输入流 EOF（Ctrl+Z/Ctrl+D 或控制台提前关闭）等同回车。
+    - 已设置: 安装路径固定为其值，直接安装不询问（不重写环境变量;
+      更换路径须手动修改 YOMK_PREFIX_PATH 后重跑）
+    读取顺序: Windows 用户级注册表（setx 持久层）优先，回落当前进程环境。
+    未设置且非交互环境不打扰: 直接取平台缺省（仍持久化）。
+    输入流 EOF（Ctrl+Z/Ctrl+D 或控制台提前关闭）等同回车（取缺省）。
     """
-    existing = os.environ.get("YOMK_PREFIX_PATH")
+    existing = install_env.read_prefix_env()
     if existing is not None:
-        if sys.stdin.isatty():
-            print(f"-- 检测到 YOMK_PREFIX_PATH={existing}")
-            try:
-                input("   回车确认安装路径继续（不可修改）: ")
-            except EOFError:
-                pass
         return existing
     default = install_env.default_prefix()
     if sys.stdin.isatty():

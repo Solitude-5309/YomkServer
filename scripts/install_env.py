@@ -72,6 +72,27 @@ def persist_prefix_env(prefix_str: str) -> bool:
           "（用户级环境变量，新开终端永久生效）")
     return True
 
+
+def read_prefix_env() -> str | None:
+    """读取 YOMK_PREFIX_PATH（对齐 install_env.ps1 读取顺序）。
+
+    Windows 先读用户级注册表持久层（HKCU\\Environment——setx 只写注册表，
+    当前会话的进程环境不刷新，直读进程环境会把「已记录路径」误判为未设置，
+    回车接受缺省时 setx 将覆盖既有持久化值），回落当前进程环境
+    （覆盖会话脚本注入等场景）; POSIX 直读进程环境。未设置返回 None。
+    """
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(
+                    winreg.HKEY_CURRENT_USER, "Environment") as key:
+                value, _ = winreg.QueryValueEx(key, "YOMK_PREFIX_PATH")
+                if value and value.strip():
+                    return value
+        except OSError:
+            pass
+    return os.environ.get("YOMK_PREFIX_PATH")
+
 # /etc 持久化双写目标与标记（引用固定文件名，不随前缀变）
 PROFILE_MARK = "# >>> YomkServerPy environment >>>"
 

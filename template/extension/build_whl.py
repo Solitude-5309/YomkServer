@@ -15,11 +15,13 @@
     前缀决策两态: 未设置 → 交互询问安装路径（回车取平台缺省: POSIX /opt/yomk;
     Windows %LOCALAPPDATA%\\yomk），选中值持久写入 YOMK_PREFIX_PATH（Windows setx
     用户级 / POSIX 由框架安装面 /etc 双写覆盖），新开终端永久生效;
-    已设置 → 交互确认沿用现值（只读不可改，不回写）；
+    已设置 → 直接安装不询问（只读不回写）；
     安装方式为 whl 落盘合并（pip --target 会整目录
     跳过已存在 yomk/ 面，无法与框架合并；仅装扩展自身文件，无需装依赖——依赖
-    回落运行环境，打包前检查已保证就位）；目标须已含框架（先装框架再装扩展；
-    框架装在当前解释器环境而非前缀面时，fail 提示引导 pip 自定义安装同环境）
+    回落运行环境，打包前检查已保证就位）；目标须已含框架（框架守卫统一前置:
+    入口探测前缀面与当前解释器环境，双无框架构建与安装都直接报错退出，
+    孤立产物不允许产出；先装框架再装扩展；框架装在当前解释器环境而非前缀面时，
+    fail 提示引导 pip 自定义安装同环境）
   - 安装目标不可写时交互申请 sudo 权限（密码仅经 stdin 传递，不落盘、不回显）
   - 版本唯一来源: 本目录 pyproject.toml [project] version（与
     src/yomk/extension/__init__.py 的 __version__ 常量一致，校验断言）
@@ -149,23 +151,40 @@ def persist_prefix_env(prefix_str: str) -> bool:
     return True
 
 
+def read_prefix_env() -> str | None:
+    """读取 YOMK_PREFIX_PATH（对齐 install_env.ps1 读取顺序）。
+
+    Windows 先读用户级注册表持久层（HKCU\\Environment——setx 只写注册表，
+    当前会话的进程环境不刷新，直读进程环境会把「已记录路径」误判为未设置，
+    回车接受缺省时 setx 将覆盖既有持久化值），回落当前进程环境
+    （覆盖会话脚本注入等场景）; POSIX 直读进程环境。未设置返回 None。
+    """
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(
+                    winreg.HKEY_CURRENT_USER, "Environment") as key:
+                value, _ = winreg.QueryValueEx(key, "YOMK_PREFIX_PATH")
+                if value and value.strip():
+                    return value
+        except OSError:
+            pass
+    return os.environ.get("YOMK_PREFIX_PATH")
+
+
 def ask_install_path() -> str:
     """--install 目标前缀决策（两态）:
     - 未设置: 交互询问安装路径（回车取平台缺省，支持修改）→ 选中值持久写入
       YOMK_PREFIX_PATH（Windows setx 用户级 / POSIX 由框架 /etc 双写覆盖），
       新开终端永久生效
-    - 已设置: 交互确认沿用现值（只读不可改，因此不回写）
-    非交互环境不打扰: 未设置取平台缺省（仍持久化），已设置沿用现值。
-    输入流 EOF（Ctrl+Z/Ctrl+D 或控制台提前关闭）等同回车。
+    - 已设置: 安装路径固定为其值，直接安装不询问（不重写环境变量;
+      更换路径须手动修改 YOMK_PREFIX_PATH 后重跑）
+    读取顺序: Windows 用户级注册表（setx 持久层）优先，回落当前进程环境。
+    未设置且非交互环境不打扰: 直接取平台缺省（仍持久化）。
+    输入流 EOF（Ctrl+Z/Ctrl+D 或控制台提前关闭）等同回车（取缺省）。
     """
-    existing = os.environ.get("YOMK_PREFIX_PATH")
+    existing = read_prefix_env()
     if existing is not None:
-        if sys.stdin.isatty():
-            print(f"-- 检测到 YOMK_PREFIX_PATH={existing}")
-            try:
-                input("   回车确认安装路径继续（不可修改）: ")
-            except EOFError:
-                pass
         return existing
     default = default_prefix()
     if sys.stdin.isatty():
@@ -180,6 +199,24 @@ def ask_install_path() -> str:
     print(f"-- YOMK_PREFIX_PATH = {value}")
     persist_prefix_env(value)
     return value
+
+
+def framework_missing() -> bool:
+    """框架可达性探测（构建/安装统一前置守卫）: 前缀面与环境双未命中。
+
+    前缀取 $YOMK_PREFIX_PATH（Windows 注册表持久层优先），未设置取平台缺省;
+    pip 自定义安装面（有框架无前缀的合法形态）由当前解释器环境探测兜住。
+    两处都无框架则扩展构建与并入安装均必败，入口直接报错退出——
+    扩展 whl 只在与框架同面合并后才有意义，孤立产物不允许产出。
+    """
+    candidate_site = prefix_site_dir(
+        Path(read_prefix_env() or default_prefix()))
+    if (candidate_site / "yomk" / "server" / "__init__.py").is_file():
+        return False
+    probe = subprocess.run(
+        [sys.executable, "-c", "import yomk.server"],
+        check=False, capture_output=True)
+    return probe.returncode != 0
 
 
 def dir_writable(target: Path) -> bool:
@@ -466,6 +503,18 @@ def main() -> int:
     setup_stdio()
     args = parse_args()
 
+    # 0. 框架就位统一守卫: 构建与安装均以框架可达为前提，
+    #    前缀面与当前解释器环境双无框架直接报错退出（exit 1）
+    if framework_missing():
+        candidate_site = prefix_site_dir(
+            Path(read_prefix_env() or default_prefix()))
+        fail(
+            f"前缀面（{candidate_site}）与当前解释器环境均未检测到框架 yomk/，"
+            "扩展构建与并入安装必败——请先安装框架:\n"
+            "  在框架仓库根执行 python3 build_whl.py --install"
+            "（前缀决策自动创建），\n"
+            "  或将框架 whl pip 安装到当前环境后重跑本脚本")
+
     # 1. 依赖检查 + 版本解析
     ensure_build_dep()
     ensure_runtime_deps()
@@ -488,10 +537,11 @@ def main() -> int:
             f" 自定义安装: {Path(sys.executable).stem} -m pip install {whl_path}（装到框架所在环境）")
         print("===========================================")
         return 0
-    # --install: 目标 = $YOMK_PREFIX_PATH 前缀（未设置时交互询问，回车取平台缺省）
+    # 前缀决策（两态: 未设置交互询问+自动创建持久化 / 已设置直接安装不询问）
     prefix = str(Path(os.path.expanduser(ask_install_path())).resolve())
     site_dir = prefix_site_dir(Path(prefix))
-    # 框架就位探测（扩展与框架同面合并安装，目标 site 目录须已含框架）
+    # 框架就位探测（扩展与框架同面合并安装，目标 site 目录须已含框架;
+    # 前缀已设置且指向无框架面时在此拦截——只读确认不回写，无持久化污染）
     ensure_framework(str(site_dir), whl_path)
     # 提权前置探测: site 目录不可写或扩展旧叶子属主非当前用户时提权清理与安装
     # （提权面仅限清理与落盘合并，构建产物仍归当前用户）
