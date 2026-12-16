@@ -1490,14 +1490,18 @@ namespaces = true
   - --install 安装目标 = $YOMK_PREFIX_PATH 前缀 + site 子目录自动拼接
     （POSIX lib/pythonX.Y/site-packages，版本取构建解释器；Windows Lib/site-packages）；
     未设置时创建为缺省 /opt/yomk；安装方式为 whl 落盘合并（pip --target 会整目录
-    跳过已存在 yomk/ 面，无法与框架合并）；目标须已含框架（先装框架再装扩展）
+    跳过已存在 yomk/ 面，无法与框架合并；仅装扩展自身文件，无需装依赖——依赖
+    回落运行环境，打包前检查已保证就位）；目标须已含框架（先装框架再装扩展；
+    框架装在当前解释器环境而非前缀面时，fail 提示引导 pip 自定义安装同环境）
   - 安装目标不可写时交互申请 sudo 权限（密码仅经 stdin 传递，不落盘、不回显）
   - 版本唯一来源: 本目录 pyproject.toml [project] version（与
     src/yomk/extension/__init__.py 的 __version__ 常量一致，校验断言）
   - 命名空间守卫: 构建前检查扩展源树不得含 yomk/__init__.py、yomk/msgs/__init__.py、
     yomk/url/__init__.py（会遮蔽框架其它子包，PEP 420 合并被破坏）
 功能:
-  1. 依赖检查（python -m build 缺失时交互询问自动安装）+ 版本解析
+  1. 依赖检查（python -m build 缺失时交互询问自动安装；运行时依赖 = 本扩展
+     pyproject dependencies + 框架顶层依赖动态解析，缺失时交互询问自动安装——
+     装当前解释器环境，传递闭包由 pip 自动带出；非交互环境报错给命令）+ 版本解析
   2. 命名空间守卫 -> 构建 -> 产物校验（三棵叶子树在 whl、三层 __init__.py 不在、
      扩展 __init__.py 版本与 pyproject 一致）
   3. --install 时安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接，装前清理扩展旧叶子）+
@@ -1619,16 +1623,33 @@ def run_sudo(cmd: list[str], password: str) -> subprocess.CompletedProcess:
                           input=password + "\n", text=True)
 
 
-def ensure_framework(site_dir: str) -> None:
-    """--install 框架就位探测: 安装目标 site 目录须已含框架（扩展与框架同面合并安装）。"""
-    if not (Path(site_dir) / "yomk" / "server" / "__init__.py").is_file():
+def ensure_framework(site_dir: str, whl_path: Path) -> None:
+    """--install 框架就位探测: 安装目标 site 目录须已含框架（扩展与框架同面合并安装）。
+
+    前缀面无框架时探测当前解释器环境（框架可能 pip 装在系统/user/venv 环境）：
+    命中则 fail 提示改引导 pip 自定义安装同环境（PEP 420 命名空间自动合并），
+    或先把框架装入本前缀；未命中则给通用先装框架提示。
+    """
+    if (Path(site_dir) / "yomk" / "server" / "__init__.py").is_file():
+        print(f"-- 框架就位: {site_dir}/yomk")
+        return
+    probe = subprocess.run(
+        [sys.executable, "-c", "import yomk.server; print(yomk.server.__file__)"],
+        check=False, capture_output=True, text=True)
+    if probe.returncode == 0:
         fail(
             f"安装目标未包含框架 yomk/（{site_dir}/yomk/server/__init__.py 缺失），"
-            "请先安装框架到同一前缀:\n"
-            "  在框架仓库根执行 python3 build_whl.py --install（装 $YOMK_PREFIX_PATH），\n"
-            "  或将框架 whl 安装到同一 site 目录"
-        )
-    print(f"-- 框架就位: {site_dir}/yomk")
+            f"但当前解释器环境已装框架（{probe.stdout.strip()}）——扩展与框架须同面合并安装，请二选一:\n"
+            f"  1. 扩展自定义安装进框架所在环境（推荐）:\n"
+            f"     {Path(sys.executable).stem} -m pip install {whl_path}\n"
+            f"  2. 把框架装入本前缀后再 --install:\n"
+            f"     在框架仓库根执行 python3 build_whl.py --install"
+            f"（装 {os.environ.get('YOMK_PREFIX_PATH', '/opt/yomk')}）")
+    fail(
+        f"安装目标未包含框架 yomk/（{site_dir}/yomk/server/__init__.py 缺失），"
+        "请先安装框架到同一前缀:\n"
+        "  在框架仓库根执行 python3 build_whl.py --install（装 $YOMK_PREFIX_PATH），\n"
+        "  或将框架 whl 安装到同一 site 目录")
 
 
 def ensure_build_dep() -> None:
@@ -1657,6 +1678,79 @@ def ensure_build_dep() -> None:
     if recheck.returncode != 0:
         fail("依赖 build 安装后仍不可用")
     print("-- 依赖安装完成")
+
+
+# 依赖声明包名提取（版本约束/extras/环境标记全部剥离，仅留分发名）
+DEP_NAME_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*)")
+
+
+def runtime_deps() -> list[str]:
+    """运行时依赖闭包动态解析: 本扩展 pyproject dependencies + 框架顶层依赖。
+
+    扩展依赖任意未知（下游自定义），不可硬编码——逐条从声明中提取包名；
+    框架段取当前解释器已装 yomkserverpy 的 Requires-Dist（框架未装时跳过——
+    扩展运行本就以框架就位为前提）；框架依赖的传递闭包（如 readerwriterlock
+    的 typing_extensions）不入清单，由 pip 安装闭包自动带出。依赖包名与
+    导入名按 yomk 生态惯例一致（探测用 import 包名）。
+    """
+    deps: list[str] = []
+    text = (REPO_DIR / "pyproject.toml").read_text(encoding="utf-8")
+    block = re.search(
+        r"^dependencies\s*=\s*\[(.*?)\]", text, re.DOTALL | re.MULTILINE)
+    if block:
+        for decl in re.findall(r'"([^"]*)"', block.group(1)):
+            match = DEP_NAME_RE.match(decl.strip())
+            if match:
+                deps.append(match.group(1))
+    try:
+        from importlib.metadata import PackageNotFoundError, distribution
+        for req in distribution("yomkserverpy").requires or []:
+            match = DEP_NAME_RE.match(req)
+            if match and match.group(1) not in deps:
+                deps.append(match.group(1))
+    except PackageNotFoundError:
+        pass
+    return deps
+
+
+def ensure_runtime_deps() -> None:
+    """运行时依赖检查: 缺失时交互询问自动安装（非交互环境报错给命令）。"""
+    wanted = runtime_deps()
+    if not wanted:
+        print("-- 运行时依赖检查通过: 无依赖声明")
+        return
+    missing = []
+    for mod in wanted:
+        probe = subprocess.run(
+            [sys.executable, "-c", f"import {mod}"], check=False,
+            capture_output=True
+        )
+        if probe.returncode != 0:
+            missing.append(mod)
+    if not missing:
+        print("-- 运行时依赖检查通过: " + "、".join(wanted) + " 可用")
+        return
+    print(f"-- 检测到缺失运行时依赖: {', '.join(missing)}")
+    if not sys.stdin.isatty():
+        fail("非交互环境无法自动安装，请手动执行:\n   "
+             f"{sys.executable} -m pip install {' '.join(missing)}")
+    answer = input("   是否自动安装？[Y/n]，默认: Y ").strip().lower()
+    if answer.startswith("n"):
+        fail("已取消自动安装，运行时依赖不完整，请手动执行: "
+             f"{sys.executable} -m pip install {' '.join(missing)}")
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", *missing], check=True)
+    except subprocess.CalledProcessError:
+        fail("运行时依赖安装失败")
+    for mod in missing:
+        probe = subprocess.run(
+            [sys.executable, "-c", f"import {mod}"], check=False,
+            capture_output=True
+        )
+        if probe.returncode != 0:
+            fail(f"运行时依赖 {mod} 安装后仍不可用")
+    print("-- 运行时依赖安装完成")
 
 
 def namespace_guard() -> None:
@@ -1776,6 +1870,7 @@ def main() -> int:
 
     # 1. 依赖检查 + 版本解析
     ensure_build_dep()
+    ensure_runtime_deps()
     version = project_version()
     dist = dist_name()
     print(f"-- 版本来源: pyproject.toml version {version}")
@@ -1803,7 +1898,7 @@ def main() -> int:
     prefix = str(Path(os.path.expanduser(prefix)).resolve())
     site_dir = prefix_site_dir(Path(prefix))
     # 框架就位探测（扩展与框架同面合并安装，目标 site 目录须已含框架）
-    ensure_framework(str(site_dir))
+    ensure_framework(str(site_dir), whl_path)
     # 提权前置探测: site 目录不可写或扩展旧叶子属主非当前用户时提权清理与安装
     # （提权面仅限清理与落盘合并，构建产物仍归当前用户）
     stale_trees = [site_dir / "yomk" / "extension",

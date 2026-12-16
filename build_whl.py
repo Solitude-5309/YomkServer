@@ -3,9 +3,7 @@
 
 用法:
   python3 build_whl.py              仅构建 whl（产物 dist/，不安装）
-  python3 build_whl.py --install    构建 + 安装到 $YOMK_PREFIX_PATH（yomk 体系前缀）+ import 冒烟
-  python3 build_whl.py --install --no-deps
-                                    增量安装: 仅装 yomk 自身（依赖回落运行时环境）
+  python3 build_whl.py --install    构建 + 增量安装到 $YOMK_PREFIX_PATH（yomk 体系前缀）+ import 冒烟
 说明:
   - 直接消费 src/yomk/ 源码树；setuptools 中间产物隔离在 build_whl/；
     版本号经 setup.py 从 pyproject.toml [project] version 解析（唯一来源）
@@ -14,6 +12,9 @@
   - --install 安装目标 = $YOMK_PREFIX_PATH 前缀 + site 子目录自动拼接
     （POSIX lib/pythonX.Y/site-packages，版本取构建解释器；Windows Lib/site-packages），
     与 test 运行器 resolve_target 探测口径对齐；未设置时创建为缺省 /opt/yomk
+  - --install 固定增量安装（pip --no-deps）: 仅装 yomk 自身，依赖闭包不入前缀面
+    （零第三方库遮蔽；运行环境需自备 pyproject 声明的依赖——缺依赖的环境可用
+    pip 自定义安装产物补全闭包，或直接 pip install 进现有环境）
   - 安装目标或 /etc 持久化位置不可写时交互申请 sudo 权限
     （密码仅经 stdin 传递，不落盘、不回显；非交互环境降级跳过 /etc 写入）
   - --install 幂等双写 /etc（对齐旧 python CMake 版 yomkpy 生成逻辑）:
@@ -22,13 +23,14 @@
     安装后开启任意新终端 import yomk 即可用
     （环境配置共享自 scripts/install_env.py，亦可独立运行配置既有安装面）
 功能:
-  1. 依赖检查（python -m build 缺失时交互询问自动安装；非交互环境报错给命令）
+  1. 依赖检查（python -m build 缺失时交互询问自动安装；运行时依赖 = pyproject
+     dependencies 动态解析，缺失时交互询问自动安装——传递闭包由 pip 自动带出；
+     非交互环境报错给命令——增量安装依赖回落本环境，构建前保证就位则安装后一定可运行）
   2. 版本解析（pyproject.toml [project] version，与 setup.py 同源逻辑）
   3. python -m build --wheel 构建
   4. 产物校验（whl 存在且含版本号；抽查 wheel 内 7 个 _version.py 与无模板混入）
-  5. --install 时安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接）+ 七域 import 冒烟断言；
-     缺省仅构建不安装；--no-deps 增量安装仅装 yomk 自身（前缀面零第三方库遮蔽，
-     依赖回落运行时环境，需自备 readerwriterlock）
+  5. --install 时增量安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接，pip --no-deps
+     仅装 yomk 自身，前缀面零第三方库遮蔽）+ 七域 import 冒烟断言；缺省仅构建不安装
 跨平台: 原 bash 时代结束，Windows 直接 python build_whl.py
 """
 import argparse
@@ -101,11 +103,7 @@ def parse_args():
     )
     parser.add_argument(
         "--install", action="store_true",
-        help="构建后安装到 $YOMK_PREFIX_PATH（site 子目录自动拼接；缺省仅构建不安装）",
-    )
-    parser.add_argument(
-        "--no-deps", action="store_true",
-        help="增量安装: 仅装 yomk 自身不装依赖闭包（依赖回落运行时环境，需自备 readerwriterlock）",
+        help="构建后增量安装到 $YOMK_PREFIX_PATH（固定 --no-deps 仅装 yomk 自身；缺省仅构建不安装）",
     )
     return parser.parse_args()
 
@@ -137,6 +135,69 @@ def ensure_build_dep() -> None:
     if recheck.returncode != 0:
         fail("依赖 build 安装后仍不可用")
     print("-- 依赖安装完成")
+
+
+# 依赖声明包名提取（版本约束/extras/环境标记全部剥离，仅留分发名）
+DEP_NAME_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*)")
+
+
+def runtime_deps() -> list[str]:
+    """运行时依赖动态解析: pyproject [project] dependencies 包名（分发名）。
+
+    依赖声明变更检查自动跟上（不硬编码包名）；传递闭包（如 readerwriterlock
+    的 typing_extensions）不入清单，由 pip 安装闭包自动带出。依赖包名与
+    导入名按 yomk 生态惯例一致（探测用 import 包名）。
+    """
+    deps: list[str] = []
+    text = (REPO_DIR / "pyproject.toml").read_text(encoding="utf-8")
+    block = re.search(
+        r"^dependencies\s*=\s*\[(.*?)\]", text, re.DOTALL | re.MULTILINE)
+    if block:
+        for decl in re.findall(r'"([^"]*)"', block.group(1)):
+            match = DEP_NAME_RE.match(decl.strip())
+            if match:
+                deps.append(match.group(1))
+    return deps
+
+
+def ensure_runtime_deps() -> None:
+    """运行时依赖检查: 缺失时交互询问自动安装（非交互环境报错给命令）。"""
+    wanted = runtime_deps()
+    if not wanted:
+        print("-- 运行时依赖检查通过: 无依赖声明")
+        return
+    missing = []
+    for mod in wanted:
+        probe = subprocess.run(
+            [sys.executable, "-c", f"import {mod}"], check=False,
+            capture_output=True
+        )
+        if probe.returncode != 0:
+            missing.append(mod)
+    if not missing:
+        print("-- 运行时依赖检查通过: " + "、".join(wanted) + " 可用")
+        return
+    print(f"-- 检测到缺失运行时依赖: {', '.join(missing)}")
+    if not sys.stdin.isatty():
+        fail("非交互环境无法自动安装，请手动执行:\n   "
+             f"{sys.executable} -m pip install {' '.join(missing)}")
+    answer = input("   是否自动安装？[Y/n]，默认: Y ").strip().lower()
+    if answer.startswith("n"):
+        fail("已取消自动安装，运行时依赖不完整，请手动执行: "
+             f"{sys.executable} -m pip install {' '.join(missing)}")
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", *missing], check=True)
+    except subprocess.CalledProcessError:
+        fail("运行时依赖安装失败")
+    for mod in missing:
+        probe = subprocess.run(
+            [sys.executable, "-c", f"import {mod}"], check=False,
+            capture_output=True
+        )
+        if probe.returncode != 0:
+            fail(f"运行时依赖 {mod} 安装后仍不可用")
+    print("-- 运行时依赖安装完成")
 
 
 def project_version() -> str:
@@ -193,11 +254,9 @@ def prefix_site_dir(target: Path) -> Path:
 
 
 def pip_install(
-        whl_path: Path, target: str,
-        sudo_password: str = "", no_deps: bool = False) -> None:
-    cmd = [sys.executable, "-m", "pip", "install"]
-    if no_deps:
-        cmd += ["--no-deps"]
+        whl_path: Path, target: str, sudo_password: str = "") -> None:
+    # 固定增量安装（--no-deps）: 依赖闭包不入前缀面，回落运行时环境（零第三方库遮蔽）
+    cmd = [sys.executable, "-m", "pip", "install", "--no-deps"]
     if target:
         cmd += ["--target", target]
     cmd.append(str(whl_path))
@@ -229,6 +288,7 @@ def main() -> int:
 
     # 1. 依赖检查
     ensure_build_dep()
+    ensure_runtime_deps()
     # 2. 版本解析（与 setup.py 同源）
     version = project_version()
     print(f"-- 版本来源: pyproject.toml version {version}")
@@ -277,15 +337,15 @@ def main() -> int:
         else:
             shutil.rmtree(stale)
     print(f"-- 开始安装到指定前缀的 site 子目录: {site_dir}")
-    pip_install(whl_path, str(site_dir), sudo_password, args.no_deps)
+    pip_install(whl_path, str(site_dir), sudo_password)
     # /etc 双写持久化（幂等; 安装成功后落笔，无提权且不可写时降级警告跳过）
     profile_target = install_env.ensure_profile_d(prefix, sudo_password)
     print("-- 安装冒烟（PYTHONPATH 隔离 + 加载源断言）...")
     run_smoke(version, str(site_dir))
     print("===========================================")
     print(f" YomkServerPy {version} 已安装到 {site_dir}")
-    if args.no_deps:
-        print(" 增量安装（--no-deps）: 依赖未入前缀面，运行环境需自备 readerwriterlock")
+    print(" 增量安装: 依赖未入前缀面（零遮蔽），运行环境需自备: "
+          + "、".join(runtime_deps()))
     print(
         f" 测试: {Path(sys.executable).stem} test/run_tests.py --prefix {prefix}")
     if profile_target is not None:
